@@ -1,0 +1,16 @@
+[Unit]
+Description=Bitxu Control Plane (API, MCP, Web UI, K3s Deployer)
+After=network-online.target k3s.service
+Requires=k3s.service
+
+[Service]
+Type=simple
+Environment=PORT=8080
+Environment=BITXU_KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+Environment=BITXU_DNS_DOMAIN=bitxu.home
+ExecStart=/usr/local/bin/bitxu-ctl
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

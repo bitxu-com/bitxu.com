@@ -1,0 +1,72 @@
+{
+  "schema_version": "1.1",
+  "id": "nextcloud-office",
+  "name": "Bitxu Drive & Office (Nextcloud + Collabora)",
+  "description": "Sincronització d'arxius i edició col·laborativa de documents, fulls de càlcul i calendaris.",
+  "version": "1.0.0",
+  "vendor": "Nextcloud & Collabora / Bitxu Packaging",
+  "namespace": "mod-nextcloud-office",
+  "repo_url": "http://127.0.0.1:18090/nextcloud-office",
+  "changelog_url": "http://127.0.0.1:18090/nextcloud-office/CHANGELOG.md",
+  "hardware_requirements": {
+    "min_cpu_cores": 1.5,
+    "min_ram_mb": 1536,
+    "min_disk_gb": 50.0,
+    "supported_arches": [
+      "arm64",
+      "amd64"
+    ],
+    "placement": "cluster_pool"
+  },
+  "chart": {
+    "reference": "oci://registry.bitxu.local/modules/nextcloud-office:1.0.0",
+    "sha256": "fa3ffa9a5ea307d57377d1c030ce6f5e8024d77839e7cbc71df43b4061a8d9cb"
+  },
+  "dns_routes": [
+    {
+      "subdomain": "drive",
+      "service_name": "nextcloud-web",
+      "port": 80,
+      "tls": true
+    }
+  ],
+  "setup_wizard": {
+    "enabled": true,
+    "path": "/index.php/apps/dashboard/",
+    "ready_probe": "/status.php",
+    "completion_endpoint": "/status.php"
+  },
+  "identity": {
+    "needs_sso": true,
+    "oidc_client": "nextcloud-office",
+    "ldap_groups": [
+      "bitxu-users",
+      "bitxu-company"
+    ]
+  },
+  "storage": {
+    "volumes": [
+      {
+        "name": "data",
+        "storage_class": "bitxu-pool",
+        "size_gb": 50.0,
+        "mount_path": "/var/www/html/data"
+      }
+    ]
+  },
+  "provides_mcp": false,
+  "supported_profiles": [
+    "home",
+    "vps",
+    "managed"
+  ],
+  "exposure_policy": "public_ingress",
+  "state_model": "single_instance",
+  "category": "files",
+  "replaces": [
+    "Google Drive",
+    "Google Docs",
+    "Dropbox",
+    "OneDrive"
+  ]
+}

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: llm-local
+description: Mòdul apilable d'inferència LLM 100% local per al clúster Bitxu.
+type: application
+version: 1.0.0
+appVersion: "1.0.0"

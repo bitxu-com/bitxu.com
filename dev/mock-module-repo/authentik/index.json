@@ -1,0 +1,9 @@
+{
+  "id": "authentik",
+  "versions": {
+    "1.0.0": {
+      "manifest": "v1.0.0/bitxu-module.json",
+      "sha256": "c86a61e03b9bc3f0fe48b4f0b7185ff52563631a4cdf64efdfc74609742c2879"
+    }
+  }
+}

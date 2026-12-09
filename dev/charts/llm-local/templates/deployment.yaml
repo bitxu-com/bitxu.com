@@ -1,0 +1,38 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llm-local
+  labels:
+    app.kubernetes.io/name: llm-local
+    app.kubernetes.io/version: {{ .Values.appVersion | quote }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: llm-local
+  template:
+    metadata:
+      labels:
+        app: llm-local
+        app.kubernetes.io/version: {{ .Values.appVersion | quote }}
+    spec:
+      nodeSelector:
+        bitxu.com/accel: npu
+      containers:
+        - name: llm-local
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          ports:
+            - containerPort: {{ .Values.service.port }}
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: {{ .Values.service.port }}
+          {{- if .Values.storage.enabled }}
+          volumeMounts:
+            - name: models
+              mountPath: {{ .Values.storage.mountPath | quote }}
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: models
+          {{- end }}

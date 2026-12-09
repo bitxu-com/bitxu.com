@@ -1,0 +1,57 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bitxu-web
+  namespace: bitxu-platform
+  labels:
+    app: bitxu-web
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: bitxu-web
+  template:
+    metadata:
+      labels:
+        app: bitxu-web
+    spec:
+      containers:
+        - name: bitxu-web
+          image: 127.0.0.1:5000/bitxu-web:latest
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 80
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bitxu-web
+  namespace: bitxu-platform
+spec:
+  selector:
+    app: bitxu-web
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
+      protocol: TCP

@@ -1,0 +1,52 @@
+{
+  "schema_version": "1.0",
+  "id": "hello-bitxu",
+  "name": "Hello Bitxu",
+  "description": "Versió pesada de prova per comprovar el bloqueig d'actualitzacions incompatibles al Control de Requisits.",
+  "version": "2.0.0",
+  "vendor": "Bitxu Labs",
+  "namespace": "mod-hello-bitxu",
+  "repo_url": "http://127.0.0.1:18090/hello-bitxu",
+  "changelog_url": "http://127.0.0.1:18090/hello-bitxu/CHANGELOG.md",
+  "hardware_requirements": {
+    "min_cpu_cores": 4,
+    "min_ram_mb": 65536,
+    "min_disk_gb": 100.0,
+    "supported_arches": ["arm64", "amd64"],
+    "placement": "dedicated_node"
+  },
+  "chart": {
+    "reference": "oci://registry.bitxu.local/modules/hello-bitxu:2.0.0",
+    "sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+  },
+  "dns_routes": [
+    {
+      "subdomain": "hello",
+      "service_name": "hello-bitxu-web",
+      "port": 8080,
+      "tls": true
+    }
+  ],
+  "setup_wizard": {
+    "enabled": true,
+    "path": "/setup",
+    "ready_probe": "/healthz",
+    "completion_endpoint": "/api/setup/status"
+  },
+  "identity": {
+    "needs_sso": true,
+    "oidc_client": "hello-bitxu",
+    "ldap_groups": ["bitxu-users"]
+  },
+  "storage": {
+    "volumes": [
+      {
+        "name": "data",
+        "storage_class": "bitxu-pool",
+        "size_gb": 100.0,
+        "mount_path": "/data"
+      }
+    ]
+  },
+  "provides_mcp": false
+}

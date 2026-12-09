@@ -1,0 +1,9 @@
+{
+  "id": "nextcloud-office",
+  "versions": {
+    "1.0.0": {
+      "manifest": "v1.0.0/bitxu-module.json",
+      "sha256": "fa3ffa9a5ea307d57377d1c030ce6f5e8024d77839e7cbc71df43b4061a8d9cb"
+    }
+  }
+}

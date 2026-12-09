@@ -1,0 +1,21 @@
+appVersion: "0.1.0"
+image:
+  repository: ghcr.io/bitxu/patron-runtime
+  tag: "0.1.0"
+service:
+  name: patron-runtime
+  port: 8080
+storage:
+  enabled: true
+  storageClass: bitxu-pool
+  size: 5Gi
+  mountPath: /var/lib/patron
+sso:
+  enabled: true
+  oidcClient: patron-core
+  secretName: bitxu-sso-secret
+ingress:
+  enabled: true
+  subdomain: patron
+  baseDomain: bitxu.home
+  tls: true

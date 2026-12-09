@@ -1,0 +1,52 @@
+{
+  "schema_version": "1.0",
+  "id": "mediateca",
+  "name": "Mediateca Sobirana",
+  "description": "Propietat legal i reproducció moderna de música, pel·lícules, sèries i fotos pròpies en qualsevol lloc.",
+  "version": "1.0.0",
+  "vendor": "Bitxu Labs",
+  "namespace": "mod-mediateca",
+  "repo_url": "http://127.0.0.1:18090/mediateca",
+  "changelog_url": "http://127.0.0.1:18090/mediateca/CHANGELOG.md",
+  "hardware_requirements": {
+    "min_cpu_cores": 1.0,
+    "min_ram_mb": 512,
+    "min_disk_gb": 20.0,
+    "supported_arches": ["arm64", "amd64"],
+    "placement": "dedicated_node"
+  },
+  "chart": {
+    "reference": "oci://registry.bitxu.local/modules/mediateca:1.0.0",
+    "sha256": "4444444444444444444444444444444444444444444444444444444444444444"
+  },
+  "dns_routes": [
+    {
+      "subdomain": "media",
+      "service_name": "mediateca-web",
+      "port": 8080,
+      "tls": true
+    }
+  ],
+  "setup_wizard": {
+    "enabled": true,
+    "path": "/setup",
+    "ready_probe": "/healthz",
+    "completion_endpoint": "/api/setup/status"
+  },
+  "identity": {
+    "needs_sso": true,
+    "oidc_client": "mediateca",
+    "ldap_groups": ["bitxu-media"]
+  },
+  "storage": {
+    "volumes": [
+      {
+        "name": "data",
+        "storage_class": "bitxu-pool",
+        "size_gb": 20.0,
+        "mount_path": "/data"
+      }
+    ]
+  },
+  "provides_mcp": true
+}

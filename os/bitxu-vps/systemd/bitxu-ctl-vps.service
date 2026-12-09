@@ -1,0 +1,21 @@
+[Unit]
+Description=Bitxu Control Plane (Perfil VPS / Sense BLE)
+After=network-online.target k3s.service
+Requires=k3s.service
+
+[Service]
+Type=simple
+Environment=PORT=8080
+Environment=BITXU_PROFILE=vps
+Environment=BITXU_DEPLOYER=k8s
+Environment=BITXU_KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+Environment=BITXU_DNS_DOMAIN=bitxu.empresa.cat
+Environment=BITXU_HOST_CPU=4
+Environment=BITXU_HOST_RAM_MB=8192
+Environment=BITXU_HOST_DISK_GB=160
+ExecStart=/usr/local/bin/bitxu-ctl
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

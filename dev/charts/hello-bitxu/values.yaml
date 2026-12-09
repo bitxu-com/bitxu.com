@@ -1,0 +1,19 @@
+appVersion: "1.0.0"
+
+image:
+  repository: nginx
+  tag: alpine
+
+service:
+  name: hello-bitxu-web
+  port: 8080
+
+storage:
+  enabled: true
+  storageClass: bitxu-pool
+  size: 1Gi
+
+ingress:
+  enabled: true
+  host: hello.bitxu.home
+  tls: true

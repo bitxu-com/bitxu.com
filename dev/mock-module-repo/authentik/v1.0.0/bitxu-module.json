@@ -1,0 +1,69 @@
+{
+  "schema_version": "1.1",
+  "id": "authentik",
+  "name": "Bitxu ID Enterprise (Authentik)",
+  "description": "Proveïdor corporatiu SSO (OIDC, SAML, MFA avançat i auditoria) per a perfils VPS i Pime (≥ 8 GB RAM).",
+  "version": "1.0.0",
+  "vendor": "Authentik / Bitxu Packaging",
+  "namespace": "mod-authentik",
+  "repo_url": "http://127.0.0.1:18090/authentik",
+  "changelog_url": "http://127.0.0.1:18090/authentik/CHANGELOG.md",
+  "hardware_requirements": {
+    "min_cpu_cores": 1.5,
+    "min_ram_mb": 2048,
+    "min_disk_gb": 10.0,
+    "supported_arches": [
+      "arm64",
+      "amd64"
+    ],
+    "placement": "cluster_pool"
+  },
+  "chart": {
+    "reference": "oci://registry.bitxu.local/modules/authentik:1.0.0",
+    "sha256": "c86a61e03b9bc3f0fe48b4f0b7185ff52563631a4cdf64efdfc74609742c2879"
+  },
+  "dns_routes": [
+    {
+      "subdomain": "id",
+      "service_name": "authentik-server",
+      "port": 9000,
+      "tls": true
+    }
+  ],
+  "setup_wizard": {
+    "enabled": true,
+    "path": "/if/flow/initial-setup/",
+    "ready_probe": "/-/health/ready/",
+    "completion_endpoint": "/-/health/live/"
+  },
+  "identity": {
+    "needs_sso": false,
+    "oidc_client": "authentik",
+    "ldap_groups": [
+      "bitxu-admins"
+    ]
+  },
+  "storage": {
+    "volumes": [
+      {
+        "name": "data",
+        "storage_class": "bitxu-pool",
+        "size_gb": 10.0,
+        "mount_path": "/media"
+      }
+    ]
+  },
+  "provides_mcp": false,
+  "supported_profiles": [
+    "vps",
+    "managed"
+  ],
+  "exposure_policy": "public_ingress",
+  "state_model": "single_instance",
+  "category": "identity",
+  "replaces": [
+    "Okta",
+    "Auth0",
+    "Google Sign-In"
+  ]
+}

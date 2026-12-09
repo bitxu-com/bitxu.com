@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.0",
+  "id": "pack-llar",
+  "name": "Pack Llar (Hogar Soberano)",
+  "tagline": "Recupera les teves fotos, música, cinema, contrasenyes i agent familiar a casa o VPS.",
+  "description": "Substitueix iCloud, Google Photos, Spotify i 1Password en un clúster domèstic apilable o servidor propi.",
+  "target_audience": "home",
+  "recommended_profiles": [
+    "home",
+    "vps"
+  ],
+  "identity_profile": "identity-lite",
+  "replaces": [
+    "iCloud / Google One",
+    "Google Photos",
+    "Spotify / Plex",
+    "1Password",
+    "Feedly / Pocket"
+  ],
+  "modules": [
+    {
+      "id": "immich",
+      "version": "1.0.0",
+      "optional": false
+    },
+    {
+      "id": "jellyfin",
+      "version": "1.0.0",
+      "optional": false
+    },
+    {
+      "id": "navidrome",
+      "version": "1.0.0",
+      "optional": false
+    },
+    {
+      "id": "vaultwarden",
+      "version": "1.0.0",
+      "optional": false
+    },
+    {
+      "id": "kiosko",
+      "version": "1.0.0",
+      "optional": false
+    },
+    {
+      "id": "patron-core",
+      "version": "1.0.0",
+      "optional": false
+    }
+  ],
+  "aggregate_hardware_requirements": {
+    "min_cpu_cores": 4.0,
+    "min_ram_mb": 2816,
+    "min_disk_gb": 132.0,
+    "supported_arches": [
+      "arm64",
+      "amd64"
+    ]
+  }
+}

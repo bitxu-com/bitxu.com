@@ -1,0 +1,69 @@
+{
+  "schema_version": "1.1",
+  "id": "navidrome",
+  "name": "Bitxu Música (Navidrome)",
+  "description": "Streaming lleuger de la teva col·lecció musical pròpia compatible amb clients Subsonic.",
+  "version": "1.0.0",
+  "vendor": "Navidrome / Bitxu Packaging",
+  "namespace": "mod-navidrome",
+  "repo_url": "http://127.0.0.1:18090/navidrome",
+  "changelog_url": "http://127.0.0.1:18090/navidrome/CHANGELOG.md",
+  "hardware_requirements": {
+    "min_cpu_cores": 0.25,
+    "min_ram_mb": 128,
+    "min_disk_gb": 10.0,
+    "supported_arches": [
+      "arm64",
+      "amd64"
+    ],
+    "placement": "cluster_pool"
+  },
+  "chart": {
+    "reference": "oci://registry.bitxu.local/modules/navidrome:1.0.0",
+    "sha256": "b927591c9380a964118e79e15a192b566eafd9bdd60d218834379874085956b4"
+  },
+  "dns_routes": [
+    {
+      "subdomain": "musica",
+      "service_name": "navidrome-web",
+      "port": 4533,
+      "tls": true
+    }
+  ],
+  "setup_wizard": {
+    "enabled": true,
+    "path": "/app/#/login",
+    "ready_probe": "/ping",
+    "completion_endpoint": "/ping"
+  },
+  "identity": {
+    "needs_sso": true,
+    "oidc_client": "navidrome",
+    "ldap_groups": [
+      "bitxu-media"
+    ]
+  },
+  "storage": {
+    "volumes": [
+      {
+        "name": "data",
+        "storage_class": "bitxu-pool",
+        "size_gb": 10.0,
+        "mount_path": "/music"
+      }
+    ]
+  },
+  "provides_mcp": false,
+  "supported_profiles": [
+    "home",
+    "vps",
+    "managed"
+  ],
+  "exposure_policy": "tunnel_proxy",
+  "state_model": "single_instance",
+  "category": "media",
+  "replaces": [
+    "Spotify (música pròpia)",
+    "Apple Music"
+  ]
+}

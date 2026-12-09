@@ -1,0 +1,69 @@
+{
+  "schema_version": "1.1",
+  "id": "immich",
+  "name": "Bitxu Memòria (Immich)",
+  "description": "Còpia automàtica del carrete mòbil, àlbums familiars i reconeixement visual local de fotos i vídeos.",
+  "version": "1.0.0",
+  "vendor": "Immich / Bitxu Packaging",
+  "namespace": "mod-immich",
+  "repo_url": "http://127.0.0.1:18090/immich",
+  "changelog_url": "http://127.0.0.1:18090/immich/CHANGELOG.md",
+  "hardware_requirements": {
+    "min_cpu_cores": 1.5,
+    "min_ram_mb": 1536,
+    "min_disk_gb": 50.0,
+    "supported_arches": [
+      "arm64",
+      "amd64"
+    ],
+    "placement": "cluster_pool"
+  },
+  "chart": {
+    "reference": "oci://registry.bitxu.local/modules/immich:1.0.0",
+    "sha256": "84b86cb8e52f1f82e2def4a7720bdbc46eb9a85b439f3220fb867472985735f1"
+  },
+  "dns_routes": [
+    {
+      "subdomain": "fotos",
+      "service_name": "immich-server",
+      "port": 2283,
+      "tls": true
+    }
+  ],
+  "setup_wizard": {
+    "enabled": true,
+    "path": "/auth/onboarding",
+    "ready_probe": "/api/server/ping",
+    "completion_endpoint": "/api/server/about"
+  },
+  "identity": {
+    "needs_sso": true,
+    "oidc_client": "immich",
+    "ldap_groups": [
+      "bitxu-media"
+    ]
+  },
+  "storage": {
+    "volumes": [
+      {
+        "name": "data",
+        "storage_class": "bitxu-pool",
+        "size_gb": 50.0,
+        "mount_path": "/usr/src/app/upload"
+      }
+    ]
+  },
+  "provides_mcp": false,
+  "supported_profiles": [
+    "home",
+    "vps",
+    "managed"
+  ],
+  "exposure_policy": "tunnel_proxy",
+  "state_model": "single_instance",
+  "category": "media",
+  "replaces": [
+    "Google Photos",
+    "iCloud Photos"
+  ]
+}

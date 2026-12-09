@@ -1,0 +1,70 @@
+{
+  "schema_version": "1.1",
+  "id": "kiosko",
+  "name": "Bitxu Kiosko (FreshRSS + Wallabag + yt-dlp)",
+  "description": "Subscripcions digitals offline: podcasts, canals de vídeo i lectures guardades sense algoritmes.",
+  "version": "1.0.0",
+  "vendor": "FreshRSS & Wallabag / Bitxu Packaging",
+  "namespace": "mod-kiosko",
+  "repo_url": "http://127.0.0.1:18090/kiosko",
+  "changelog_url": "http://127.0.0.1:18090/kiosko/CHANGELOG.md",
+  "hardware_requirements": {
+    "min_cpu_cores": 0.5,
+    "min_ram_mb": 256,
+    "min_disk_gb": 15.0,
+    "supported_arches": [
+      "arm64",
+      "amd64"
+    ],
+    "placement": "cluster_pool"
+  },
+  "chart": {
+    "reference": "oci://registry.bitxu.local/modules/kiosko:1.0.0",
+    "sha256": "ff9e104d805d41a919b6afe3c6918bcdc1cb8b30bb40bc4f12d82c64e3480a14"
+  },
+  "dns_routes": [
+    {
+      "subdomain": "kiosko",
+      "service_name": "kiosko-web",
+      "port": 80,
+      "tls": true
+    }
+  ],
+  "setup_wizard": {
+    "enabled": true,
+    "path": "/i/",
+    "ready_probe": "/",
+    "completion_endpoint": "/api/greader.php"
+  },
+  "identity": {
+    "needs_sso": true,
+    "oidc_client": "kiosko",
+    "ldap_groups": [
+      "bitxu-users"
+    ]
+  },
+  "storage": {
+    "volumes": [
+      {
+        "name": "data",
+        "storage_class": "bitxu-pool",
+        "size_gb": 15.0,
+        "mount_path": "/var/www/FreshRSS/data"
+      }
+    ]
+  },
+  "provides_mcp": false,
+  "supported_profiles": [
+    "home",
+    "vps",
+    "managed"
+  ],
+  "exposure_policy": "tunnel_proxy",
+  "state_model": "single_instance",
+  "category": "subscriptions",
+  "replaces": [
+    "Feedly",
+    "Pocket",
+    "Algoritmes de YouTube"
+  ]
+}

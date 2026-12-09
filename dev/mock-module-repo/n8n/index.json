@@ -1,0 +1,9 @@
+{
+  "id": "n8n",
+  "versions": {
+    "1.0.0": {
+      "manifest": "v1.0.0/bitxu-module.json",
+      "sha256": "491db7955e5d09297119fb38f7f062b03afa5db74d243ed674dac6473a9030c4"
+    }
+  }
+}

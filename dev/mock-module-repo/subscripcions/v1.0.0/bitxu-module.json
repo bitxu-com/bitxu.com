@@ -1,0 +1,52 @@
+{
+  "schema_version": "1.0",
+  "id": "subscripcions",
+  "name": "Subscripcions Offline",
+  "description": "Gestor que descarrega en local els teus podcasts, vídeos i textos sense algoritmes.",
+  "version": "1.0.0",
+  "vendor": "Bitxu Labs",
+  "namespace": "mod-subscripcions",
+  "repo_url": "http://127.0.0.1:18090/subscripcions",
+  "changelog_url": "http://127.0.0.1:18090/subscripcions/CHANGELOG.md",
+  "hardware_requirements": {
+    "min_cpu_cores": 0.5,
+    "min_ram_mb": 256,
+    "min_disk_gb": 10.0,
+    "supported_arches": ["arm64", "amd64"],
+    "placement": "cluster_pool"
+  },
+  "chart": {
+    "reference": "oci://registry.bitxu.local/modules/subscripcions:1.0.0",
+    "sha256": "5555555555555555555555555555555555555555555555555555555555555555"
+  },
+  "dns_routes": [
+    {
+      "subdomain": "subs",
+      "service_name": "subscripcions-web",
+      "port": 8080,
+      "tls": true
+    }
+  ],
+  "setup_wizard": {
+    "enabled": true,
+    "path": "/setup",
+    "ready_probe": "/healthz",
+    "completion_endpoint": "/api/setup/status"
+  },
+  "identity": {
+    "needs_sso": true,
+    "oidc_client": "subscripcions",
+    "ldap_groups": ["bitxu-users"]
+  },
+  "storage": {
+    "volumes": [
+      {
+        "name": "data",
+        "storage_class": "bitxu-pool",
+        "size_gb": 10.0,
+        "mount_path": "/data"
+      }
+    ]
+  },
+  "provides_mcp": true
+}

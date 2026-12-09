@@ -1,0 +1,21 @@
+appVersion: "1.69.2"
+image:
+  repository: n8nio/n8n
+  tag: "1.69.2"
+service:
+  name: n8n-web
+  port: 5678
+storage:
+  enabled: true
+  storageClass: bitxu-pool
+  size: 5Gi
+  mountPath: /home/node/.n8n
+sso:
+  enabled: true
+  oidcClient: n8n
+  secretName: bitxu-sso-secret
+ingress:
+  enabled: true
+  subdomain: flows
+  baseDomain: bitxu.home
+  tls: true

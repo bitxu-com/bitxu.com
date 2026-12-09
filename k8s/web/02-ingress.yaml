@@ -1,0 +1,36 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: bitxu-web-ingress
+  namespace: bitxu-platform
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: bitxu.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: bitxu-web
+                port:
+                  number: 80
+    - host: www.bitxu.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: bitxu-web
+                port:
+                  number: 80
+  tls:
+    - hosts:
+        - bitxu.com
+        - www.bitxu.com
+      secretName: bitxu-web-tls

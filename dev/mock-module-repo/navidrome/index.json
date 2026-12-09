@@ -1,0 +1,9 @@
+{
+  "id": "navidrome",
+  "versions": {
+    "1.0.0": {
+      "manifest": "v1.0.0/bitxu-module.json",
+      "sha256": "b927591c9380a964118e79e15a192b566eafd9bdd60d218834379874085956b4"
+    }
+  }
+}

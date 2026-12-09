@@ -1,0 +1,36 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: subscripcions
+  labels:
+    app.kubernetes.io/name: subscripcions
+    app.kubernetes.io/version: {{ .Values.appVersion | quote }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: subscripcions
+  template:
+    metadata:
+      labels:
+        app: subscripcions
+        app.kubernetes.io/version: {{ .Values.appVersion | quote }}
+    spec:
+      containers:
+        - name: subscripcions
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          ports:
+            - containerPort: {{ .Values.service.port }}
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: {{ .Values.service.port }}
+          {{- if .Values.storage.enabled }}
+          volumeMounts:
+            - name: data
+              mountPath: {{ .Values.storage.mountPath | quote }}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: data
+          {{- end }}

@@ -1,0 +1,9 @@
+{
+  "id": "wireguard-mesh",
+  "versions": {
+    "1.0.0": {
+      "manifest": "v1.0.0/bitxu-module.json",
+      "sha256": "7d57f61ec5fbfbeeeed9233011da917fb8b1642e98005ec683d3ac6af8c93570"
+    }
+  }
+}

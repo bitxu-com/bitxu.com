@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="ca">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>bitXu.com — Sobirania Digital Modular</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="#top"><span class="brand-mark"></span> bitXu.com</a>
+      <nav class="nav">
+        <a href="#topologies">Topologies</a>
+        <a href="#packs">Packs</a>
+        <a href="#substitucio">Open Source</a>
+        <a href="#under-the-hood">Arquitectura</a>
+        <div class="lang-switch" aria-label="Idioma">
+          <button data-lang="ca" class="active">CA</button>
+          <button data-lang="es">ES</button>
+          <button data-lang="en">EN</button>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <div class="container">
+      <div class="hero">
+        <span class="eyebrow" id="t-eyebrow"></span>
+        <h1 id="t-h1"></h1>
+        <p class="hero-sub" id="t-hero-sub"></p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="#packs" id="t-cta-primary"></a>
+          <a class="btn btn-secondary" href="#under-the-hood" id="t-cta-secondary"></a>
+        </div>
+
+        <div class="topo-box" id="topologies">
+          <h3 style="margin:0 0 12px;" id="t-topo-title"></h3>
+          <div class="tabs">
+            <button class="tab-btn active" id="btn-topo-home"></button>
+            <button class="tab-btn" id="btn-topo-vps"></button>
+            <button class="tab-btn" id="btn-topo-hybrid"></button>
+          </div>
+          <div class="chip-row" style="margin-top:0;margin-bottom:10px;">
+            <span class="chip ok" id="topo-domain"></span>
+            <span class="chip" id="topo-ble"></span>
+          </div>
+          <p id="topo-summary" style="margin:0;color:var(--muted);"></p>
+          <div class="chip-row" id="topo-steps"></div>
+        </div>
+      </div>
+
+      <section id="problema">
+        <h2 id="t-prob-title"></h2>
+        <p class="section-lead" id="t-prob-lead"></p>
+        <div class="grid-3">
+          <article class="card"><h3 id="prob-h-0"></h3><p id="prob-p-0"></p></article>
+          <article class="card"><h3 id="prob-h-1"></h3><p id="prob-p-1"></p></article>
+          <article class="card"><h3 id="prob-h-2"></h3><p id="prob-p-2"></p></article>
+        </div>
+      </section>
+
+      <section id="packs">
+        <h2 id="t-packs-title"></h2>
+        <p class="section-lead" id="t-packs-lead"></p>
+        <div class="grid-3" id="packs-grid"></div>
+
+        <div class="calc-card" id="calc-card">
+          <div class="calc-header">
+            <h3 style="margin:0 0 4px;" id="t-calc-title"></h3>
+            <p style="margin:0;color:var(--muted);font-size:14px;" id="t-calc-subtitle"></p>
+          </div>
+
+          <div class="calc-controls">
+            <div class="calc-control">
+              <label for="seats-slider"><strong id="t-calc-label"></strong>: <span id="seats-val">10</span></label>
+              <input id="seats-slider" type="range" min="1" max="100" value="10" />
+            </div>
+            <div class="calc-control">
+              <label for="gb-slider"><strong id="t-calc-gb-label"></strong>: <span id="gb-val">50</span> GB</label>
+              <input id="gb-slider" type="range" min="10" max="250" step="10" value="50" />
+            </div>
+          </div>
+
+          <div class="calc-compare">
+            <div class="calc-box">
+              <div class="calc-box-title" id="t-calc-bt-title"></div>
+              <div class="calc-big" id="calc-bt-user">20,00 €/usuari/mes</div>
+              <div class="calc-sub" id="calc-bt-total">Total: 200 €/mes (2400 €/any)</div>
+              <div class="calc-meta" id="t-calc-bt-note"></div>
+            </div>
+
+            <div class="calc-box">
+              <div class="calc-box-title" id="t-calc-bx-title"></div>
+              <div class="calc-big" style="color:var(--ink);" id="calc-bx-user">4,50 €/usuari/mes</div>
+              <div class="calc-sub" id="calc-bx-total">Total: 45 €/mes (540 €/any)</div>
+              <div class="calc-meta" id="calc-bx-breakdown"></div>
+            </div>
+
+            <div class="calc-box highlight">
+              <div class="calc-box-head">
+                <span class="calc-box-title" id="t-calc-save-title"></span>
+                <span class="calc-badge" id="calc-save-pct">-78%</span>
+              </div>
+              <div class="calc-big" style="color:var(--sage);" id="calc-save-user">15,50 €/usuari/mes</div>
+              <div class="calc-sub" style="color:var(--sage);font-weight:700;" id="calc-save-month">155 €/mes estalviats</div>
+              <div class="calc-meta" id="calc-save-year">1860 €/any estalviats</div>
+            </div>
+          </div>
+
+          <div class="calc-storage">
+            <div class="calc-storage-grid">
+              <div>
+                <div class="calc-storage-label" id="t-calc-gb-needed-lbl"></div>
+                <strong id="calc-gb-needed">540 GB</strong>
+                <div class="calc-meta" id="calc-gb-formula"></div>
+              </div>
+              <div>
+                <div class="calc-storage-label" id="t-calc-gb-avail-lbl"></div>
+                <strong id="calc-gb-available">1000 GB</strong>
+                <div class="calc-meta" id="calc-gb-avail-detail"></div>
+              </div>
+              <div>
+                <div class="calc-storage-label" id="t-calc-gb-free-lbl"></div>
+                <strong id="calc-gb-free">460 GB</strong>
+                <div class="calc-meta" id="calc-gb-pct">54% ocupat</div>
+              </div>
+            </div>
+            <div class="calc-bar" aria-hidden="true">
+              <div class="calc-bar-fill" id="calc-gb-bar-fill" style="width:54%;"></div>
+            </div>
+          </div>
+
+          <div class="calc-disclaimer" id="t-calc-disclaimer"></div>
+        </div>
+      </section>
+
+      <section id="substitucio">
+        <h2 id="t-repl-title"></h2>
+        <p class="section-lead" id="t-repl-lead"></p>
+        <table>
+          <thead>
+            <tr>
+              <th>Àmbit</th>
+              <th>Big Tech</th>
+              <th>bitXu</th>
+              <th>Motor Open Source</th>
+            </tr>
+          </thead>
+          <tbody id="repl-tbody"></tbody>
+        </table>
+      </section>
+
+      <section id="comparativa">
+        <h2 id="t-comp-title"></h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Dimensió</th>
+              <th>Núvol Tradicional (Big Tech)</th>
+              <th>Ecosistema bitXu</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>Propietat de les dades</td><td>Llogades i subjectes a canvis de preu</td><td><strong>100% teves al teu hardware o VPS</strong></td></tr>
+            <tr><td>Privacitat</td><td>Escaneig per perfilat i publicitat</td><td><strong>Zero espies. DNS intern + TLS + xifratge</strong></td></tr>
+            <tr><td>Intel·ligència Artificial</td><td>Memòria captiva; els xats entrenen models</td><td><strong>Proveïdors 0-retention + memòria pròpia MCP</strong></td></tr>
+            <tr><td>Escalabilitat</td><td>Plans mensuals cada cop més cars</td><td><strong>Mòduls apilables o VPS sense lloguer per usuari</strong></td></tr>
+            <tr><td>Accés remot</td><td>Depenent de comptes corporatius</td><td><strong>Autònom o Anywhere federat (*.is.bitxu.com)</strong></td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="horitzo">
+        <h2 id="t-horizon-title"></h2>
+        <p class="section-lead" id="t-horizon-copy"></p>
+      </section>
+
+      <section id="under-the-hood">
+        <h2 id="t-tech-title"></h2>
+        <div class="grid-2">
+          <article class="card">
+            <h3>Arquitectura Agnòstica de Destí</h3>
+            <p>Control Plane en Rust (<code>bitxu-ctl</code>), orquestració lleugera K3s, Control de Requisits abans de cada actualització, Sync Log Single-Writer per <code>master_instance_id</code>, <code>patron-core</code> + <code>llull-search</code> i perfils LLDAP+OIDC / Authentik.</p>
+          </article>
+          <article class="card">
+            <h3>Desplegament VPS en 1 comanda</h3>
+            <pre>./os/bitxu-vps/install-vps.sh --domain empresa.cat --pack pack-pime</pre>
+          </article>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">bitXu.com — Posem les coses al seu lloc. Desconnectar està a les teves mans.</div>
+  </footer>
+
+  <script src="./catalog-data.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

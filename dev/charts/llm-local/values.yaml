@@ -1,0 +1,16 @@
+appVersion: "1.0.0"
+image:
+  repository: nginx
+  tag: alpine
+service:
+  name: llm-local-api
+  port: 8080
+storage:
+  enabled: true
+  storageClass: bitxu-pool
+  size: 30Gi
+  mountPath: /models
+ingress:
+  enabled: true
+  host: llm.bitxu.home
+  tls: true

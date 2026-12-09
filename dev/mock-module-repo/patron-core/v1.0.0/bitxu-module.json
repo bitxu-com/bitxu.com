@@ -1,0 +1,71 @@
+{
+  "schema_version": "1.1",
+  "id": "patron-core",
+  "name": "Bitxu Core Runtime (Patron + MCP)",
+  "description": "Motor de microapps d'entitat única, perfil 360°, regles d'automatització i servidor MCP compatible amb Sync Log.",
+  "version": "1.0.0",
+  "vendor": "Bitxu Labs / Patron",
+  "namespace": "mod-patron-core",
+  "repo_url": "http://127.0.0.1:18090/patron-core",
+  "changelog_url": "http://127.0.0.1:18090/patron-core/CHANGELOG.md",
+  "hardware_requirements": {
+    "min_cpu_cores": 0.5,
+    "min_ram_mb": 256,
+    "min_disk_gb": 5.0,
+    "supported_arches": [
+      "arm64",
+      "amd64"
+    ],
+    "placement": "cluster_pool"
+  },
+  "chart": {
+    "reference": "oci://registry.bitxu.local/modules/patron-core:1.0.0",
+    "sha256": "40f5e8dc12d3406396d4d4bb21c6405c07ba3eab1860cc418ef9d95eb7a60d2a"
+  },
+  "dns_routes": [
+    {
+      "subdomain": "patron",
+      "service_name": "patron-runtime",
+      "port": 8080,
+      "tls": true
+    }
+  ],
+  "setup_wizard": {
+    "enabled": true,
+    "path": "/setup",
+    "ready_probe": "/healthz",
+    "completion_endpoint": "/api/health"
+  },
+  "identity": {
+    "needs_sso": true,
+    "oidc_client": "patron-core",
+    "ldap_groups": [
+      "bitxu-users",
+      "bitxu-agents"
+    ]
+  },
+  "storage": {
+    "volumes": [
+      {
+        "name": "data",
+        "storage_class": "bitxu-pool",
+        "size_gb": 5.0,
+        "mount_path": "/var/lib/patron"
+      }
+    ]
+  },
+  "provides_mcp": true,
+  "supported_profiles": [
+    "home",
+    "vps",
+    "managed"
+  ],
+  "exposure_policy": "public_ingress",
+  "state_model": "patron_sync_log",
+  "category": "agentic",
+  "replaces": [
+    "Notion",
+    "HubSpot bàsic",
+    "Memòria captiva d'IA"
+  ]
+}

@@ -1,0 +1,26 @@
+#cloud-config
+# Bitxu VPS Profile (Ubuntu 24.04 / Debian 12 — amd64 & arm64)
+package_update: true
+package_upgrade: true
+packages:
+  - curl
+  - jq
+  - wireguard-tools
+  - ufw
+
+write_files:
+  - path: /etc/bitxu/instance.env
+    permissions: "0600"
+    content: |
+      BITXU_PROFILE=vps
+      BITXU_DNS_DOMAIN=bitxu.empresa.cat
+      BITXU_ACME_EMAIL=admin@empresa.cat
+
+runcmd:
+  - ufw allow 22/tcp
+  - ufw allow 80/tcp
+  - ufw allow 443/tcp
+  - ufw allow 51820/udp
+  - ufw --force enable
+  - curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="server" sh -
+  - systemctl enable --now bitxu-ctl-vps.service

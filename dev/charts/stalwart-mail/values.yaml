@@ -1,0 +1,21 @@
+appVersion: "v0.10.6"
+image:
+  repository: stalwartlabs/mail-server
+  tag: "v0.10.6"
+service:
+  name: stalwart-mail-web
+  port: 8080
+storage:
+  enabled: true
+  storageClass: bitxu-pool
+  size: 20Gi
+  mountPath: /opt/stalwart-mail
+sso:
+  enabled: true
+  oidcClient: stalwart-mail
+  secretName: bitxu-sso-secret
+ingress:
+  enabled: true
+  subdomain: mail
+  baseDomain: bitxu.home
+  tls: true

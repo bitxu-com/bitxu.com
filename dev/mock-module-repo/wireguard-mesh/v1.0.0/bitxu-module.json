@@ -1,0 +1,69 @@
+{
+  "schema_version": "1.1",
+  "id": "wireguard-mesh",
+  "name": "Bitxu Mesh (WireGuard Federation)",
+  "description": "Malla xifrada WireGuard per enllaçar Casa ↔ VPS ↔ *.is.bitxu.com sense obrir ports al router.",
+  "version": "1.0.0",
+  "vendor": "WireGuard / Bitxu Packaging",
+  "namespace": "mod-wireguard-mesh",
+  "repo_url": "http://127.0.0.1:18090/wireguard-mesh",
+  "changelog_url": "http://127.0.0.1:18090/wireguard-mesh/CHANGELOG.md",
+  "hardware_requirements": {
+    "min_cpu_cores": 0.25,
+    "min_ram_mb": 64,
+    "min_disk_gb": 1.0,
+    "supported_arches": [
+      "arm64",
+      "amd64"
+    ],
+    "placement": "cluster_pool"
+  },
+  "chart": {
+    "reference": "oci://registry.bitxu.local/modules/wireguard-mesh:1.0.0",
+    "sha256": "7d57f61ec5fbfbeeeed9233011da917fb8b1642e98005ec683d3ac6af8c93570"
+  },
+  "dns_routes": [
+    {
+      "subdomain": "mesh",
+      "service_name": "wireguard-mesh-ctl",
+      "port": 51821,
+      "tls": true
+    }
+  ],
+  "setup_wizard": {
+    "enabled": true,
+    "path": "/setup",
+    "ready_probe": "/healthz",
+    "completion_endpoint": "/api/peers"
+  },
+  "identity": {
+    "needs_sso": true,
+    "oidc_client": "wireguard-mesh",
+    "ldap_groups": [
+      "bitxu-admins"
+    ]
+  },
+  "storage": {
+    "volumes": [
+      {
+        "name": "data",
+        "storage_class": "bitxu-local",
+        "size_gb": 1.0,
+        "mount_path": "/config"
+      }
+    ]
+  },
+  "provides_mcp": false,
+  "supported_profiles": [
+    "home",
+    "vps",
+    "managed"
+  ],
+  "exposure_policy": "public_ingress",
+  "state_model": "single_instance",
+  "category": "mesh",
+  "replaces": [
+    "VPN corporativa propietària",
+    "Obertura de ports al router"
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "image_name": "bitxu-os-controller",
+  "version": "0.1.0",
+  "arch": "arm64",
+  "base_distro": "debian-bookworm-slim",
+  "supported_boards": [
+    "orange-pi-4-pro",
+    "raspberry-pi-4b",
+    "raspberry-pi-5",
+    "banana-pi-m5"
+  ],
+  "min_ram_mb": 2048,
+  "recommended_ram_mb": 4096,
+  "headless": true,
+  "k3s_role": "server",
+  "services": [
+    "systemd/bitxu-paird.service",
+    "systemd/bitxu-ctl.service"
+  ],
+  "pairing": {
+    "initial_state": "UNPROVISIONED_BLE",
+    "transport_priority": ["ble", "lan_mdns"],
+    "ble_disable_on_wifi_ready": true
+  },
+  "packages": [
+    "k3s",
+    "bluez",
+    "avahi-daemon",
+    "network-manager",
+    "bitxu-paird",
+    "bitxu-ctl"
+  ]
+}

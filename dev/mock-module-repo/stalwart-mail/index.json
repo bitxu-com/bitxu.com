@@ -1,0 +1,9 @@
+{
+  "id": "stalwart-mail",
+  "versions": {
+    "1.0.0": {
+      "manifest": "v1.0.0/bitxu-module.json",
+      "sha256": "c3f29a8e034217ef1e082917909deb45941cdd8ccb40ce873744e362fcba3c68"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: authentik
+description: "Proveïdor corporatiu SSO (OIDC, SAML, MFA avançat i auditoria) per a perfils VPS i Pime (≥ 8 GB RAM)."
+type: application
+version: 1.0.0
+appVersion: "2024.10.2"

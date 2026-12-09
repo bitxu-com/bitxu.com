@@ -1,0 +1,66 @@
+{
+  "schema_version": "1.0",
+  "id": "pack-pime",
+  "name": "Pack Professional / Pime (Empresa Soberana)",
+  "tagline": "Tota l'oficina digital de la teva empresa per menys del cost d'un VPS de 20 €/mes.",
+  "description": "Correu corporatiu propi, Drive i Office col·laboratiu, SSO empresarial, automatitzacions i cerca documental Llull + IA 0-retention.",
+  "target_audience": "smb",
+  "recommended_profiles": [
+    "vps",
+    "managed"
+  ],
+  "identity_profile": "identity-enterprise",
+  "replaces": [
+    "Google Workspace",
+    "Microsoft 365",
+    "Okta / Auth0",
+    "Slack / Zapier",
+    "Notion / HubSpot bàsic"
+  ],
+  "modules": [
+    {
+      "id": "authentik",
+      "version": "1.0.0",
+      "optional": false
+    },
+    {
+      "id": "stalwart-mail",
+      "version": "1.0.0",
+      "optional": false
+    },
+    {
+      "id": "nextcloud-office",
+      "version": "1.0.0",
+      "optional": false
+    },
+    {
+      "id": "vaultwarden",
+      "version": "1.0.0",
+      "optional": false
+    },
+    {
+      "id": "n8n",
+      "version": "1.0.0",
+      "optional": false
+    },
+    {
+      "id": "patron-core",
+      "version": "1.0.0",
+      "optional": false
+    },
+    {
+      "id": "llull-search",
+      "version": "1.0.0",
+      "optional": false
+    }
+  ],
+  "aggregate_hardware_requirements": {
+    "min_cpu_cores": 4.0,
+    "min_ram_mb": 6144,
+    "min_disk_gb": 102.0,
+    "supported_arches": [
+      "arm64",
+      "amd64"
+    ]
+  }
+}

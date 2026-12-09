@@ -1,0 +1,52 @@
+{
+  "schema_version": "1.0",
+  "id": "llm-local",
+  "name": "LLM Local Sobirà",
+  "description": "Motor d'inferència local apilable al clúster amb requisit mínim de 8 GB RAM i accelerador NPU.",
+  "version": "1.0.0",
+  "vendor": "Bitxu Labs",
+  "namespace": "mod-llm-local",
+  "repo_url": "http://127.0.0.1:18090/llm-local",
+  "changelog_url": "http://127.0.0.1:18090/llm-local/CHANGELOG.md",
+  "hardware_requirements": {
+    "min_cpu_cores": 4.0,
+    "min_ram_mb": 8192,
+    "min_disk_gb": 30.0,
+    "supported_arches": ["arm64", "amd64"],
+    "required_accelerators": ["npu"],
+    "placement": "dedicated_node"
+  },
+  "chart": {
+    "reference": "oci://registry.bitxu.local/modules/llm-local:1.0.0",
+    "sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+  },
+  "dns_routes": [
+    {
+      "subdomain": "llm",
+      "service_name": "llm-local-api",
+      "port": 8080,
+      "tls": true
+    }
+  ],
+  "setup_wizard": {
+    "enabled": true,
+    "path": "/setup",
+    "ready_probe": "/healthz",
+    "completion_endpoint": "/api/setup/status"
+  },
+  "identity": {
+    "needs_sso": true,
+    "oidc_client": "llm-local"
+  },
+  "storage": {
+    "volumes": [
+      {
+        "name": "models",
+        "storage_class": "bitxu-pool",
+        "size_gb": 30.0,
+        "mount_path": "/models"
+      }
+    ]
+  },
+  "provides_mcp": true
+}

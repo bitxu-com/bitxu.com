@@ -1,0 +1,6 @@
+apiVersion: v2
+name: llull-search
+description: "Indexador i cercador documental sobirà sobre arxius interns, correu i microapps sense rastreig extern."
+type: application
+version: 1.0.0
+appVersion: "0.1.0"

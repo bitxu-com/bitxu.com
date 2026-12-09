@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bitxu.com/schemas/bitxu-pack.schema.json",
+  "title": "Bitxu Pack Manifest",
+  "description": "Contracte declaratiu d'un Pack de Sobirania compost de Mòduls Bitxu, perfil d'identitat i requisits agregats.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "name",
+    "tagline",
+    "description",
+    "target_audience",
+    "recommended_profiles",
+    "identity_profile",
+    "replaces",
+    "modules",
+    "aggregate_hardware_requirements"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "enum": ["1.0"]
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^pack-[a-z][a-z0-9-]{1,35}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tagline": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "target_audience": {
+      "type": "string",
+      "enum": ["home", "smb", "hybrid_architecture"]
+    },
+    "recommended_profiles": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": ["home", "vps", "managed"]
+      }
+    },
+    "identity_profile": {
+      "type": "string",
+      "enum": ["identity-lite", "identity-enterprise"]
+    },
+    "replaces": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "modules": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "version", "optional"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,40}$"
+          },
+          "version": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$"
+          },
+          "optional": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "aggregate_hardware_requirements": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["min_cpu_cores", "min_ram_mb", "min_disk_gb", "supported_arches"],
+      "properties": {
+        "min_cpu_cores": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "min_ram_mb": {
+          "type": "integer",
+          "minimum": 64
+        },
+        "min_disk_gb": {
+          "type": "number",
+          "minimum": 1
+        },
+        "supported_arches": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": ["arm64", "amd64"]
+          }
+        }
+      }
+    }
+  }
+}

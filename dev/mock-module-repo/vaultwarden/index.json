@@ -1,0 +1,9 @@
+{
+  "id": "vaultwarden",
+  "versions": {
+    "1.0.0": {
+      "manifest": "v1.0.0/bitxu-module.json",
+      "sha256": "d996c8c6b0084358c4e081e0e221cdbcb3c0ab50eef3e4344aaeb3261150fe33"
+    }
+  }
+}

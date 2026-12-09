@@ -1,0 +1,21 @@
+appVersion: "2024.10.2"
+image:
+  repository: ghcr.io/goauthentik/server
+  tag: "2024.10.2"
+service:
+  name: authentik-server
+  port: 9000
+storage:
+  enabled: true
+  storageClass: bitxu-pool
+  size: 10Gi
+  mountPath: /media
+sso:
+  enabled: false
+  oidcClient: authentik
+  secretName: bitxu-sso-secret
+ingress:
+  enabled: true
+  subdomain: id
+  baseDomain: bitxu.home
+  tls: true

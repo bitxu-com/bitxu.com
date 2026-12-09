@@ -1,0 +1,9 @@
+{
+  "id": "immich",
+  "versions": {
+    "1.0.0": {
+      "manifest": "v1.0.0/bitxu-module.json",
+      "sha256": "84b86cb8e52f1f82e2def4a7720bdbc46eb9a85b439f3220fb867472985735f1"
+    }
+  }
+}

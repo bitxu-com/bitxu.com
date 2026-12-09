@@ -1,0 +1,21 @@
+appVersion: "release"
+image:
+  repository: ghcr.io/immich-app/immich-server
+  tag: "release"
+service:
+  name: immich-server
+  port: 2283
+storage:
+  enabled: true
+  storageClass: bitxu-pool
+  size: 50Gi
+  mountPath: /usr/src/app/upload
+sso:
+  enabled: true
+  oidcClient: immich
+  secretName: bitxu-sso-secret
+ingress:
+  enabled: true
+  subdomain: fotos
+  baseDomain: bitxu.home
+  tls: true

@@ -1,0 +1,21 @@
+appVersion: "10.10.3"
+image:
+  repository: jellyfin/jellyfin
+  tag: "10.10.3"
+service:
+  name: jellyfin-web
+  port: 8096
+storage:
+  enabled: true
+  storageClass: bitxu-pool
+  size: 50Gi
+  mountPath: /media
+sso:
+  enabled: true
+  oidcClient: jellyfin
+  secretName: bitxu-sso-secret
+ingress:
+  enabled: true
+  subdomain: cine
+  baseDomain: bitxu.home
+  tls: true

@@ -1,0 +1,9 @@
+{
+  "id": "kiosko",
+  "versions": {
+    "1.0.0": {
+      "manifest": "v1.0.0/bitxu-module.json",
+      "sha256": "ff9e104d805d41a919b6afe3c6918bcdc1cb8b30bb40bc4f12d82c64e3480a14"
+    }
+  }
+}

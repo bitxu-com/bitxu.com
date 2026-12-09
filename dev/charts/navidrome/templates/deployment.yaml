@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: navidrome
+  labels:
+    app.kubernetes.io/name: navidrome
+    app.kubernetes.io/version: {{ .Values.appVersion | quote }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: navidrome
+  template:
+    metadata:
+      labels:
+        app: navidrome
+        app.kubernetes.io/version: {{ .Values.appVersion | quote }}
+    spec:
+      containers:
+        - name: navidrome
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          ports:
+            - containerPort: {{ .Values.service.port }}
+          {{- if .Values.sso.enabled }}
+          env:
+            - name: BITXU_OIDC_CLIENT
+              value: {{ .Values.sso.oidcClient | quote }}
+            - name: BITXU_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.sso.secretName }}
+                  key: client-secret
+                  optional: true
+          {{- end }}
+          readinessProbe:
+            tcpSocket:
+              port: {{ .Values.service.port }}
+          {{- if .Values.storage.enabled }}
+          volumeMounts:
+            - name: data
+              mountPath: {{ .Values.storage.mountPath | quote }}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: data
+          {{- end }}

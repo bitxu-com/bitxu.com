@@ -1,0 +1,13 @@
+ports:
+  web:
+    redirectTo:
+      port: websecure
+  websecure:
+    tls:
+      enabled: true
+ingressClass:
+  enabled: true
+  isDefaultClass: true
+logs:
+  general:
+    level: INFO

@@ -1,0 +1,19 @@
+{
+  "packs": [
+    {
+      "id": "pack-llar",
+      "name": "Pack Llar (Hogar Soberano)",
+      "manifest": "pack-llar.json"
+    },
+    {
+      "id": "pack-pime",
+      "name": "Pack Professional / Pime (Empresa Soberana)",
+      "manifest": "pack-pime.json"
+    },
+    {
+      "id": "pack-arquitectura",
+      "name": "Pack Arquitectura / Custom (Núvol Híbrid)",
+      "manifest": "pack-arquitectura.json"
+    }
+  ]
+}

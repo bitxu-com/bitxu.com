@@ -1,0 +1,21 @@
+appVersion: "0.1.0"
+image:
+  repository: ghcr.io/bitxu/llull-searchengine
+  tag: "0.1.0"
+service:
+  name: llull-search-api
+  port: 8091
+storage:
+  enabled: true
+  storageClass: bitxu-local
+  size: 5Gi
+  mountPath: /var/lib/llull/index
+sso:
+  enabled: true
+  oidcClient: llull-search
+  secretName: bitxu-sso-secret
+ingress:
+  enabled: true
+  subdomain: llull
+  baseDomain: bitxu.home
+  tls: true

@@ -1,0 +1,31 @@
+{
+  "image_name": "bitxu-vps",
+  "version": "0.1.0",
+  "role": "vps",
+  "supported_arches": ["amd64", "arm64"],
+  "base_distro": "ubuntu-24.04-lts / debian-bookworm",
+  "supported_providers": [
+    "Hetzner Cloud",
+    "Contabo",
+    "AWS EC2",
+    "Scaleway",
+    "Bare-metal Linux"
+  ],
+  "min_ram_mb": 4096,
+  "recommended_ram_mb": 8192,
+  "headless": true,
+  "ble_enabled": false,
+  "mdns_enabled": false,
+  "k3s_role": "server",
+  "ingress": "traefik-letsencrypt",
+  "services": [
+    "systemd/bitxu-ctl-vps.service",
+    "systemd/bitxu-mesh.service"
+  ],
+  "packages": [
+    "k3s",
+    "wireguard-tools",
+    "helm",
+    "bitxu-ctl"
+  ]
+}

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: immich
+description: "Còpia automàtica del carrete mòbil, àlbums familiars i reconeixement visual local de fotos i vídeos."
+type: application
+version: 1.0.0
+appVersion: "release"

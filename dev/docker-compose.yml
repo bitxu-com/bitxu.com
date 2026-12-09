@@ -1,0 +1,29 @@
+services:
+  coredns:
+    image: coredns/coredns:1.11.3
+    command: ["-conf", "/etc/coredns/Corefile"]
+    ports:
+      - "127.0.0.1:1053:1053/udp"
+      - "127.0.0.1:1053:1053/tcp"
+    volumes:
+      - ./coredns:/etc/coredns:ro
+
+  lldap:
+    image: lldap/lldap:stable
+    ports:
+      - "127.0.0.1:3890:3890"
+      - "127.0.0.1:17170:17170"
+    environment:
+      UID: "1000"
+      GID: "1000"
+      LLDAP_JWT_SECRET: "${LLDAP_JWT_SECRET:-dev-only-bitxu-jwt-secret-change-in-production}"
+      LLDAP_KEY_SEED: "${LLDAP_KEY_SEED:-dev-only-bitxu-key-seed-change-in-production}"
+      LLDAP_LDAP_BASE_DN: "dc=bitxu,dc=home"
+      LLDAP_LDAP_USER_PASS: "${LLDAP_LDAP_USER_PASS:-change-me-dev-only}"
+
+  mock-module-repo:
+    image: nginx:alpine
+    ports:
+      - "127.0.0.1:18090:80"
+    volumes:
+      - ./mock-module-repo:/usr/share/nginx/html:ro

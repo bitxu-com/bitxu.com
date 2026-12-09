@@ -1,0 +1,15 @@
+[Unit]
+Description=Bitxu Pairing Daemon (Stackable Node Discovery & Join)
+After=bluetooth.target NetworkManager.service
+Wants=bluetooth.target
+
+[Service]
+Type=simple
+Environment=BITXU_PAIR_ROLE=node
+Environment=BITXU_PAIR_TRANSPORT=ble
+ExecStart=/usr/local/bin/bitxu-paird
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

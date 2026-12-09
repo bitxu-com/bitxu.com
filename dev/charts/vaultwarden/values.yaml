@@ -1,0 +1,21 @@
+appVersion: "1.32.5-alpine"
+image:
+  repository: vaultwarden/server
+  tag: "1.32.5-alpine"
+service:
+  name: vaultwarden-web
+  port: 80
+storage:
+  enabled: true
+  storageClass: bitxu-pool
+  size: 2Gi
+  mountPath: /data
+sso:
+  enabled: true
+  oidcClient: vaultwarden
+  secretName: bitxu-sso-secret
+ingress:
+  enabled: true
+  subdomain: vault
+  baseDomain: bitxu.home
+  tls: true

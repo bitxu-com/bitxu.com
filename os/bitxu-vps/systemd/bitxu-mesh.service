@@ -1,0 +1,14 @@
+[Unit]
+Description=Bitxu WireGuard Mesh Tunnel (Federació opcional entre instàncies)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ConditionPathExists=/etc/wireguard/bitxu0.conf
+ExecStart=/usr/bin/wg-quick up bitxu0
+ExecStop=/usr/bin/wg-quick down bitxu0
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: nextcloud-office
+description: "Sincronització d'arxius i edició col·laborativa de documents, fulls de càlcul i calendaris."
+type: application
+version: 1.0.0
+appVersion: "30-apache"

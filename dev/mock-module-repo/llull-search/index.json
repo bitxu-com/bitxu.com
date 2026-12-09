@@ -1,0 +1,9 @@
+{
+  "id": "llull-search",
+  "versions": {
+    "1.0.0": {
+      "manifest": "v1.0.0/bitxu-module.json",
+      "sha256": "d3cd969bf1e538c1452b969c0b9cf625867e8dc134d54e3e3888c5434de6d36d"
+    }
+  }
+}

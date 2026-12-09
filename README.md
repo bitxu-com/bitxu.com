@@ -1,0 +1,80 @@
+# Bitxu (`bitxu.com`)
+
+> *Posem les coses al seu lloc. Desconnectar està a les teves mans.*
+
+**Bitxu** és un ecosistema modular de sobirania digital que retorna a les persones la propietat de la seva infraestructura, dades, continguts multimèdia, comunicacions i intel·ligència artificial. Combina maquinari domèstic apilable sense fricció amb una superfície remota selectiva (`*.is.bitxu.com`) perquè tot funcioni des de casa i des de qualsevol lloc sense cedir el control.
+
+## Documentació del Projecte
+
+| Document | Propòsit |
+| :--- | :--- |
+| [MANIFESTO.md](./MANIFESTO.md) | Motiu conceptual, principis i visió de sobirania digital de Bitxu |
+| [GLOSSARY.md](./GLOSSARY.md) | Llenguatge ubic del domini Bitxu i termes canònics |
+| [docs/architecture.md](./docs/architecture.md) | Arquitectura en 7 pilars i decisions tancades de la Fase 0 |
+| [docs/roadmap.md](./docs/roadmap.md) | Full de ruta en 6 fases (Fase 0 – Fase 5) |
+| [docs/local-testing.md](./docs/local-testing.md) | Estratègia i entorn de test local en 3 nivells (`arm64` / Docker / Rust) |
+| [schemas/bitxu-module.schema.json](./schemas/bitxu-module.schema.json) | Contracte JSON Schema estricte per a `bitxu-module.yaml` |
+| [schemas/bitxu-pack.schema.json](./schemas/bitxu-pack.schema.json) | Contracte JSON Schema estricte per a packs compostos (`Pack Llar`, `Pack Pime`, `Pack Arquitectura`) |
+
+## Decisions d'Arquitectura (ADRs)
+
+| ADR | Decisió |
+| :--- | :--- |
+| [ADR-0001](./docs/adr/0001-hybrid-single-writer-sync-log.md) | Sincronització híbrida Master–Slave per microapp/àmbit via Sync Log al runtime |
+| [ADR-0002](./docs/adr/0002-tiered-storage-and-node-inventory.md) | Emmagatzematge en dues capes (Longhorn + Local Path) i inventari de recursos |
+| [ADR-0003](./docs/adr/0003-bitxu-module-contract-and-hardware-gate.md) | Contracte `Bitxu Module` sobre Helm OCI + manifest estricte i porta de maquinari |
+| [ADR-0004](./docs/adr/0004-ble-wifi-pairing-and-bitxu-os-lifecycle.md) | Protocol d'emparellament BLE/Wi-Fi amb transport injectable i cicle de `Bitxu OS` |
+| [ADR-0005](./docs/adr/0005-local-identity-dns-and-tls.md) | Identitat local lleugera (LLDAP + OIDC), CoreDNS i CA privada domèstica |
+| [ADR-0006](./docs/adr/0006-autonomous-instances-and-peer-federation.md) | Instàncies autònomes (`home`, `vps`, `managed`), federació opcional per parells i Packs de Sobirania |
+
+## Inici Ràpid i Proves Locals
+
+| Crate / Directori | Responsabilitat |
+| :--- | :--- |
+| [crates/bitxu-core](./crates/bitxu-core/Cargo.toml) | Inventari de nodes, contracte `Bitxu Module`, Control de Requisits, FSM d'emparellament, `SyncCoordinator` i `PairingAuditLog` (SHA-256 JSONL) |
+| [crates/bitxu-paird](./crates/bitxu-paird/Cargo.toml) | Transports d'emparellament (`VirtualBleTransport`, `LanDiscoveryTransport` UDP/HTTP, GATT `BleTransport`) i `NodeAgentServer` (`/healthz`, `/node/shutdown`) |
+| [crates/bitxu-apps](./crates/bitxu-apps/Cargo.toml) | Mediateca Sobirana (`/api/media/*`), Subscripcions Offline (`/api/subscriptions/*`) i Telèfon Minimalista (`/phone`) |
+| [crates/bitxu-ai](./crates/bitxu-ai/Cargo.toml) | Passarel·la LLM 0-Retention (`/api/llm/*`, `/v1/chat/completions`) i Agent Sobirà amb connectors (`/api/agent/*`) |
+| [crates/bitxu-sync](./crates/bitxu-sync/Cargo.toml) | Motor de sincronització *Anywhere* (`/api/sovereignty/*`, `/api/sync/*`) i Backup Zero-Knowledge client-side |
+| [crates/bitxu-ctl](./crates/bitxu-ctl/Cargo.toml) | Control Plane API, UI Web (`/`), identitat, salut de nodes (`/api/nodes/health-check`), `shutdown` (`/api/nodes/{id}/shutdown`), auditoria (`/api/audit/pairing`), K8s/Helm i `/mcp` |
+| [crates/bitxu-sim](./crates/bitxu-sim/Cargo.toml) | Simulador complet (**Orange Pi 4 Pro 4 GB** + **Raspberry Pi 4B 4 GB** + App de Prova + validador JSONL) |
+| [os/](./os/README.md) | Perfils declaratius ARM64 (`bitxu-os-controller`, `bitxu-os-node`) i perfil VPS `amd64`/`arm64` (`os/bitxu-vps/`) |
+| [dev/](./dev/docker-compose.yml) | Sandbox local (`CoreDNS`, `LLDAP`, `mock-module-repo` amb 18 manifests + 3 Packs, 16 Helm charts i scripts) |
+| [web/](./web/index.html) | Web pública de `bitxu.com` (CA/ES/EN, selector de topologies, calculadora d'estalvi i 3 Packs) amb [Dockerfile](./web/Dockerfile) i [nginx.conf](./web/nginx.conf) |
+| [k8s/web/](./k8s/web/02-ingress.yaml) | Manifests Kubernetes (`bitxu-web`, Ingress Traefik + `letsencrypt-prod` per `bitxu.com` i `www.bitxu.com`) i [deploy-web.sh](./deploy-web.sh) |
+
+```bash
+# Executar el simulador en directe (Orange Pi 4 Pro 4 GB + Raspberry Pi 4B 4 GB + App de Prova)
+./dev/scripts/run-simulator.sh --serve
+# → Panell Admin Web:    http://127.0.0.1:18080
+# → Telèfon Minimalista: http://127.0.0.1:18080/phone
+# → Log Auditoria JSONL: dev/.runtime/simulator/pairing-audit.jsonl (i GET /api/audit/pairing)
+
+# Arrencar només el panell d'administració local
+PORT=18080 cargo run -p bitxu-ctl
+# Opcionalment connectat a LLDAP:
+# PORT=18080 BITXU_LLDAP_URL="http://127.0.0.1:17170" cargo run -p bitxu-ctl
+
+# Proves ràpides en Rust (tots els 7 crates)
+cargo test --workspace
+
+# Validació completa (18 manifests, 3 Packs, tests Rust, perfils Bitxu OS/VPS, simulador i Compose)
+./dev/scripts/smoke-test.sh
+
+# Desplegament de la web pública a bitxu.com dins el teu clúster
+./deploy-web.sh --dry-run
+# Exemple real amb variables d'entorn (sense secrets al repositori):
+# BITXU_SSH_HOST=my-cluster BITXU_CLUSTER_IP=203.0.113.10 ./deploy-web.sh
+```
+
+## Repositoris Germans (Open Source)
+
+- **Patró (`2mes4/patro`)**: [github.com/2mes4/patro](https://github.com/2mes4/patro) — nucli del runtime de microapps d'entitat única, àmbits transversals, OAuth 2.1 amb *scopes* granulars, zona DMZ i `voice-agent` (base compartida entre el clúster domèstic i `*.is.bitxu.com`).
+- **Llull (`2mes4/llull-searchengine`)**: [github.com/2mes4/llull-searchengine](https://github.com/2mes4/llull-searchengine) — motor de cerca propi integrat dins la infraestructura agèntica de Bitxu per indexar i consultar continguts sobirans sense dependre de cercadors externs.
+
+## Seguretat, Contribució i Llicència
+
+- **Llicència:** [Apache License 2.0](./LICENSE)
+- **Política de seguretat i gestió de secrets:** [SECURITY.md](./SECURITY.md)
+- **Guia de contribució i verificació local:** [CONTRIBUTING.md](./CONTRIBUTING.md)
+- **Codi de conducta:** [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md)

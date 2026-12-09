@@ -1,0 +1,6 @@
+apiVersion: v2
+name: kiosko
+description: "Subscripcions digitals offline: podcasts, canals de vídeo i lectures guardades sense algoritmes."
+type: application
+version: 1.0.0
+appVersion: "1.24.3"

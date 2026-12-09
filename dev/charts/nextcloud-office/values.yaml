@@ -1,0 +1,21 @@
+appVersion: "30-apache"
+image:
+  repository: nextcloud
+  tag: "30-apache"
+service:
+  name: nextcloud-web
+  port: 80
+storage:
+  enabled: true
+  storageClass: bitxu-pool
+  size: 50Gi
+  mountPath: /var/www/html/data
+sso:
+  enabled: true
+  oidcClient: nextcloud-office
+  secretName: bitxu-sso-secret
+ingress:
+  enabled: true
+  subdomain: drive
+  baseDomain: bitxu.home
+  tls: true

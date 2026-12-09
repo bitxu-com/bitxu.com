@@ -1,0 +1,69 @@
+{
+  "schema_version": "1.1",
+  "id": "jellyfin",
+  "name": "Bitxu Cine (Jellyfin)",
+  "description": "Servidor sobirà de cinema i sèries en streaming per a qualsevol pantalla dins i fora de casa.",
+  "version": "1.0.0",
+  "vendor": "Jellyfin / Bitxu Packaging",
+  "namespace": "mod-jellyfin",
+  "repo_url": "http://127.0.0.1:18090/jellyfin",
+  "changelog_url": "http://127.0.0.1:18090/jellyfin/CHANGELOG.md",
+  "hardware_requirements": {
+    "min_cpu_cores": 1.0,
+    "min_ram_mb": 512,
+    "min_disk_gb": 50.0,
+    "supported_arches": [
+      "arm64",
+      "amd64"
+    ],
+    "placement": "cluster_pool"
+  },
+  "chart": {
+    "reference": "oci://registry.bitxu.local/modules/jellyfin:1.0.0",
+    "sha256": "2371618f0333d8a0f9a1dac7d2b57fdc48d41eaeef176341d9c57a5319a436a4"
+  },
+  "dns_routes": [
+    {
+      "subdomain": "cine",
+      "service_name": "jellyfin-web",
+      "port": 8096,
+      "tls": true
+    }
+  ],
+  "setup_wizard": {
+    "enabled": true,
+    "path": "/web/#/wizardstart.html",
+    "ready_probe": "/health",
+    "completion_endpoint": "/System/Info/Public"
+  },
+  "identity": {
+    "needs_sso": true,
+    "oidc_client": "jellyfin",
+    "ldap_groups": [
+      "bitxu-media"
+    ]
+  },
+  "storage": {
+    "volumes": [
+      {
+        "name": "data",
+        "storage_class": "bitxu-pool",
+        "size_gb": 50.0,
+        "mount_path": "/media"
+      }
+    ]
+  },
+  "provides_mcp": false,
+  "supported_profiles": [
+    "home",
+    "vps",
+    "managed"
+  ],
+  "exposure_policy": "tunnel_proxy",
+  "state_model": "single_instance",
+  "category": "media",
+  "replaces": [
+    "Netflix (biblioteca pròpia)",
+    "Plex"
+  ]
+}

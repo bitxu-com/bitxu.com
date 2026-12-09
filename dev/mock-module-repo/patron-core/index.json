@@ -1,0 +1,9 @@
+{
+  "id": "patron-core",
+  "versions": {
+    "1.0.0": {
+      "manifest": "v1.0.0/bitxu-module.json",
+      "sha256": "40f5e8dc12d3406396d4d4bb21c6405c07ba3eab1860cc418ef9d95eb7a60d2a"
+    }
+  }
+}

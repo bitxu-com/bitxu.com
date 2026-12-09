@@ -1,0 +1,21 @@
+appVersion: "1.24.3"
+image:
+  repository: freshrss/freshrss
+  tag: "1.24.3"
+service:
+  name: kiosko-web
+  port: 80
+storage:
+  enabled: true
+  storageClass: bitxu-pool
+  size: 15Gi
+  mountPath: /var/www/FreshRSS/data
+sso:
+  enabled: true
+  oidcClient: kiosko
+  secretName: bitxu-sso-secret
+ingress:
+  enabled: true
+  subdomain: kiosko
+  baseDomain: bitxu.home
+  tls: true

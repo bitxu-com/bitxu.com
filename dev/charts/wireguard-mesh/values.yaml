@@ -1,0 +1,21 @@
+appVersion: "latest"
+image:
+  repository: lscr.io/linuxserver/wireguard
+  tag: "latest"
+service:
+  name: wireguard-mesh-ctl
+  port: 51821
+storage:
+  enabled: true
+  storageClass: bitxu-local
+  size: 1Gi
+  mountPath: /config
+sso:
+  enabled: true
+  oidcClient: wireguard-mesh
+  secretName: bitxu-sso-secret
+ingress:
+  enabled: true
+  subdomain: mesh
+  baseDomain: bitxu.home
+  tls: true

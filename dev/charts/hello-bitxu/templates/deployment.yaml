@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hello-bitxu
+  labels:
+    app.kubernetes.io/name: hello-bitxu
+    app.kubernetes.io/version: {{ .Values.appVersion | quote }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: hello-bitxu
+  template:
+    metadata:
+      labels:
+        app: hello-bitxu
+        app.kubernetes.io/version: {{ .Values.appVersion | quote }}
+    spec:
+      containers:
+        - name: hello-bitxu
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          ports:
+            - containerPort: {{ .Values.service.port }}
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: {{ .Values.service.port }}
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          volumeMounts:
+            - name: wizard-conf
+              mountPath: /etc/nginx/conf.d
+            {{- if .Values.storage.enabled }}
+            - name: data
+              mountPath: /data
+            {{- end }}
+      volumes:
+        - name: wizard-conf
+          configMap:
+            name: hello-bitxu-wizard
+        {{- if .Values.storage.enabled }}
+        - name: data
+          persistentVolumeClaim:
+            claimName: data
+        {{- end }}

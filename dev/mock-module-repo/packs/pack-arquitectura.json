@@ -1,0 +1,44 @@
+{
+  "schema_version": "1.0",
+  "id": "pack-arquitectura",
+  "name": "Pack Arquitectura / Custom (Núvol Híbrid)",
+  "tagline": "Desplegament multi-entorn Casa ↔ VPS propi ↔ *.is.bitxu.com amb zero dependències.",
+  "description": "Malla xifrada WireGuard sortint, passarel·la Sync Log federada i Backup Zero-Knowledge client-side.",
+  "target_audience": "hybrid_architecture",
+  "recommended_profiles": [
+    "home",
+    "vps",
+    "managed"
+  ],
+  "identity_profile": "identity-lite",
+  "replaces": [
+    "VPN corporativa propietària",
+    "Cloud monolític sense control local"
+  ],
+  "modules": [
+    {
+      "id": "wireguard-mesh",
+      "version": "1.0.0",
+      "optional": false
+    },
+    {
+      "id": "patron-core",
+      "version": "1.0.0",
+      "optional": false
+    },
+    {
+      "id": "vaultwarden",
+      "version": "1.0.0",
+      "optional": false
+    }
+  ],
+  "aggregate_hardware_requirements": {
+    "min_cpu_cores": 1.0,
+    "min_ram_mb": 448,
+    "min_disk_gb": 8.0,
+    "supported_arches": [
+      "arm64",
+      "amd64"
+    ]
+  }
+}

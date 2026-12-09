@@ -1,0 +1,8 @@
+.:1053 {
+    hosts /etc/coredns/bitxu.home.hosts bitxu.home {
+        fallthrough
+    }
+    forward . 1.1.1.1
+    log
+    errors
+}

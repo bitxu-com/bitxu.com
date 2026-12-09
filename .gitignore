@@ -1,0 +1,17 @@
+/target
+*.log
+.env
+.env.*
+!.env.example
+dev/.runtime/
+.DS_Store
+*.pem
+*.key
+*.crt
+*.kubeconfig
+kubeconfig*
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm

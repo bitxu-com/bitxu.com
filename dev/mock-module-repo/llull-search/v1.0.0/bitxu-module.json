@@ -1,0 +1,68 @@
+{
+  "schema_version": "1.1",
+  "id": "llull-search",
+  "name": "Llull Search Engine",
+  "description": "Indexador i cercador documental sobirà sobre arxius interns, correu i microapps sense rastreig extern.",
+  "version": "1.0.0",
+  "vendor": "Bitxu Labs / Llull",
+  "namespace": "mod-llull-search",
+  "repo_url": "http://127.0.0.1:18090/llull-search",
+  "changelog_url": "http://127.0.0.1:18090/llull-search/CHANGELOG.md",
+  "hardware_requirements": {
+    "min_cpu_cores": 0.5,
+    "min_ram_mb": 256,
+    "min_disk_gb": 5.0,
+    "supported_arches": [
+      "arm64",
+      "amd64"
+    ],
+    "placement": "cluster_pool"
+  },
+  "chart": {
+    "reference": "oci://registry.bitxu.local/modules/llull-search:1.0.0",
+    "sha256": "d3cd969bf1e538c1452b969c0b9cf625867e8dc134d54e3e3888c5434de6d36d"
+  },
+  "dns_routes": [
+    {
+      "subdomain": "llull",
+      "service_name": "llull-search-api",
+      "port": 8091,
+      "tls": true
+    }
+  ],
+  "setup_wizard": {
+    "enabled": true,
+    "path": "/setup",
+    "ready_probe": "/healthz",
+    "completion_endpoint": "/api/status"
+  },
+  "identity": {
+    "needs_sso": true,
+    "oidc_client": "llull-search",
+    "ldap_groups": [
+      "bitxu-users"
+    ]
+  },
+  "storage": {
+    "volumes": [
+      {
+        "name": "data",
+        "storage_class": "bitxu-local",
+        "size_gb": 5.0,
+        "mount_path": "/var/lib/llull/index"
+      }
+    ]
+  },
+  "provides_mcp": true,
+  "supported_profiles": [
+    "home",
+    "vps",
+    "managed"
+  ],
+  "exposure_policy": "local_only",
+  "state_model": "single_instance",
+  "category": "agentic",
+  "replaces": [
+    "Cerca documental cloud"
+  ]
+}

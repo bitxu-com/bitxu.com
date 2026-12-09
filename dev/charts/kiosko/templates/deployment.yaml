@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kiosko
+  labels:
+    app.kubernetes.io/name: kiosko
+    app.kubernetes.io/version: {{ .Values.appVersion | quote }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kiosko
+  template:
+    metadata:
+      labels:
+        app: kiosko
+        app.kubernetes.io/version: {{ .Values.appVersion | quote }}
+    spec:
+      containers:
+        - name: kiosko
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          ports:
+            - containerPort: {{ .Values.service.port }}
+          {{- if .Values.sso.enabled }}
+          env:
+            - name: BITXU_OIDC_CLIENT
+              value: {{ .Values.sso.oidcClient | quote }}
+            - name: BITXU_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.sso.secretName }}
+                  key: client-secret
+                  optional: true
+          {{- end }}
+          readinessProbe:
+            tcpSocket:
+              port: {{ .Values.service.port }}
+          {{- if .Values.storage.enabled }}
+          volumeMounts:
+            - name: data
+              mountPath: {{ .Values.storage.mountPath | quote }}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: data
+          {{- end }}

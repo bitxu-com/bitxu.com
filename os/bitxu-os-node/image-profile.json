@@ -1,0 +1,31 @@
+{
+  "image_name": "bitxu-os-node",
+  "version": "0.1.0",
+  "arch": "arm64",
+  "base_distro": "debian-bookworm-slim",
+  "supported_boards": [
+    "raspberry-pi-4b",
+    "raspberry-pi-5",
+    "orange-pi-4-pro",
+    "banana-pi-m5"
+  ],
+  "min_ram_mb": 1024,
+  "recommended_ram_mb": 4096,
+  "headless": true,
+  "k3s_role": "agent",
+  "services": [
+    "systemd/bitxu-paird-node.service"
+  ],
+  "pairing": {
+    "initial_state": "UNPROVISIONED_SCAN",
+    "transport_priority": ["ble", "lan_mdns"],
+    "require_explicit_approval": true
+  },
+  "packages": [
+    "k3s-agent",
+    "bluez",
+    "avahi-daemon",
+    "network-manager",
+    "bitxu-paird"
+  ]
+}

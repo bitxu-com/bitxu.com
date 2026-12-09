@@ -1,0 +1,70 @@
+{
+  "schema_version": "1.1",
+  "id": "vaultwarden",
+  "name": "Bitxu Vault (Vaultwarden)",
+  "description": "Gestor xifrat de contrasenyes i 2FA per a la família o empresa, compatible 100% amb clients Bitwarden.",
+  "version": "1.0.0",
+  "vendor": "Vaultwarden / Bitxu Packaging",
+  "namespace": "mod-vaultwarden",
+  "repo_url": "http://127.0.0.1:18090/vaultwarden",
+  "changelog_url": "http://127.0.0.1:18090/vaultwarden/CHANGELOG.md",
+  "hardware_requirements": {
+    "min_cpu_cores": 0.25,
+    "min_ram_mb": 128,
+    "min_disk_gb": 2.0,
+    "supported_arches": [
+      "arm64",
+      "amd64"
+    ],
+    "placement": "cluster_pool"
+  },
+  "chart": {
+    "reference": "oci://registry.bitxu.local/modules/vaultwarden:1.0.0",
+    "sha256": "d996c8c6b0084358c4e081e0e221cdbcb3c0ab50eef3e4344aaeb3261150fe33"
+  },
+  "dns_routes": [
+    {
+      "subdomain": "vault",
+      "service_name": "vaultwarden-web",
+      "port": 80,
+      "tls": true
+    }
+  ],
+  "setup_wizard": {
+    "enabled": true,
+    "path": "/admin",
+    "ready_probe": "/alive",
+    "completion_endpoint": "/api/config"
+  },
+  "identity": {
+    "needs_sso": true,
+    "oidc_client": "vaultwarden",
+    "ldap_groups": [
+      "bitxu-users"
+    ]
+  },
+  "storage": {
+    "volumes": [
+      {
+        "name": "data",
+        "storage_class": "bitxu-pool",
+        "size_gb": 2.0,
+        "mount_path": "/data"
+      }
+    ]
+  },
+  "provides_mcp": false,
+  "supported_profiles": [
+    "home",
+    "vps",
+    "managed"
+  ],
+  "exposure_policy": "tunnel_proxy",
+  "state_model": "single_instance",
+  "category": "security",
+  "replaces": [
+    "1Password",
+    "LastPass",
+    "Dashlane"
+  ]
+}

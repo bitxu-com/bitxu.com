@@ -1,0 +1,12 @@
+# Plantilla WireGuard per federar una instància Casa amb un VPS o *.is.bitxu.com
+# sense obrir cap port al router domèstic (PersistentKeepalive sortint).
+[Interface]
+PrivateKey = ${LOCAL_WG_PRIVATE_KEY}
+Address = ${LOCAL_TUNNEL_CIDR}
+ListenPort = 51820
+
+[Peer]
+PublicKey = ${PEER_WG_PUBLIC_KEY}
+Endpoint = ${PEER_PUBLIC_ENDPOINT}:51820
+AllowedIPs = ${PEER_TUNNEL_SUBNET}
+PersistentKeepalive = 25

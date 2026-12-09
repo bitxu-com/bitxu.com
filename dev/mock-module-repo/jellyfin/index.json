@@ -1,0 +1,9 @@
+{
+  "id": "jellyfin",
+  "versions": {
+    "1.0.0": {
+      "manifest": "v1.0.0/bitxu-module.json",
+      "sha256": "2371618f0333d8a0f9a1dac7d2b57fdc48d41eaeef176341d9c57a5319a436a4"
+    }
+  }
+}
