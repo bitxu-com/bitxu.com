@@ -11,11 +11,11 @@
     <div class="container topbar-inner">
       <a class="brand" href="#top"><span class="brand-mark"></span> bitXu.com</a>
       <nav class="nav">
-        <a href="#topologies">Topologies</a>
-        <a href="#packs">Packs</a>
-        <a href="#substitucio">Open Source</a>
-        <a href="#under-the-hood">Arquitectura</a>
-        <div class="lang-switch" aria-label="Idioma">
+        <a href="#topologies" id="t-nav-topologies">Topologies</a>
+        <a href="#packs" id="t-nav-packs">Packs</a>
+        <a href="#substitucio" id="t-nav-oss">Open Source</a>
+        <a href="#under-the-hood" id="t-nav-arch">Arquitectura</a>
+        <div class="lang-switch" id="lang-switch" aria-label="Idioma">
           <button data-lang="ca" class="active">CA</button>
           <button data-lang="es">ES</button>
           <button data-lang="en">EN</button>
@@ -142,10 +142,10 @@
         <table>
           <thead>
             <tr>
-              <th>Àmbit</th>
+              <th id="t-repl-th-area">Àmbit</th>
               <th>Big Tech</th>
               <th>bitXu</th>
-              <th>Motor Open Source</th>
+              <th id="t-repl-th-oss">Motor Open Source</th>
             </tr>
           </thead>
           <tbody id="repl-tbody"></tbody>
@@ -157,18 +157,12 @@
         <table>
           <thead>
             <tr>
-              <th>Dimensió</th>
-              <th>Núvol Tradicional (Big Tech)</th>
-              <th>Ecosistema bitXu</th>
+              <th id="t-comp-th-dim">Dimensió</th>
+              <th id="t-comp-th-bt">Núvol Tradicional (Big Tech)</th>
+              <th id="t-comp-th-bx">Ecosistema bitXu</th>
             </tr>
           </thead>
-          <tbody>
-            <tr><td>Propietat de les dades</td><td>Llogades i subjectes a canvis de preu</td><td><strong>100% teves al teu hardware o VPS</strong></td></tr>
-            <tr><td>Privacitat</td><td>Escaneig per perfilat i publicitat</td><td><strong>Zero espies. DNS intern + TLS + xifratge</strong></td></tr>
-            <tr><td>Intel·ligència Artificial</td><td>Memòria captiva; els xats entrenen models</td><td><strong>Proveïdors 0-retention + memòria pròpia MCP</strong></td></tr>
-            <tr><td>Escalabilitat</td><td>Plans mensuals cada cop més cars</td><td><strong>Mòduls apilables o VPS sense lloguer per usuari</strong></td></tr>
-            <tr><td>Accés remot</td><td>Depenent de comptes corporatius</td><td><strong>Autònom o Anywhere federat (*.is.bitxu.com)</strong></td></tr>
-          </tbody>
+          <tbody id="comp-tbody"></tbody>
         </table>
       </section>
 
@@ -181,12 +175,12 @@
         <h2 id="t-tech-title"></h2>
         <div class="grid-2">
           <article class="card">
-            <h3>Arquitectura Agnòstica de Destí</h3>
-            <p>Control Plane en Rust (<code>bitxu-ctl</code>), orquestració lleugera K3s, Control de Requisits abans de cada actualització, Sync Log Single-Writer per <code>master_instance_id</code>, <code>patron-core</code> + <code>llull-search</code> i perfils LLDAP+OIDC / Authentik.</p>
+            <h3 id="t-tech-h1">Arquitectura Agnòstica de Destí</h3>
+            <p id="t-tech-p1"></p>
           </article>
           <article class="card">
-            <h3>Desplegament VPS en 1 comanda</h3>
-            <pre>./os/bitxu-vps/install-vps.sh --domain empresa.cat --pack pack-pime</pre>
+            <h3 id="t-tech-h2">Desplegament VPS en 1 comanda</h3>
+            <pre id="t-tech-cmd">./os/bitxu-vps/install-vps.sh --domain empresa.cat --pack pack-pime</pre>
           </article>
         </div>
       </section>
@@ -194,7 +188,7 @@
   </main>
 
   <footer>
-    <div class="container">bitXu.com — Posem les coses al seu lloc. Desconnectar està a les teves mans.</div>
+    <div class="container" id="t-footer">bitXu.com — Posem les coses al seu lloc. Desconnectar està a les teves mans.</div>
   </footer>
 
   <script src="./catalog-data.js"></script>

@@ -1,6 +1,11 @@
 (function () {
   const I18N = {
     ca: {
+      navTopologies: "Topologies",
+      navPacks: "Packs",
+      navOss: "Open Source",
+      navArch: "Arquitectura",
+      langAria: "Idioma",
       eyebrow: "Sobirania Digital Modular · Casa, VPS o Núvol Híbrid",
       h1: "Posem les coses al seu lloc. Desconnectar està a les teves mans.",
       heroSub: "La teva infraestructura privada, modular i governada per intel·ligència artificial. Corre al teu saló sobre hardware apilable, en un VPS propi en 3 minuts o en híbrid sota *.is.bitxu.com. Sense dependències ni lloguers captius.",
@@ -41,15 +46,38 @@
       calcDisclaimer: "Nota important — Només bitXu Cloud: aquests costos corresponen exclusivament al lloguer d'espai i serveis a l'entorn bitXu Cloud. El clúster local no hi està inclòs: si decideixes comprar una màquina o nodes locals per sincronitzar o tenir còpia sobirana a casa/oficina, el cost d'aquest maquinari va a part i no forma part d'aquest càlcul.",
       replTitle: "Què apagues i què encens amb bitXu",
       replLead: "Motors Open Source reals empaquetats com a Mòduls Bitxu amb SSO unificat i namespaces aïllats.",
+      replThArea: "Àmbit",
+      replThOss: "Motor Open Source",
       compTitle: "Núvol Big Tech vs. Ecosistema bitXu",
+      compThDim: "Dimensió",
+      compThBt: "Núvol Tradicional (Big Tech)",
+      compThBx: "Ecosistema bitXu",
+      compRows: [
+        ["Propietat de les dades", "Llogades i subjectes a canvis de preu", "100% teves al teu hardware o VPS"],
+        ["Privacitat", "Escaneig per perfilat i publicitat", "Zero espies. DNS intern + TLS + xifratge"],
+        ["Intel·ligència Artificial", "Memòria captiva; els xats entrenen models", "Proveïdors 0-retention + memòria pròpia MCP"],
+        ["Escalabilitat", "Plans mensuals cada cop més cars", "Mòduls apilables o VPS sense lloguer per usuari"],
+        ["Accés remot", "Depenent de comptes corporatius", "Autònom o Anywhere federat (*.is.bitxu.com)"]
+      ],
       horizonTitle: "L'horitzó: el telèfon essencial",
       horizonCopy: "Quan les teves fotos, correu, automatitzacions i memòria viuen a bitXu, ja no necessites un telèfon ple de distraccions rastrejant-te 24/7. L'últim pas és un dispositiu senzill amb accés directe al teu Agent Sobirà, correu, telèfon, missatgeria i continguts.",
       techTitle: "Sota el capó (enginyeria transparent)",
+      techH1: "Arquitectura Agnòstica de Destí",
+      techP1: "Pla de control en Rust (bitxu-ctl), orquestració lleugera K3s, Control de Requisits abans de cada actualització, Sync Log Single-Writer per master_instance_id, patron-core + llull-search i perfils LLDAP+OIDC / Authentik.",
+      techH2: "Desplegament VPS en 1 comanda",
+      techCmd: "./os/bitxu-vps/install-vps.sh --domain empresa.cat --pack pack-pime",
+      footer: "bitXu.com — Posem les coses al seu lloc. Desconnectar està a les teves mans.",
       docTitle: "bitXu.com — Sobirania Digital Modular",
+      decimalSep: ",",
       moUnit: "€/mes",
       yrUnit: "€/any"
     },
     es: {
+      navTopologies: "Topologías",
+      navPacks: "Packs",
+      navOss: "Open Source",
+      navArch: "Arquitectura",
+      langAria: "Idioma",
       eyebrow: "Soberanía Digital Modular · Casa, VPS o Nube Híbrida",
       h1: "Ponemos las cosas en su sitio. Desconectar está en tus manos.",
       heroSub: "Tu infraestructura privada, modular y gobernada por inteligencia artificial. Corre en tu salón sobre hardware apilable, en un VPS propio en 3 minutos o en híbrido bajo *.is.bitxu.com. Sin dependencias ni alquileres cautivos.",
@@ -57,7 +85,7 @@
       ctaSecondary: "Cómo funciona bajo el capó",
       topoTitle: "Un solo plano de control. Tres entornos independientes.",
       topoHome: "Solo Casa (*.bitxu.home)",
-      topoVps: "Solo VPS Propio (*.empresa.cat)",
+      topoVps: "Solo VPS Propio (*.empresa.es)",
       topoHybrid: "Híbrido Federado (Casa ↔ VPS / Anywhere)",
       probTitle: "Ya no eres dueño de nada",
       probLead: "bitXu rompe el alquiler digital sin exigir que seas ingeniero de sistemas.",
@@ -90,15 +118,38 @@
       calcDisclaimer: "Nota importante — Solo bitXu Cloud: estos costes corresponden exclusivamente al alquiler de espacio y servicios en el entorno bitXu Cloud. El clúster local no está incluido: si decides comprar una máquina o nodos locales para sincronizar, el coste de ese hardware es independiente y no está incluido en este cálculo.",
       replTitle: "Qué apagas y qué enciendes con bitXu",
       replLead: "Motores Open Source reales empaquetados como Módulos Bitxu con SSO unificado y namespaces aislados.",
+      replThArea: "Ámbito",
+      replThOss: "Motor Open Source",
       compTitle: "La Nube Big Tech vs. Ecosistema bitXu",
+      compThDim: "Dimensión",
+      compThBt: "Nube Tradicional (Big Tech)",
+      compThBx: "Ecosistema bitXu",
+      compRows: [
+        ["Propiedad de los datos", "Alquilados y sujetos a cambios de precio", "100% tuyos en tu hardware o VPS"],
+        ["Privacidad", "Escaneo constante para perfilado y publicidad", "Cero espías. DNS interno + TLS + cifrado"],
+        ["Inteligencia Artificial", "Memoria cautiva; tus chats entrenan sus modelos", "Proveedores 0-retention + memoria propia MCP"],
+        ["Escalabilidad", "Planes mensuales cada vez más caros", "Módulos apilables o VPS sin alquiler por usuario"],
+        ["Acceso remoto", "Dependiente de cuentas corporativas", "Autónomo o Anywhere federado (*.is.bitxu.com)"]
+      ],
       horizonTitle: "El horizonte: el teléfono esencial",
       horizonCopy: "Cuando tus fotos, correo, automatizaciones y memoria viven en bitXu, ya no necesitas un smartphone rastreándote 24/7. El destino final es un dispositivo esencial con acceso directo a tu Agente Soberano, correo, teléfono, mensajería y contenidos.",
       techTitle: "Bajo el capó (ingeniería transparente)",
+      techH1: "Arquitectura Agnóstica de Destino",
+      techP1: "Plano de control en Rust (bitxu-ctl), orquestación ligera K3s, Control de Requisitos antes de cada actualización, Sync Log Single-Writer por master_instance_id, patron-core + llull-search y perfiles LLDAP+OIDC / Authentik.",
+      techH2: "Despliegue VPS en 1 comando",
+      techCmd: "./os/bitxu-vps/install-vps.sh --domain empresa.es --pack pack-pime",
+      footer: "bitXu.com — Ponemos las cosas en su sitio. Desconectar está en tus manos.",
       docTitle: "bitXu.com — Soberanía Digital Modular",
+      decimalSep: ",",
       moUnit: "€/mes",
       yrUnit: "€/año"
     },
     en: {
+      navTopologies: "Topologies",
+      navPacks: "Packs",
+      navOss: "Open Source",
+      navArch: "Architecture",
+      langAria: "Language",
       eyebrow: "Modular Digital Sovereignty · Home, VPS or Hybrid Cloud",
       h1: "Put things in their rightful place. Disconnecting is in your hands.",
       heroSub: "Your private, modular infrastructure governed by AI. Run it on stackable home hardware, on your own VPS in 3 minutes, or federated under *.is.bitxu.com. Zero lock-in or mandatory cloud dependencies.",
@@ -106,7 +157,7 @@
       ctaSecondary: "Under the hood",
       topoTitle: "One control plane. Three independent topologies.",
       topoHome: "Home Only (*.bitxu.home)",
-      topoVps: "Own VPS Only (*.empresa.cat)",
+      topoVps: "Own VPS Only (*.company.com)",
       topoHybrid: "Federated Hybrid (Home ↔ VPS / Anywhere)",
       probTitle: "You own nothing anymore",
       probLead: "bitXu ends digital rent-seeking without requiring a dedicated sysadmin.",
@@ -139,11 +190,29 @@
       calcDisclaimer: "Important notice — bitXu Cloud only: these costs cover storage capacity and services inside the bitXu Cloud environment only. Your local cluster is NOT included: if you buy local hardware or nodes to sync data at home/office, that hardware cost is separate and not part of this estimate.",
       replTitle: "What you turn off vs. what you turn on",
       replLead: "Real Open Source engines packaged as isolated Bitxu Modules with unified SSO.",
+      replThArea: "Domain",
+      replThOss: "Open Source Engine",
       compTitle: "Big Tech Cloud vs. bitXu Ecosystem",
+      compThDim: "Dimension",
+      compThBt: "Traditional Cloud (Big Tech)",
+      compThBx: "bitXu Ecosystem",
+      compRows: [
+        ["Data ownership", "Rented and subject to price hikes", "100% yours on your own hardware or VPS"],
+        ["Privacy", "Continuous scanning for profiling and ads", "Zero trackers. Internal DNS + TLS + encryption"],
+        ["Artificial Intelligence", "Captive memory; chats train vendor models", "0-retention providers + your own MCP memory"],
+        ["Scalability", "Increasing per-seat monthly subscriptions", "Stackable modules or VPS with zero per-seat fees"],
+        ["Remote access", "Locked into vendor cloud accounts", "Standalone or federated Anywhere (*.is.bitxu.com)"]
+      ],
       horizonTitle: "The horizon: the essential phone",
       horizonCopy: "Once your files, email, workflows, and AI memory live in bitXu, you no longer need a distracting tracker in your pocket. Keep only what matters: your Sovereign Agent, mail, voice calls, messaging, and personal media.",
       techTitle: "Under the hood (open architecture)",
+      techH1: "Target-Agnostic Architecture",
+      techP1: "Rust control plane (bitxu-ctl), lightweight K3s orchestration, pre-upgrade Hardware Gate, Single-Writer Sync Log per master_instance_id, patron-core + llull-search, and LLDAP+OIDC / Authentik profiles.",
+      techH2: "1-command VPS bootstrap",
+      techCmd: "./os/bitxu-vps/install-vps.sh --domain company.com --pack pack-pime",
+      footer: "bitXu.com — Put things in their rightful place. Disconnecting is in your hands.",
       docTitle: "bitXu.com — Modular Digital Sovereignty",
+      decimalSep: ".",
       moUnit: "€/mo",
       yrUnit: "€/yr"
     }
@@ -210,6 +279,14 @@
     const t = I18N[lang];
     document.documentElement.lang = lang;
     document.title = t.docTitle;
+    setText("t-nav-topologies", t.navTopologies);
+    setText("t-nav-packs", t.navPacks);
+    setText("t-nav-oss", t.navOss);
+    setText("t-nav-arch", t.navArch);
+    const langSwitchEl = document.getElementById("lang-switch");
+    if (langSwitchEl && langSwitchEl.setAttribute) {
+      langSwitchEl.setAttribute("aria-label", t.langAria);
+    }
     setText("t-eyebrow", t.eyebrow);
     setText("t-h1", t.h1);
     setText("t-hero-sub", t.heroSub);
@@ -241,10 +318,20 @@
     setText("t-calc-disclaimer", t.calcDisclaimer);
     setText("t-repl-title", t.replTitle);
     setText("t-repl-lead", t.replLead);
+    setText("t-repl-th-area", t.replThArea);
+    setText("t-repl-th-oss", t.replThOss);
     setText("t-comp-title", t.compTitle);
+    setText("t-comp-th-dim", t.compThDim);
+    setText("t-comp-th-bt", t.compThBt);
+    setText("t-comp-th-bx", t.compThBx);
     setText("t-horizon-title", t.horizonTitle);
     setText("t-horizon-copy", t.horizonCopy);
     setText("t-tech-title", t.techTitle);
+    setText("t-tech-h1", t.techH1);
+    setText("t-tech-p1", t.techP1);
+    setText("t-tech-h2", t.techH2);
+    setText("t-tech-cmd", t.techCmd);
+    setText("t-footer", t.footer);
 
     document.querySelectorAll(".lang-switch button").forEach((b) => {
       b.classList.toggle("active", b.dataset.lang === lang);
@@ -255,10 +342,10 @@
     });
 
     const td = window.BITXU_CATALOG.topologies[topo];
-    setText("topo-domain", td.domain);
+    setText("topo-domain", td.domain[lang]);
     setText("topo-ble", td.ble ? "BLE: ON" : "BLE: OFF");
     setText("topo-summary", td.summary[lang]);
-    document.getElementById("topo-steps").innerHTML = td.steps
+    document.getElementById("topo-steps").innerHTML = td.steps[lang]
       .map((s) => '<span class="chip ok">' + s + "</span>")
       .join("");
 
@@ -268,14 +355,14 @@
           '<article class="card">' +
           '<div class="chip-row" style="margin-top:0;margin-bottom:10px;">' +
           p.profiles.map((pr) => '<span class="chip">' + pr + "</span>").join("") +
-          '<span class="chip ok">' + p.identity + "</span>" +
+          '<span class="chip ok">' + p.identity[lang] + "</span>" +
           "</div>" +
           "<h3>" + p.name[lang] + "</h3>" +
           "<p>" + p.tagline[lang] + "</p>" +
           '<ul class="pack-list">' +
-          p.modules.map((m) => "<li><strong>" + m.name + "</strong></li>").join("") +
+          p.modules.map((m) => "<li><strong>" + m.name[lang] + "</strong></li>").join("") +
           "</ul>" +
-          '<div class="chip-row"><span class="chip">' + p.specs + "</span></div>" +
+          '<div class="chip-row"><span class="chip">' + p.specs[lang] + "</span></div>" +
           "</article>"
       )
       .join("");
@@ -286,8 +373,19 @@
           "<tr>" +
           "<td><strong>" + r.area[lang] + "</strong></td>" +
           "<td>" + r.bigtech + "</td>" +
-          "<td><strong>" + r.bitxu + "</strong></td>" +
+          "<td><strong>" + r.bitxu[lang] + "</strong></td>" +
           "<td><code>" + r.oss + "</code></td>" +
+          "</tr>"
+      )
+      .join("");
+
+    document.getElementById("comp-tbody").innerHTML = t.compRows
+      .map(
+        (row) =>
+          "<tr>" +
+          "<td>" + row[0] + "</td>" +
+          "<td>" + row[1] + "</td>" +
+          "<td><strong>" + row[2] + "</strong></td>" +
           "</tr>"
       )
       .join("");
@@ -322,17 +420,18 @@
     };
   }
 
-  function fmtEur(value) {
-    return value.toFixed(2).replace(".", ",") + " €";
+  function fmtEur(value, sep) {
+    return value.toFixed(2).replace(".", sep) + " €";
   }
 
-  function fmtEurCompact(value) {
-    const fixed = Number.isInteger(value) ? String(value) : value.toFixed(2).replace(".", ",");
+  function fmtEurCompact(value, sep) {
+    const fixed = Number.isInteger(value) ? String(value) : value.toFixed(2).replace(".", sep);
     return fixed + " €";
   }
 
   function updateCalc() {
     const t = I18N[lang];
+    const sep = t.decimalSep || ",";
     const seats = Number(document.getElementById("seats-slider").value || 10);
     const gbPerUser = Number(document.getElementById("gb-slider").value || 50);
     setText("seats-val", seats);
@@ -361,16 +460,16 @@
     const moUnitShort = t.moUnit.replace("€", "");
     const yrUnitShort = t.yrUnit.replace("€", "");
 
-    setText("calc-bt-user", fmtEur(bigtechPerUser) + t.calcBtPerUserSuffix);
+    setText("calc-bt-user", fmtEur(bigtechPerUser, sep) + t.calcBtPerUserSuffix);
     setText(
       "calc-bt-total",
-      t.calcBtTotalPrefix + " " + fmtEurCompact(bigtechMonthly) + moUnitShort + " (" + fmtEurCompact(bigtechYearly) + yrUnitShort + ")"
+      t.calcBtTotalPrefix + " " + fmtEurCompact(bigtechMonthly, sep) + moUnitShort + " (" + fmtEurCompact(bigtechYearly, sep) + yrUnitShort + ")"
     );
 
-    setText("calc-bx-user", fmtEur(bitxuPerUser) + t.calcPerUserSuffix);
+    setText("calc-bx-user", fmtEur(bitxuPerUser, sep) + t.calcPerUserSuffix);
     setText(
       "calc-bx-total",
-      t.calcTotalPrefix + " " + fmtEurCompact(bitxuMonthly) + moUnitShort + " (" + fmtEurCompact(bitxuYearly) + yrUnitShort + ")"
+      t.calcTotalPrefix + " " + fmtEurCompact(bitxuMonthly, sep) + moUnitShort + " (" + fmtEurCompact(bitxuYearly, sep) + yrUnitShort + ")"
     );
     setText(
       "calc-bx-breakdown",
@@ -378,9 +477,9 @@
     );
 
     setText("calc-save-pct", "-" + savedPct + "%");
-    setText("calc-save-user", fmtEur(savedPerUser) + t.calcPerUserSuffix);
-    setText("calc-save-month", fmtEurCompact(savedMonthly) + moUnitShort + " " + t.calcSavedSuffix);
-    setText("calc-save-year", fmtEurCompact(savedYearly) + yrUnitShort + " " + t.calcSavedSuffix);
+    setText("calc-save-user", fmtEur(savedPerUser, sep) + t.calcPerUserSuffix);
+    setText("calc-save-month", fmtEurCompact(savedMonthly, sep) + moUnitShort + " " + t.calcSavedSuffix);
+    setText("calc-save-year", fmtEurCompact(savedYearly, sep) + yrUnitShort + " " + t.calcSavedSuffix);
 
     setText("calc-gb-needed", neededGb + " GB");
     setText(
