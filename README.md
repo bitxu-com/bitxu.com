@@ -67,14 +67,14 @@ cargo test --workspace
 # BITXU_SSH_HOST=my-cluster BITXU_CLUSTER_IP=203.0.113.10 ./deploy-web.sh
 ```
 
-## Repositoris Germans (Open Source)
+## Repositoris Germans (Codi Obert / Source-Available)
 
 - **Patró (`2mes4/patro`)**: [github.com/2mes4/patro](https://github.com/2mes4/patro) — nucli del runtime de microapps d'entitat única, àmbits transversals, OAuth 2.1 amb *scopes* granulars, zona DMZ i `voice-agent` (base compartida entre el clúster domèstic i `*.is.bitxu.com`).
 - **Llull (`2mes4/llull-searchengine`)**: [github.com/2mes4/llull-searchengine](https://github.com/2mes4/llull-searchengine) — motor de cerca propi integrat dins la infraestructura agèntica de Bitxu per indexar i consultar continguts sobirans sense dependre de cercadors externs.
 
 ## Seguretat, Contribució i Llicència
 
-- **Llicència:** [Apache License 2.0](./LICENSE)
+- **Llicència:** [Elastic License 2.0 (ELv2)](./LICENSE) *(Source-Available)* — ús gratuït per a autoallotjament domèstic, VPS propi, modificació i ús intern d'empresa; es prohibeix oferir el programari a tercers com a servei gestionat o SaaS al núvol sense llicència comercial.
 - **Política de seguretat i gestió de secrets:** [SECURITY.md](./SECURITY.md)
 - **Guia de contribució i verificació local:** [CONTRIBUTING.md](./CONTRIBUTING.md)
 - **Codi de conducta:** [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md)

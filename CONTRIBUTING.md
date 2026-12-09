@@ -28,4 +28,4 @@ Això verifica automàticament:
 
 - **Zero secrets:** no incloguis mai IPs privades, claus API, contrasenyes reals ni fitxers `.env`.
 - **Domini net:** mantén `GLOSSARY.md` i `MANIFESTO.md` comprensibles i sense termes d'implementació tècnica.
-- **Llicència:** totes les contribucions s'accepten sota [Apache License 2.0](./LICENSE).
+- **Llicència:** totes les contribucions s'accepten sota [Elastic License 2.0 (ELv2)](./LICENSE).
