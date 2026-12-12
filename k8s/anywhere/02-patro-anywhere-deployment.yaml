@@ -1,0 +1,71 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bitxu-anywhere-patro
+  namespace: bitxu-anywhere
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bitxu-anywhere-patro
+  template:
+    metadata:
+      labels:
+        app: bitxu-anywhere-patro
+    spec:
+      containers:
+        - name: bitxu-ctl
+          image: ghcr.io/bitxu-com/bitxu-ctl:latest
+          ports:
+            - containerPort: 8080
+          env:
+            - name: PORT
+              value: "8080"
+            - name: BITXU_PROFILE
+              value: "managed"
+            - name: BITXU_INSTANCE_ID
+              value: "cloud-is-bitxu"
+            - name: BITXU_DNS_DOMAIN
+              value: "is.bitxu.com"
+            - name: BITXU_PUBLIC_ISSUER
+              value: "https://is.bitxu.com"
+            - name: BITXU_DB_PATH
+              value: "/var/lib/bitxu/bitxu.db"
+            - name: BITXU_CERT_DIR
+              value: "/var/lib/bitxu/certs"
+            - name: BITXU_AUTH_REQUIRED
+              value: "true"
+          envFrom:
+            - secretRef:
+                name: bitxu-anywhere-secrets
+          volumeMounts:
+            - name: bitxu-state
+              mountPath: /var/lib/bitxu
+      volumes:
+        - name: bitxu-state
+          persistentVolumeClaim:
+            claimName: bitxu-anywhere-state
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: bitxu-anywhere-state
+  namespace: bitxu-anywhere
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bitxu-anywhere-patro
+  namespace: bitxu-anywhere
+spec:
+  selector:
+    app: bitxu-anywhere-patro
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080

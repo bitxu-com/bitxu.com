@@ -1,4 +1,5 @@
 pub mod agent;
+pub mod connectors;
 pub mod gateway;
 
 use axum::Router;

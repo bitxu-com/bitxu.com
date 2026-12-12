@@ -163,6 +163,197 @@ impl SyncCoordinator {
         self.profile
     }
 
+    pub fn list_tracked_keys(&self) -> Vec<(String, String)> {
+        let mut set: std::collections::BTreeSet<(String, String)> = self
+            .residency
+            .keys()
+            .cloned()
+            .chain(self.masters.keys().cloned())
+            .collect();
+        std::mem::take(&mut set).into_iter().collect()
+    }
+
+    pub fn apply_replicated_entries(&mut self, entries: Vec<SyncLogEntry>) -> usize {
+        let mut applied = 0usize;
+        for entry in entries {
+            let duplicate = self.log.iter().any(|existing| {
+                existing.sync_seq == entry.sync_seq
+                    && existing.microapp_slug == entry.microapp_slug
+                    && existing.ambit_id == entry.ambit_id
+                    && existing.timestamp == entry.timestamp
+            });
+            if duplicate {
+                continue;
+            }
+            if entry.sync_seq > self.next_seq {
+                self.next_seq = entry.sync_seq;
+            }
+            match &entry.op {
+                SyncOp::InstanceHandoverCommit {
+                    new_master_instance_id,
+                } => {
+                    self.masters.insert(
+                        (entry.microapp_slug.clone(), entry.ambit_id.clone()),
+                        new_master_instance_id.clone(),
+                    );
+                }
+                SyncOp::HandoverCommit { new_master } => {
+                    let id = match new_master {
+                        NodeSide::Home => "home",
+                        NodeSide::Cloud => "cloud",
+                    };
+                    self.masters.insert(
+                        (entry.microapp_slug.clone(), entry.ambit_id.clone()),
+                        id.to_string(),
+                    );
+                }
+                _ => {}
+            }
+            self.log.push(entry);
+            applied += 1;
+        }
+        applied
+    }
+
+    pub fn export_state_json(&self) -> Result<Value, String> {
+        #[derive(Serialize)]
+        struct EntryResidency {
+            microapp_slug: String,
+            ambit_id: String,
+            mode: ResidencyMode,
+        }
+        #[derive(Serialize)]
+        struct EntryMaster {
+            microapp_slug: String,
+            ambit_id: String,
+            master_instance_id: String,
+        }
+        #[derive(Serialize)]
+        struct EntryPolicy {
+            microapp_slug: String,
+            ambit_id: String,
+            peer_instance_id: String,
+            policy: PeerPolicy,
+        }
+        let res_vec: Vec<EntryResidency> = self
+            .residency
+            .iter()
+            .map(|((m, a), mode)| EntryResidency {
+                microapp_slug: m.clone(),
+                ambit_id: a.clone(),
+                mode: *mode,
+            })
+            .collect();
+        let masters_vec: Vec<EntryMaster> = self
+            .masters
+            .iter()
+            .map(|((m, a), master)| EntryMaster {
+                microapp_slug: m.clone(),
+                ambit_id: a.clone(),
+                master_instance_id: master.clone(),
+            })
+            .collect();
+        let policies_vec: Vec<EntryPolicy> = self
+            .peer_policies
+            .iter()
+            .map(|((m, a, p), policy)| EntryPolicy {
+                microapp_slug: m.clone(),
+                ambit_id: a.clone(),
+                peer_instance_id: p.clone(),
+                policy: *policy,
+            })
+            .collect();
+        let peers_vec: Vec<PeerInstance> = self.peers.values().cloned().collect();
+        let exposed_vec: Vec<ExposedModuleRoute> =
+            self.exposed_modules.values().cloned().collect();
+        Ok(serde_json::json!({
+            "next_seq": self.next_seq,
+            "local_instance_id": self.local_instance_id,
+            "profile": self.profile,
+            "peers": peers_vec,
+            "residency": res_vec,
+            "masters": masters_vec,
+            "peer_policies": policies_vec,
+            "exposed_modules": exposed_vec,
+            "log": self.log,
+        }))
+    }
+
+    pub fn import_state_json(&mut self, val: &Value) -> Result<(), String> {
+        #[derive(Deserialize)]
+        struct EntryResidency {
+            microapp_slug: String,
+            ambit_id: String,
+            mode: ResidencyMode,
+        }
+        #[derive(Deserialize)]
+        struct EntryMaster {
+            microapp_slug: String,
+            ambit_id: String,
+            master_instance_id: String,
+        }
+        #[derive(Deserialize)]
+        struct EntryPolicy {
+            microapp_slug: String,
+            ambit_id: String,
+            peer_instance_id: String,
+            policy: PeerPolicy,
+        }
+        if let Some(seq) = val.get("next_seq").and_then(Value::as_u64) {
+            self.next_seq = seq;
+        }
+        if let Some(peers_val) = val.get("peers") {
+            let peers_vec: Vec<PeerInstance> =
+                serde_json::from_value(peers_val.clone()).map_err(|e| e.to_string())?;
+            self.peers.clear();
+            for p in peers_vec {
+                self.peers.insert(p.instance_id.clone(), p);
+            }
+        }
+        if let Some(res_val) = val.get("residency") {
+            let vec: Vec<EntryResidency> =
+                serde_json::from_value(res_val.clone()).map_err(|e| e.to_string())?;
+            self.residency.clear();
+            for item in vec {
+                self.residency
+                    .insert((item.microapp_slug, item.ambit_id), item.mode);
+            }
+        }
+        if let Some(m_val) = val.get("masters") {
+            let vec: Vec<EntryMaster> =
+                serde_json::from_value(m_val.clone()).map_err(|e| e.to_string())?;
+            self.masters.clear();
+            for item in vec {
+                self.masters
+                    .insert((item.microapp_slug, item.ambit_id), item.master_instance_id);
+            }
+        }
+        if let Some(p_val) = val.get("peer_policies") {
+            let vec: Vec<EntryPolicy> =
+                serde_json::from_value(p_val.clone()).map_err(|e| e.to_string())?;
+            self.peer_policies.clear();
+            for item in vec {
+                self.peer_policies.insert(
+                    (item.microapp_slug, item.ambit_id, item.peer_instance_id),
+                    item.policy,
+                );
+            }
+        }
+        if let Some(exp_val) = val.get("exposed_modules") {
+            let vec: Vec<ExposedModuleRoute> =
+                serde_json::from_value(exp_val.clone()).map_err(|e| e.to_string())?;
+            self.exposed_modules.clear();
+            for item in vec {
+                self.exposed_modules
+                    .insert((item.proxy_peer_id.clone(), item.subdomain.clone()), item);
+            }
+        }
+        if let Some(log_val) = val.get("log") {
+            self.log = serde_json::from_value(log_val.clone()).map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    }
+
     pub fn is_standalone(&self) -> bool {
         self.peers.is_empty()
     }

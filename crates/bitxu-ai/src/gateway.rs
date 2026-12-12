@@ -118,6 +118,27 @@ pub struct GatewayReply {
 }
 
 impl LlmGateway {
+    pub async fn export_state(&self) -> (bool, Vec<LlmProviderInput>) {
+        let guard = self.inner.read().await;
+        (
+            guard.allow_non_zero_retention,
+            guard.providers.values().cloned().collect(),
+        )
+    }
+
+    pub async fn import_state(
+        &self,
+        allow_non_zero_retention: bool,
+        providers: Vec<LlmProviderInput>,
+    ) {
+        let mut guard = self.inner.write().await;
+        guard.allow_non_zero_retention = allow_non_zero_retention;
+        guard.providers.clear();
+        for p in providers {
+            guard.providers.insert(p.id.clone(), p);
+        }
+    }
+
     pub async fn set_allow_non_zero_retention(&self, allow: bool) {
         self.inner.write().await.allow_non_zero_retention = allow;
     }

@@ -1,18 +1,27 @@
+pub mod auth;
 pub mod deployer;
 pub mod identity;
+pub mod storage;
+pub mod tls;
 pub mod ui;
 
+use crate::auth::{issue_jwt, verify_jwt};
 use crate::deployer::{ClusterDeployer, DeployedWorkloadSummary, SimulatedDeployer};
 use crate::identity::{
     CreateUserRequest, IdentityDirectory, IdentityError, SimulatedDirectory,
 };
+use crate::storage::BitxuStore;
+use crate::tls::{load_or_generate_local_ca, LocalCaBundle};
 use axum::{
-    extract::{Path, Query, State},
-    http::StatusCode,
+    extract::{Path, Query, Request, State},
+    http::{header, HeaderMap, HeaderValue, Method, StatusCode},
+    middleware::{self, Next},
     response::{Html, IntoResponse, Response},
     routing::{delete, get, post},
     Json, Router,
 };
+use bitxu_ai::agent::AgentConnector;
+use bitxu_ai::gateway::LlmProviderInput;
 use bitxu_ai::AiState;
 use bitxu_apps::AppsState;
 use bitxu_core::audit::{
@@ -88,6 +97,27 @@ pub struct ControllerInner {
     pub modules: BTreeMap<String, InstalledModuleRecord>,
     pub workloads: BTreeMap<String, DeployedWorkloadSummary>,
     pub dns_records: Vec<DnsRecordEntry>,
+    pub server_name: String,
+    pub local_domain: String,
+    pub timezone: String,
+    pub locale: String,
+    pub claim_token: Option<String>,
+    pub setup_completed: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct PersistedControllerState {
+    controller_state: ControllerState,
+    wifi_ssid: Option<String>,
+    server_name: String,
+    local_domain: String,
+    timezone: String,
+    locale: String,
+    setup_completed: bool,
+    nodes: BTreeMap<String, ManagedNodeRecord>,
+    modules: BTreeMap<String, InstalledModuleRecord>,
+    workloads: BTreeMap<String, DeployedWorkloadSummary>,
+    dns_records: Vec<DnsRecordEntry>,
 }
 
 #[derive(Clone)]
@@ -103,6 +133,10 @@ pub struct ControllerAppState {
     pub apps: AppsState,
     pub ai: AiState,
     pub sync: SyncState,
+    pub store: Option<Arc<BitxuStore>>,
+    pub auth_required: bool,
+    pub jwt_secret: Vec<u8>,
+    pub ca_bundle: Arc<LocalCaBundle>,
     pub inner: Arc<RwLock<ControllerInner>>,
 }
 
@@ -163,8 +197,10 @@ impl ControllerAppState {
     ) -> Self {
         let id = controller_id.into();
         let instance_id = format!("inst-{id}");
-        let mut controller_fsm = ControllerFsm::new(id);
-        if matches!(profile, DeploymentProfile::Vps | DeploymentProfile::Managed) {
+        let dns_domain_str = dns_domain.into();
+        let mut controller_fsm = ControllerFsm::new(id.clone());
+        let is_managed_or_vps = matches!(profile, DeploymentProfile::Vps | DeploymentProfile::Managed);
+        if is_managed_or_vps {
             // VPS i Managed arrenquen sense BLE i entren directament en Ready
             let _ = controller_fsm.provision_wifi(WifiCredentials {
                 ssid: format!("{}-uplink", profile.as_str()),
@@ -179,11 +215,35 @@ impl ControllerAppState {
             modules: BTreeMap::new(),
             workloads: BTreeMap::new(),
             dns_records: Vec::new(),
+            server_name: id,
+            local_domain: dns_domain_str.clone(),
+            timezone: "Europe/Madrid".into(),
+            locale: "ca".into(),
+            claim_token: None,
+            setup_completed: is_managed_or_vps,
         };
+        let ca_dir = std::env::var("BITXU_CERT_DIR")
+            .ok()
+            .filter(|s| !s.trim().is_empty())
+            .map(PathBuf::from);
+        let ca_bundle = Arc::new(
+            load_or_generate_local_ca(&dns_domain_str, ca_dir.as_deref()).unwrap_or_else(|_| {
+                load_or_generate_local_ca(&dns_domain_str, None).expect("CA fallida")
+            }),
+        );
+        let jwt_secret = std::env::var("BITXU_JWT_SECRET")
+            .ok()
+            .filter(|s| !s.trim().is_empty())
+            .map(|s| {
+                use sha2::Digest;
+                sha2::Sha256::digest(s.as_bytes()).to_vec()
+            })
+            .unwrap_or_else(|| b"bitxu-dev-ephemeral-jwt-secret-key".to_vec());
+
         Self {
             instance_id: instance_id.clone(),
             profile,
-            dns_domain: dns_domain.into(),
+            dns_domain: dns_domain_str,
             hosts_file,
             http_client: reqwest::Client::new(),
             deployer,
@@ -192,8 +252,146 @@ impl ControllerAppState {
             apps: AppsState::default(),
             ai: AiState::default(),
             sync: SyncState::new(instance_id, profile),
+            store: None,
+            auth_required: false,
+            jwt_secret,
+            ca_bundle,
             inner: Arc::new(RwLock::new(inner)),
         }
+    }
+
+    pub fn with_auth_required(mut self, required: bool) -> Self {
+        self.auth_required = required;
+        self
+    }
+
+    pub fn with_tls_dir(mut self, cert_dir: Option<&std::path::Path>) -> Result<Self, String> {
+        let bundle = load_or_generate_local_ca(&self.dns_domain, cert_dir)?;
+        self.ca_bundle = Arc::new(bundle);
+        Ok(self)
+    }
+
+    pub async fn with_store(mut self, store: Arc<BitxuStore>) -> Result<Self, String> {
+        self.jwt_secret = store.get_or_create_jwt_secret()?;
+        self.store = Some(store);
+        self.restore_from_store().await?;
+        Ok(self)
+    }
+
+    pub async fn persist_to_store(&self) {
+        let Some(ref store) = self.store else {
+            return;
+        };
+        let snap = {
+            let guard = self.inner.read().await;
+            PersistedControllerState {
+                controller_state: guard.controller_fsm.state,
+                wifi_ssid: guard.controller_fsm.wifi_ssid.clone(),
+                server_name: guard.server_name.clone(),
+                local_domain: guard.local_domain.clone(),
+                timezone: guard.timezone.clone(),
+                locale: guard.locale.clone(),
+                setup_completed: guard.setup_completed,
+                nodes: guard.nodes.clone(),
+                modules: guard.modules.clone(),
+                workloads: guard.workloads.clone(),
+                dns_records: guard.dns_records.clone(),
+            }
+        };
+        if let Ok(val) = serde_json::to_value(&snap) {
+            let _ = store.set_kv_json("controller", &val);
+        }
+        if let Ok(sync_val) = self.sync.export_snapshot().await {
+            let _ = store.set_kv_json("sync", &sync_val);
+        }
+        let apps_val = self.apps.export_snapshot().await;
+        let _ = store.set_kv_json("apps", &apps_val);
+
+        let (allow_non_zr, providers) = self.ai.gateway.export_state().await;
+        let _ = store.set_encrypted_json(
+            "llm_providers",
+            &json!({
+                "allow_non_zero_retention": allow_non_zr,
+                "providers": providers,
+            }),
+        );
+        let connectors = self.ai.agent.export_connectors().await;
+        let _ = store.set_encrypted_json("agent_connectors", &json!({ "connectors": connectors }));
+    }
+
+    pub async fn restore_from_store(&self) -> Result<(), String> {
+        let Some(ref store) = self.store else {
+            return Ok(());
+        };
+        if let Some(ctrl_val) = store.get_kv_json("controller")? {
+            let snap: PersistedControllerState =
+                serde_json::from_value(ctrl_val).map_err(|e| e.to_string())?;
+            let mut guard = self.inner.write().await;
+            let mut fsm = ControllerFsm::new(guard.controller_fsm.controller_id.clone());
+            if let Some(ssid) = snap.wifi_ssid.clone() {
+                if matches!(
+                    snap.controller_state,
+                    ControllerState::Ready | ControllerState::BootingCluster
+                ) {
+                    fsm.restore_wifi_ready(WifiCredentials {
+                        ssid,
+                        password: String::new(),
+                    });
+                }
+            }
+            let mut cluster = ClusterInventory::default();
+            for rec in snap.nodes.values() {
+                if rec.state == NodeState::JoinedActive {
+                    cluster.add_node(rec.inventory.clone());
+                } else if rec.state == NodeState::RegisteredPending {
+                    fsm.register_pending_node(NodeRegistrationRequest {
+                        inventory: rec.inventory.clone(),
+                        bundled_module: rec.bundled_module.clone(),
+                        health_url: rec.health_url.clone(),
+                    });
+                }
+            }
+            guard.controller_fsm = fsm;
+            guard.cluster = cluster;
+            guard.server_name = snap.server_name;
+            guard.local_domain = snap.local_domain;
+            guard.timezone = snap.timezone;
+            guard.locale = snap.locale;
+            guard.setup_completed = snap.setup_completed;
+            guard.nodes = snap.nodes;
+            guard.modules = snap.modules;
+            guard.workloads = snap.workloads;
+            guard.dns_records = snap.dns_records;
+        }
+        if let Some(sync_val) = store.get_kv_json("sync")? {
+            self.sync.import_snapshot(&sync_val).await?;
+        }
+        if let Some(apps_val) = store.get_kv_json("apps")? {
+            self.apps.import_snapshot(&apps_val).await?;
+        }
+        if let Some(llm_val) = store.get_encrypted_json("llm_providers")? {
+            let allow_nz = llm_val
+                .get("allow_non_zero_retention")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let providers: Vec<LlmProviderInput> = llm_val
+                .get("providers")
+                .cloned()
+                .map(|v| serde_json::from_value(v).unwrap_or_default())
+                .unwrap_or_default();
+            self.ai.gateway.import_state(allow_nz, providers).await;
+        }
+        if let Some(conn_val) = store.get_encrypted_json("agent_connectors")? {
+            let connectors: Vec<AgentConnector> = conn_val
+                .get("connectors")
+                .cloned()
+                .map(|v| serde_json::from_value(v).unwrap_or_default())
+                .unwrap_or_default();
+            if !connectors.is_empty() {
+                self.ai.agent.import_connectors(connectors).await;
+            }
+        }
+        Ok(())
     }
 
     pub async fn register_vps_host(&self, host_inventory: NodeInventory) {
@@ -220,6 +418,90 @@ impl ControllerAppState {
         self
     }
 
+    pub async fn apply_wifi_provision_direct(
+        &self,
+        ssid: String,
+        password: String,
+        claim_token: Option<String>,
+        timezone: Option<String>,
+        locale: Option<String>,
+        controller_inventory: Option<NodeInventory>,
+    ) -> Result<Value, (StatusCode, Value)> {
+        let mut guard = self.inner.write().await;
+        if let Err(err) = guard.controller_fsm.provision_wifi(WifiCredentials { ssid, password }) {
+            return Err((StatusCode::CONFLICT, json!({ "error": err.to_string() })));
+        }
+        if let Err(err) = guard.controller_fsm.mark_cluster_booted() {
+            return Err((
+                StatusCode::INTERNAL_SERVER_ERROR,
+                json!({ "error": err.to_string() }),
+            ));
+        }
+
+        if let Some(tok) = claim_token.filter(|s| !s.trim().is_empty()) {
+            guard.claim_token = Some(tok);
+        }
+        if let Some(tz) = timezone.filter(|s| !s.trim().is_empty()) {
+            guard.timezone = tz;
+        }
+        if let Some(loc) = locale.filter(|s| !s.trim().is_empty()) {
+            guard.locale = loc;
+        }
+
+        let ctrl_inv = controller_inventory.unwrap_or_else(|| NodeInventory {
+            node_id: guard.controller_fsm.controller_id.clone(),
+            hostname: "bitxu-controller".into(),
+            role: NodeRole::Controller,
+            arch: Arch::Arm64,
+            cpu_cores: 4.0,
+            ram_mb: 2048,
+            disk_gb: 32.0,
+            accelerators: vec![],
+        });
+        let ctrl_id = ctrl_inv.node_id.clone();
+        let ssid_log = guard.controller_fsm.wifi_ssid.clone();
+        guard.cluster.add_node(ctrl_inv.clone());
+        guard.nodes.insert(
+            ctrl_id.clone(),
+            ManagedNodeRecord {
+                inventory: ctrl_inv,
+                state: NodeState::JoinedActive,
+                bundled_module: None,
+                health_url: None,
+                health_status: NodeHealthStatus::Healthy,
+                last_health_check: None,
+                consecutive_failures: 0,
+                last_health_error: None,
+            },
+        );
+        let final_state = guard.controller_fsm.state;
+        drop(guard);
+
+        let _ = self.audit_log.append(NewAuditEvent {
+            trace_id: "pairing-ctrl".into(),
+            component: "controller".into(),
+            peer_id: ctrl_id.clone(),
+            event_type: PairingEventType::ControllerWifiConnected,
+            state_before: Some("UNPROVISIONED_BLE".into()),
+            state_after: Some("CONNECTING_WIFI".into()),
+            details: json!({ "ssid": ssid_log }),
+        });
+        let _ = self.audit_log.append(NewAuditEvent {
+            trace_id: "pairing-ctrl".into(),
+            component: "controller".into(),
+            peer_id: ctrl_id,
+            event_type: PairingEventType::ControllerClusterReady,
+            state_before: Some("CONNECTING_WIFI".into()),
+            state_after: Some("READY".into()),
+            details: json!({ "deploy_backend": self.deployer.backend_name() }),
+        });
+
+        Ok(json!({
+            "controller_state": final_state,
+            "wifi_ssid": ssid_log,
+        }))
+    }
+
     async fn sync_hosts_file(&self, records: &[DnsRecordEntry]) {
         if let Some(ref path) = self.hosts_file {
             let mut body = String::from("# Generated by bitxu-ctl\n");
@@ -240,6 +522,13 @@ pub fn build_router(state: ControllerAppState) -> Router {
         .route("/", get(handle_dashboard_ui))
         .route("/healthz", get(|| async { StatusCode::OK }))
         .route("/api/instance", get(handle_instance_info))
+        .route("/api/auth/login", post(handle_auth_login))
+        .route("/api/auth/me", get(handle_auth_me))
+        .route("/api/tls/ca.crt", get(handle_tls_ca_cert))
+        .route("/api/tls/status", get(handle_tls_status))
+        .route("/api/system/snapshot", post(handle_persist_snapshot))
+        .route("/api/setup/status", get(handle_setup_status))
+        .route("/api/setup/complete", post(handle_setup_complete))
         .route("/api/cluster/status", get(handle_cluster_status))
         .route("/api/cluster/health", get(handle_cluster_health))
         .route("/api/cluster/workloads", get(handle_list_workloads))
@@ -263,10 +552,110 @@ pub fn build_router(state: ControllerAppState) -> Router {
             get(handle_get_pairing_audit).post(handle_post_pairing_audit),
         )
         .route("/mcp", post(handle_mcp))
-        .with_state(state)
+        .with_state(state.clone())
         .merge(apps_router)
         .merge(ai_router)
         .merge(sync_router)
+        .layer(middleware::from_fn_with_state(
+            state,
+            auth_and_persistence_middleware,
+        ))
+        .layer(middleware::from_fn(cors_middleware))
+}
+
+fn is_public_auth_allowlisted(path: &str) -> bool {
+    matches!(
+        path,
+        "/"
+            | "/healthz"
+            | "/phone"
+            | "/api/setup/status"
+            | "/api/setup/complete"
+            | "/api/auth/login"
+            | "/api/pairing/wifi"
+            | "/api/tls/ca.crt"
+            | "/api/tls/status"
+            | "/.well-known/oauth-authorization-server"
+            | "/oauth/clients"
+            | "/oauth/token"
+            | "/oauth/introspect"
+    )
+}
+
+fn extract_bearer_token(headers: &HeaderMap) -> Option<&str> {
+    headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| s.strip_prefix("Bearer ").or_else(|| s.strip_prefix("bearer ")))
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+}
+
+async fn auth_and_persistence_middleware(
+    State(state): State<ControllerAppState>,
+    mut req: Request,
+    next: Next,
+) -> Response {
+    let method = req.method().clone();
+    let path = req.uri().path().to_string();
+    let protected = state.auth_required
+        && method != Method::OPTIONS
+        && !is_public_auth_allowlisted(&path)
+        && (path.starts_with("/api/") || path == "/mcp");
+
+    if protected {
+        let Some(token) = extract_bearer_token(req.headers()) else {
+            return (
+                StatusCode::UNAUTHORIZED,
+                Json(json!({
+                    "error": "unauthorized",
+                    "message": "Autenticació requerida via Authorization: Bearer <token>"
+                })),
+            )
+                .into_response();
+        };
+        match verify_jwt(&state.jwt_secret, token) {
+            Ok(claims) => {
+                req.extensions_mut().insert(claims);
+            }
+            Err(err) => {
+                return (
+                    StatusCode::UNAUTHORIZED,
+                    Json(json!({ "error": "invalid_token", "message": err })),
+                )
+                    .into_response();
+            }
+        }
+    }
+
+    let is_mutation = matches!(
+        method,
+        Method::POST | Method::PUT | Method::PATCH | Method::DELETE
+    );
+    let resp = next.run(req).await;
+    if is_mutation && resp.status().is_success() {
+        state.persist_to_store().await;
+    }
+    resp
+}
+
+async fn cors_middleware(req: Request, next: Next) -> Response {
+    let mut response = if req.method() == Method::OPTIONS {
+        StatusCode::NO_CONTENT.into_response()
+    } else {
+        next.run(req).await
+    };
+    let headers = response.headers_mut();
+    headers.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, HeaderValue::from_static("*"));
+    headers.insert(
+        header::ACCESS_CONTROL_ALLOW_METHODS,
+        HeaderValue::from_static("GET, POST, PUT, DELETE, OPTIONS"),
+    );
+    headers.insert(
+        header::ACCESS_CONTROL_ALLOW_HEADERS,
+        HeaderValue::from_static("Content-Type, Authorization, X-Bitxu-Claim-Token"),
+    );
+    response
 }
 
 async fn handle_dashboard_ui() -> Html<&'static str> {
@@ -278,7 +667,100 @@ struct ProvisionWifiBody {
     ssid: String,
     password: String,
     #[serde(default)]
+    claim_token: Option<String>,
+    #[serde(default)]
+    timezone: Option<String>,
+    #[serde(default)]
+    locale: Option<String>,
+    #[serde(default)]
     controller_inventory: Option<NodeInventory>,
+}
+
+#[derive(Debug, Deserialize)]
+struct AuthLoginBody {
+    username: String,
+    password: String,
+}
+
+async fn handle_auth_login(
+    State(state): State<ControllerAppState>,
+    Json(body): Json<AuthLoginBody>,
+) -> Response {
+    match state
+        .identity
+        .verify_credentials(&body.username, &body.password)
+        .await
+    {
+        Ok(Some(user)) => match issue_jwt(&state.jwt_secret, &user, 60 * 60 * 24 * 7) {
+            Ok((token, expires_at)) => (
+                StatusCode::OK,
+                Json(json!({
+                    "token": token,
+                    "token_type": "Bearer",
+                    "expires_at": expires_at,
+                    "user": user,
+                })),
+            )
+                .into_response(),
+            Err(e) => (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": e })),
+            )
+                .into_response(),
+        },
+        Ok(None) => (
+            StatusCode::UNAUTHORIZED,
+            Json(json!({ "error": "Credencials incorrectes" })),
+        )
+            .into_response(),
+        Err(err) => identity_err_response(err),
+    }
+}
+
+async fn handle_auth_me(
+    State(state): State<ControllerAppState>,
+    headers: HeaderMap,
+) -> Response {
+    let Some(token) = extract_bearer_token(&headers) else {
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(json!({ "error": "Falta capçalera Bearer" })),
+        )
+            .into_response();
+    };
+    match verify_jwt(&state.jwt_secret, token) {
+        Ok(claims) => (StatusCode::OK, Json(json!({ "claims": claims }))).into_response(),
+        Err(err) => (
+            StatusCode::UNAUTHORIZED,
+            Json(json!({ "error": err })),
+        )
+            .into_response(),
+    }
+}
+
+async fn handle_tls_ca_cert(State(state): State<ControllerAppState>) -> Response {
+    (
+        StatusCode::OK,
+        [(
+            header::CONTENT_TYPE,
+            HeaderValue::from_static("application/x-pem-file"),
+        )],
+        state.ca_bundle.ca_cert_pem.clone(),
+    )
+        .into_response()
+}
+
+async fn handle_tls_status(State(state): State<ControllerAppState>) -> Json<Value> {
+    Json(json!({
+        "ca_subject": state.ca_bundle.ca_subject,
+        "leaf_domains": state.ca_bundle.leaf_domains,
+        "fingerprint_sha256": state.ca_bundle.fingerprint_sha256,
+    }))
+}
+
+async fn handle_persist_snapshot(State(state): State<ControllerAppState>) -> Json<Value> {
+    state.persist_to_store().await;
+    Json(json!({ "persisted": state.store.is_some() }))
 }
 
 async fn handle_instance_info(State(state): State<ControllerAppState>) -> Json<Value> {
@@ -287,6 +769,9 @@ async fn handle_instance_info(State(state): State<ControllerAppState>) -> Json<V
     Json(json!({
         "instance_id": state.instance_id,
         "controller_id": guard.controller_fsm.controller_id,
+        "server_name": guard.server_name,
+        "local_domain": guard.local_domain,
+        "setup_completed": guard.setup_completed,
         "profile": state.profile,
         "dns_domain": state.dns_domain,
         "ble_enabled": state.profile == DeploymentProfile::Home,
@@ -296,6 +781,160 @@ async fn handle_instance_info(State(state): State<ControllerAppState>) -> Json<V
         "standalone": sync_snap["standalone"],
         "peers": sync_snap["peers"],
     }))
+}
+
+async fn handle_setup_status(State(state): State<ControllerAppState>) -> Json<Value> {
+    let guard = state.inner.read().await;
+    Json(json!({
+        "controller_id": guard.controller_fsm.controller_id,
+        "controller_state": guard.controller_fsm.state,
+        "wifi_ssid": guard.controller_fsm.wifi_ssid,
+        "server_name": guard.server_name,
+        "local_domain": guard.local_domain,
+        "timezone": guard.timezone,
+        "locale": guard.locale,
+        "setup_completed": guard.setup_completed,
+        "requires_claim_token": guard.claim_token.is_some(),
+    }))
+}
+
+#[derive(Debug, Deserialize)]
+struct CompleteSetupBody {
+    #[serde(default)]
+    claim_token: Option<String>,
+    server_name: String,
+    #[serde(default)]
+    local_domain: Option<String>,
+    admin_username: String,
+    #[serde(default)]
+    admin_email: Option<String>,
+    #[serde(default)]
+    admin_display_name: Option<String>,
+    admin_password: String,
+    #[serde(default)]
+    timezone: Option<String>,
+    #[serde(default)]
+    locale: Option<String>,
+}
+
+async fn handle_setup_complete(
+    State(state): State<ControllerAppState>,
+    Json(body): Json<CompleteSetupBody>,
+) -> Response {
+    let server_name = body.server_name.trim().to_string();
+    let admin_username = body.admin_username.trim().to_lowercase();
+    if server_name.is_empty() || admin_username.is_empty() || body.admin_password.len() < 6 {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({
+                "error": "Cal indicar nom del servidor, usuari administrador i contrasenya (mínim 6 caràcters)."
+            })),
+        )
+            .into_response();
+    }
+
+    {
+        let guard = state.inner.read().await;
+        if let Some(ref expected) = guard.claim_token {
+            if body.claim_token.as_deref() != Some(expected.as_str()) {
+                return (
+                    StatusCode::FORBIDDEN,
+                    Json(json!({ "error": "invalid_claim_token" })),
+                )
+                    .into_response();
+            }
+        }
+    }
+
+    let domain = body
+        .local_domain
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToOwned::to_owned)
+        .unwrap_or_else(|| state.dns_domain.clone());
+    let admin_email = body
+        .admin_email
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| s.contains('@'))
+        .map(ToOwned::to_owned)
+        .unwrap_or_else(|| format!("{admin_username}@{domain}"));
+    let admin_display_name = body
+        .admin_display_name
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToOwned::to_owned)
+        .unwrap_or_else(|| format!("Admin {server_name}"));
+
+    let admin_password_plain = body.admin_password.clone();
+    let admin_user = match state
+        .identity
+        .create_user(CreateUserRequest {
+            username: admin_username.clone(),
+            email: admin_email,
+            display_name: admin_display_name,
+            role: "admin".into(),
+            modules: vec!["*".into()],
+            password: Some(body.admin_password),
+        })
+        .await
+    {
+        Ok(u) => u,
+        Err(IdentityError::Conflict(_)) => {
+            let _ = state
+                .identity
+                .set_user_password(&admin_username, &admin_password_plain)
+                .await;
+            match state.identity.list_users().await {
+                Ok(users) => match users.into_iter().find(|u| u.username == admin_username) {
+                    Some(existing) => existing,
+                    None => {
+                        return (
+                            StatusCode::CONFLICT,
+                            Json(json!({ "error": "Conflicte creant l'usuari administrador" })),
+                        )
+                            .into_response();
+                    }
+                },
+                Err(err) => return identity_err_response(err),
+            }
+        }
+        Err(err) => return identity_err_response(err),
+    };
+
+    let (tz, loc) = {
+        let mut guard = state.inner.write().await;
+        guard.server_name = server_name.clone();
+        guard.local_domain = domain.clone();
+        if let Some(tz) = body.timezone.filter(|s| !s.trim().is_empty()) {
+            guard.timezone = tz;
+        }
+        if let Some(loc) = body.locale.filter(|s| !s.trim().is_empty()) {
+            guard.locale = loc;
+        }
+        guard.claim_token = None;
+        guard.setup_completed = true;
+        (guard.timezone.clone(), guard.locale.clone())
+    };
+    let issued_token = issue_jwt(&state.jwt_secret, &admin_user, 60 * 60 * 24 * 7)
+        .ok()
+        .map(|(t, _)| t);
+
+    (
+        StatusCode::OK,
+        Json(json!({
+            "setup_completed": true,
+            "server_name": server_name,
+            "local_domain": domain,
+            "timezone": tz,
+            "locale": loc,
+            "admin_user": admin_user,
+            "token": issued_token,
+        })),
+    )
+        .into_response()
 }
 
 #[derive(Debug, Deserialize)]
@@ -527,81 +1166,20 @@ async fn handle_provision_wifi(
     State(state): State<ControllerAppState>,
     Json(body): Json<ProvisionWifiBody>,
 ) -> Response {
-    let mut guard = state.inner.write().await;
-    if let Err(err) = guard.controller_fsm.provision_wifi(WifiCredentials {
-        ssid: body.ssid,
-        password: body.password,
-    }) {
-        return (
-            StatusCode::CONFLICT,
-            Json(json!({ "error": err.to_string() })),
+    match state
+        .apply_wifi_provision_direct(
+            body.ssid,
+            body.password,
+            body.claim_token,
+            body.timezone,
+            body.locale,
+            body.controller_inventory,
         )
-            .into_response();
+        .await
+    {
+        Ok(val) => (StatusCode::OK, Json(val)).into_response(),
+        Err((status, val)) => (status, Json(val)).into_response(),
     }
-    if let Err(err) = guard.controller_fsm.mark_cluster_booted() {
-        return (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(json!({ "error": err.to_string() })),
-        )
-            .into_response();
-    }
-
-    let ctrl_inv = body.controller_inventory.unwrap_or_else(|| NodeInventory {
-        node_id: guard.controller_fsm.controller_id.clone(),
-        hostname: "bitxu-controller".into(),
-        role: NodeRole::Controller,
-        arch: Arch::Arm64,
-        cpu_cores: 4.0,
-        ram_mb: 2048,
-        disk_gb: 32.0,
-        accelerators: vec![],
-    });
-    let ctrl_id = ctrl_inv.node_id.clone();
-    let ssid_log = guard.controller_fsm.wifi_ssid.clone();
-    guard.cluster.add_node(ctrl_inv.clone());
-    guard.nodes.insert(
-        ctrl_id.clone(),
-        ManagedNodeRecord {
-            inventory: ctrl_inv,
-            state: NodeState::JoinedActive,
-            bundled_module: None,
-            health_url: None,
-            health_status: NodeHealthStatus::Healthy,
-            last_health_check: None,
-            consecutive_failures: 0,
-            last_health_error: None,
-        },
-    );
-    let final_state = guard.controller_fsm.state;
-    drop(guard);
-
-    let _ = state.audit_log.append(NewAuditEvent {
-        trace_id: "pairing-ctrl".into(),
-        component: "controller".into(),
-        peer_id: ctrl_id.clone(),
-        event_type: PairingEventType::ControllerWifiConnected,
-        state_before: Some("UNPROVISIONED_BLE".into()),
-        state_after: Some("CONNECTING_WIFI".into()),
-        details: json!({ "ssid": ssid_log }),
-    });
-    let _ = state.audit_log.append(NewAuditEvent {
-        trace_id: "pairing-ctrl".into(),
-        component: "controller".into(),
-        peer_id: ctrl_id,
-        event_type: PairingEventType::ControllerClusterReady,
-        state_before: Some("CONNECTING_WIFI".into()),
-        state_after: Some("READY".into()),
-        details: json!({ "deploy_backend": state.deployer.backend_name() }),
-    });
-
-    (
-        StatusCode::OK,
-        Json(json!({
-            "controller_state": final_state,
-            "wifi_ssid": ssid_log,
-        })),
-    )
-        .into_response()
 }
 
 async fn handle_wifi_loss(State(state): State<ControllerAppState>) -> Json<Value> {

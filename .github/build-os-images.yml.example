@@ -1,0 +1,36 @@
+# Exemple de workflow de GitHub Actions per generar imatges .img.xz reals en ARM64 natiu.
+# Per activar-lo al teu repositori o organització, copia'l a .github/workflows/build-os-images.yml
+name: Build Bitxu OS ARM64 Images
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-arm64:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-unknown-linux-gnu
+      - name: Install OS Builder Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y debootstrap dosfstools e2fsprogs parted xz-utils
+      - name: Build ARM64 Controller and Node binaries
+        run: |
+          cargo build --release --target aarch64-unknown-linux-gnu -p bitxu-ctl -p bitxu-paird
+          mkdir -p os/dist/arm64
+          cp target/aarch64-unknown-linux-gnu/release/bitxu-ctl os/dist/arm64/
+          cp target/aarch64-unknown-linux-gnu/release/bitxu-paird os/dist/arm64/
+      - name: Build Flashable .img.xz Images
+        run: |
+          sudo ./os/builder/mkimage.sh controller
+          sudo ./os/builder/mkimage.sh node
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bitxu-os-arm64-images
+          path: os/dist/images/*.img.xz*

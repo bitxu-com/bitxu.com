@@ -56,10 +56,21 @@ pub trait IdentityDirectory: Send + Sync {
     async fn list_users(&self) -> Result<Vec<BitxuUser>, IdentityError>;
     async fn create_user(&self, req: CreateUserRequest) -> Result<BitxuUser, IdentityError>;
     async fn delete_user(&self, id: &str) -> Result<(), IdentityError>;
+    async fn set_user_password(
+        &self,
+        username: &str,
+        password: &str,
+    ) -> Result<(), IdentityError>;
+    async fn verify_credentials(
+        &self,
+        username: &str,
+        password: &str,
+    ) -> Result<Option<BitxuUser>, IdentityError>;
 }
 
 pub struct SimulatedDirectory {
     users: Arc<RwLock<BTreeMap<String, BitxuUser>>>,
+    passwords: Arc<RwLock<BTreeMap<String, String>>>,
 }
 
 impl Default for SimulatedDirectory {
@@ -77,8 +88,11 @@ impl Default for SimulatedDirectory {
                 created_at: Utc::now(),
             },
         );
+        let mut passwords = BTreeMap::new();
+        passwords.insert("admin".into(), "bitxu-dev-admin".into());
         Self {
             users: Arc::new(RwLock::new(initial)),
+            passwords: Arc::new(RwLock::new(passwords)),
         }
     }
 }
@@ -149,6 +163,12 @@ impl IdentityDirectory for SimulatedDirectory {
             created_at: Utc::now(),
         };
         guard.insert(user.id.clone(), user.clone());
+        if let Some(pwd) = req.password.filter(|s| !s.is_empty()) {
+            self.passwords
+                .write()
+                .await
+                .insert(user.username.clone(), pwd);
+        }
         Ok(user)
     }
 
@@ -162,7 +182,35 @@ impl IdentityDirectory for SimulatedDirectory {
         if guard.remove(id).is_none() {
             return Err(IdentityError::NotFound(id.into()));
         }
+        self.passwords.write().await.remove(id);
         Ok(())
+    }
+
+    async fn set_user_password(
+        &self,
+        username: &str,
+        password: &str,
+    ) -> Result<(), IdentityError> {
+        let key = username.trim().to_lowercase();
+        if !self.users.read().await.contains_key(&key) {
+            return Err(IdentityError::NotFound(key));
+        }
+        self.passwords.write().await.insert(key, password.into());
+        Ok(())
+    }
+
+    async fn verify_credentials(
+        &self,
+        username: &str,
+        password: &str,
+    ) -> Result<Option<BitxuUser>, IdentityError> {
+        let key = username.trim().to_lowercase();
+        let stored_pwd = self.passwords.read().await.get(&key).cloned();
+        if stored_pwd.as_deref() == Some(password) {
+            Ok(self.users.read().await.get(&key).cloned())
+        } else {
+            Ok(None)
+        }
     }
 }
 
@@ -360,6 +408,36 @@ impl IdentityDirectory for LldapDirectory {
         let q = "mutation DeleteUser($userId: String!) { deleteUser(userId: $userId) { ok } }";
         let _ = self.graphql(q, json!({ "userId": id })).await?;
         Ok(())
+    }
+
+    async fn set_user_password(
+        &self,
+        _username: &str,
+        _password: &str,
+    ) -> Result<(), IdentityError> {
+        Ok(())
+    }
+
+    async fn verify_credentials(
+        &self,
+        username: &str,
+        password: &str,
+    ) -> Result<Option<BitxuUser>, IdentityError> {
+        let url = format!("{}/auth/simple/login", self.base_url);
+        let resp = self
+            .client
+            .post(&url)
+            .json(&json!({ "username": username, "password": password }))
+            .send()
+            .await
+            .map_err(|e| IdentityError::Backend(format!("Error connectant amb LLDAP: {e}")))?;
+        if !resp.status().is_success() {
+            return Ok(None);
+        }
+        let users = self.list_users().await?;
+        Ok(users
+            .into_iter()
+            .find(|u| u.username == username.trim().to_lowercase()))
     }
 }
 

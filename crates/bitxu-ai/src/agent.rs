@@ -1,7 +1,8 @@
+use crate::connectors::execute_connector;
 use crate::gateway::{ChatCompletionRequest, ChatMessage};
 use crate::AiState;
 use axum::{
-    extract::State,
+    extract::{Path, State},
     http::StatusCode,
     response::{IntoResponse, Response},
     routing::{get, post},
@@ -19,11 +20,26 @@ pub struct AgentConnector {
     pub kind: String,
     pub status: String,
     pub endpoint: String,
+    #[serde(default)]
+    pub auth_token: Option<String>,
 }
 
 #[derive(Clone)]
 pub struct SovereignAgentState {
     connectors: Arc<RwLock<BTreeMap<String, AgentConnector>>>,
+}
+
+impl SovereignAgentState {
+    pub async fn export_connectors(&self) -> Vec<AgentConnector> {
+        self.connectors.read().await.values().cloned().collect()
+    }
+
+    pub async fn import_connectors(&self, items: Vec<AgentConnector>) {
+        let mut guard = self.connectors.write().await;
+        for c in items {
+            guard.insert(c.id.clone(), c);
+        }
+    }
 }
 
 impl Default for SovereignAgentState {
@@ -44,6 +60,7 @@ impl Default for SovereignAgentState {
                     kind: kind.into(),
                     status: status.into(),
                     endpoint: endpoint.into(),
+                    auth_token: None,
                 },
             );
         }
@@ -53,11 +70,15 @@ impl Default for SovereignAgentState {
     }
 }
 
-pub fn router(state: AiState) -> Router {
+    pub fn router(state: AiState) -> Router {
     Router::new()
         .route(
             "/api/agent/connectors",
             get(handle_list_connectors).post(handle_upsert_connector),
+        )
+        .route(
+            "/api/agent/connectors/{id}/invoke",
+            post(handle_invoke_connector),
         )
         .route("/api/agent/chat", post(handle_agent_chat))
         .route("/api/agent/voice-turn", post(handle_agent_voice_turn))
@@ -66,7 +87,18 @@ pub fn router(state: AiState) -> Router {
 
 async fn handle_list_connectors(State(state): State<AiState>) -> Json<Value> {
     let guard = state.agent.connectors.read().await;
-    let list: Vec<&AgentConnector> = guard.values().collect();
+    let list: Vec<Value> = guard
+        .values()
+        .map(|c| {
+            json!({
+                "id": c.id,
+                "kind": c.kind,
+                "status": c.status,
+                "endpoint": c.endpoint,
+                "has_auth_token": c.auth_token.is_some(),
+            })
+        })
+        .collect();
     Json(json!({ "connectors": list }))
 }
 
@@ -74,13 +106,40 @@ async fn handle_upsert_connector(
     State(state): State<AiState>,
     Json(conn): Json<AgentConnector>,
 ) -> Json<Value> {
+    let mut sanitized = conn.clone();
+    if sanitized.auth_token.is_some() {
+        sanitized.auth_token = Some("***".into());
+    }
     state
         .agent
         .connectors
         .write()
         .await
-        .insert(conn.id.clone(), conn.clone());
-    Json(json!({ "connector": conn }))
+        .insert(conn.id.clone(), conn);
+    Json(json!({ "connector": sanitized }))
+}
+
+async fn handle_invoke_connector(
+    State(state): State<AiState>,
+    Path(id): Path<String>,
+    body: Option<Json<Value>>,
+) -> Response {
+    let conn = {
+        let guard = state.agent.connectors.read().await;
+        guard.get(&id).cloned()
+    };
+    let Some(connector) = conn else {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": format!("Connector '{id}' no trobat") })),
+        )
+            .into_response();
+    };
+    let args = body.map(|b| b.0).unwrap_or_else(|| json!({}));
+    match execute_connector(&connector, &args).await {
+        Ok(res) => (StatusCode::OK, Json(json!({ "connector_id": id, "result": res }))).into_response(),
+        Err(err) => (StatusCode::BAD_GATEWAY, Json(json!({ "error": err }))).into_response(),
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -93,6 +152,8 @@ struct AgentTurnBody {
     language: String,
     #[serde(default)]
     model: Option<String>,
+    #[serde(default)]
+    use_live_connectors: bool,
 }
 
 fn default_lang() -> String {
@@ -105,20 +166,45 @@ async fn run_agent_turn(state: AiState, body: AgentTurnBody) -> Response {
         .or(body.transcript)
         .unwrap_or_else(|| "Hola Bitxu".into());
 
-    let paired_connectors: Vec<String> = state
+    let paired_conns: Vec<AgentConnector> = state
         .agent
         .connectors
         .read()
         .await
         .values()
         .filter(|c| c.status == "paired")
-        .map(|c| c.id.clone())
+        .cloned()
         .collect();
+    let paired_connectors: Vec<String> = paired_conns.iter().map(|c| c.id.clone()).collect();
 
+    let mut live_context = Vec::new();
+    let mut connectors_executed = Vec::new();
+    if body.use_live_connectors {
+        for c in &paired_conns {
+            if c.endpoint.starts_with("http://") || c.endpoint.starts_with("https://") {
+                let args = match c.kind.as_str() {
+                    "search_engine" | "web_search" => json!({ "query": text }),
+                    "data_model_mcp" | "mcp" => json!({ "method": "tools/list" }),
+                    _ => continue,
+                };
+                if let Ok(res) = execute_connector(c, &args).await {
+                    connectors_executed.push(c.id.clone());
+                    live_context.push(format!("[{}]: {}", c.id, res));
+                }
+            }
+        }
+    }
+
+    let extra_ctx = if live_context.is_empty() {
+        String::new()
+    } else {
+        format!(" Context real recollit: {}", live_context.join(" | "))
+    };
     let system_prompt = format!(
-        "Ets l'Agent Sobirà de Bitxu (idioma: {}). Connectors actius: {}.",
+        "Ets l'Agent Sobirà de Bitxu (idioma: {}). Connectors actius: {}.{}",
         body.language,
-        paired_connectors.join(", ")
+        paired_connectors.join(", "),
+        extra_ctx
     );
     let req = ChatCompletionRequest {
         model: body.model,
@@ -145,6 +231,7 @@ async fn run_agent_turn(state: AiState, body: AgentTurnBody) -> Response {
                 "zero_retention": rep.zero_retention,
                 "language": body.language,
                 "connectors_used": paired_connectors,
+                "connectors_executed": connectors_executed,
             })),
         )
             .into_response(),

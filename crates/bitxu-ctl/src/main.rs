@@ -1,10 +1,12 @@
 use bitxu_core::inventory::{Arch, NodeInventory, NodeRole};
 use bitxu_core::sync::DeploymentProfile;
 use bitxu_ctl::deployer::try_build_deployer_from_env;
-use bitxu_ctl::identity::build_identity_from_env;
+use bitxu_ctl::identity::{build_identity_from_env, IdentityDirectory};
+use bitxu_ctl::storage::{BitxuStore, SqliteIdentityDirectory};
 use bitxu_ctl::{build_router, ControllerAppState};
 use std::env;
 use std::path::PathBuf;
+use std::sync::Arc;
 use tracing_subscriber::EnvFilter;
 
 fn parse_profile_from_env() -> DeploymentProfile {
@@ -67,17 +69,65 @@ async fn main() {
             std::process::exit(1);
         }
     };
-    let identity = build_identity_from_env();
+    let db_path = env::var("BITXU_DB_PATH")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .map(PathBuf::from);
+    let auth_required = env::var("BITXU_AUTH_REQUIRED")
+        .ok()
+        .map(|v| v == "true" || v == "1")
+        .unwrap_or(false);
+
+    let store: Option<Arc<BitxuStore>> = match db_path {
+        Some(ref path) => match BitxuStore::open(path) {
+            Ok(s) => Some(Arc::new(s)),
+            Err(err) => {
+                tracing::error!(%err, "Error obrint SQLite BitxuStore");
+                std::process::exit(1);
+            }
+        },
+        None => None,
+    };
+
+    let identity: Arc<dyn IdentityDirectory> = if env::var("BITXU_LLDAP_URL")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .is_some()
+    {
+        build_identity_from_env()
+    } else if let Some(ref st) = store {
+        match SqliteIdentityDirectory::new(st.clone()) {
+            Ok(dir) => Arc::new(dir),
+            Err(err) => {
+                tracing::error!(%err, "Error inicialitzant directori d'identitat SQLite");
+                std::process::exit(1);
+            }
+        }
+    } else {
+        build_identity_from_env()
+    };
+
     let deploy_backend = deployer.backend_name();
     let identity_backend = identity.backend_name();
-    let state = ControllerAppState::with_profile(
+    let mut state = ControllerAppState::with_profile(
         controller_id.clone(),
         profile,
         dns_domain.clone(),
         hosts_file,
         deployer,
         identity,
-    );
+    )
+    .with_auth_required(auth_required);
+
+    if let Some(st) = store {
+        state = match state.with_store(st).await {
+            Ok(s) => s,
+            Err(err) => {
+                tracing::error!(%err, "Error restaurant estat des de SQLite");
+                std::process::exit(1);
+            }
+        };
+    }
 
     if matches!(profile, DeploymentProfile::Vps | DeploymentProfile::Managed) {
         let cpu_cores: f64 = env::var("BITXU_HOST_CPU")

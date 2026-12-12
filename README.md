@@ -40,8 +40,10 @@
 | [crates/bitxu-sim](./crates/bitxu-sim/Cargo.toml) | Simulador complet (**Orange Pi 4 Pro 4 GB** + **Raspberry Pi 4B 4 GB** + App de Prova + validador JSONL) |
 | [os/](./os/README.md) | Perfils declaratius ARM64 (`bitxu-os-controller`, `bitxu-os-node`) i perfil VPS `amd64`/`arm64` (`os/bitxu-vps/`) |
 | [dev/](./dev/docker-compose.yml) | Sandbox local (`CoreDNS`, `LLDAP`, `mock-module-repo` amb 18 manifests + 3 Packs, 16 Helm charts i scripts) |
+| [apps/mobile/](./apps/mobile/README.md) | App mòbil i web (React Native + Expo + TypeScript): onboarding Wi-Fi → Bluetooth BLE → espera + recuperació d'errors → tauler de gestió |
 | [web/](./web/index.html) | Web pública de `bitxu.com` (CA/ES/EN, selector de topologies, calculadora d'estalvi i 3 Packs) amb [Dockerfile](./web/Dockerfile) i [nginx.conf](./web/nginx.conf) |
 | [k8s/web/](./k8s/web/02-ingress.yaml) | Manifests Kubernetes (`bitxu-web`, Ingress Traefik + `letsencrypt-prod` per `bitxu.com` i `www.bitxu.com`) i [deploy-web.sh](./deploy-web.sh) |
+| [k8s/anywhere/](./k8s/anywhere/README.md) | Manifests Kubernetes per a la superfície Anywhere (`*.is.bitxu.com`, PostgreSQL `pgvector`, Llull, WireGuard relay) i [deploy-anywhere.sh](./deploy-anywhere.sh) |
 
 ```bash
 # Executar el simulador en directe (Orange Pi 4 Pro 4 GB + Raspberry Pi 4B 4 GB + App de Prova)
@@ -54,6 +56,11 @@
 PORT=18080 cargo run -p bitxu-ctl
 # Opcionalment connectat a LLDAP:
 # PORT=18080 BITXU_LLDAP_URL="http://127.0.0.1:17170" cargo run -p bitxu-ctl
+
+# Demo en directe d'Onboarding Mòbil (Wi-Fi offline -> Bluetooth BLE -> Wi-Fi online)
+cargo run -p bitxu-sim -- --onboarding-demo --ctl-port 18082 --ble-port 18097
+# I en una segona terminal arrenca l'app mòbil/web:
+# cd apps/mobile && npm install && npm run web
 
 # Proves ràpides en Rust (tots els 7 crates)
 cargo test --workspace

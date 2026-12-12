@@ -66,6 +66,13 @@ pub struct ApprovalGrant {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum PairingEnvelope {
     WifiProvision(WifiCredentials),
+    BootstrapClaim {
+        claim_token: String,
+        #[serde(default)]
+        timezone: Option<String>,
+        #[serde(default)]
+        locale: Option<String>,
+    },
     WifiAck { ok: bool, message: String },
     NodeRegister(NodeRegistrationRequest),
     NodePendingAck { node_id: String },
@@ -180,6 +187,16 @@ impl ControllerFsm {
             pending_nodes: BTreeMap::new(),
             grants: BTreeMap::new(),
         }
+    }
+
+    pub fn current_wifi_credentials(&self) -> Option<&WifiCredentials> {
+        self.wifi_credentials.as_ref()
+    }
+
+    pub fn restore_wifi_ready(&mut self, creds: WifiCredentials) {
+        self.wifi_ssid = Some(creds.ssid.clone());
+        self.wifi_credentials = Some(creds);
+        self.state = ControllerState::Ready;
     }
 
     pub fn provision_wifi(&mut self, creds: WifiCredentials) -> Result<ControllerState, PairingError> {

@@ -98,8 +98,12 @@ for k8s_f in ("k8s/web/01-deployment-service.yaml", "k8s/web/02-ingress.yaml"):
 ing = (root / "k8s/web/02-ingress.yaml").read_text()
 assert "host: bitxu.com" in ing and "host: www.bitxu.com" in ing and "letsencrypt-prod" in ing
 print("   ✓ web/ i k8s/web/ verificats (CA/ES/EN, zero CDNs)")
+for f in ("package.json", "app.json", "eas.json", "src/App.tsx"):
+    assert (root / "apps/mobile" / f).is_file(), f"Falta apps/mobile/{f}"
+print("   ✓ apps/mobile/ i eas.json presents")
 PY
 "$ROOT_DIR/deploy-web.sh" --dry-run
+"$ROOT_DIR/deploy-anywhere.sh" --dry-run
 
 echo "==> [7/8] Validant GLOSSARY.md, MANIFESTO.md i enllaços interns Markdown..."
 python3 - "$ROOT_DIR" <<'PY'

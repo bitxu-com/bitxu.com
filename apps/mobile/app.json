@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "Bitxu",
+    "slug": "bitxu-mobile",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "bitxu",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": false,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.bitxu.mobile",
+      "infoPlist": {
+        "NSBluetoothAlwaysUsageDescription": "Bitxu utilitza Bluetooth per detectar i configurar la Wi-Fi del teu servidor quan encara no és a la xarxa.",
+        "NSBluetoothPeripheralUsageDescription": "Bitxu utilitza Bluetooth per emparellar nous nodes del clúster.",
+        "NSLocalNetworkUsageDescription": "Bitxu cerca el servidor a la teva xarxa Wi-Fi local per administrar-lo de manera segura.",
+        "NSLocationWhenInUseUsageDescription": "iOS requereix permís de ubicació per llegir el nom (SSID) de la Wi-Fi actual."
+      }
+    },
+    "android": {
+      "package": "com.bitxu.mobile",
+      "permissions": [
+        "android.permission.BLUETOOTH",
+        "android.permission.BLUETOOTH_ADMIN",
+        "android.permission.BLUETOOTH_SCAN",
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_WIFI_STATE",
+        "android.permission.ACCESS_NETWORK_STATE"
+      ]
+    },
+    "web": {
+      "bundler": "metro"
+    }
+  }
+}

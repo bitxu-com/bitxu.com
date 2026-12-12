@@ -38,13 +38,51 @@ assert "PersistentKeepalive" in (vps_base / "wireguard/wg-peer.conf.tmpl").read_
 assert (vps_base / "k8s/cert-manager-issuer.yaml").is_file()
 assert (vps_base / "k8s/traefik-ingress-values.yaml").is_file()
 print(f"   ✓ bitxu-vps: {', '.join(vps_prof['supported_arches'])} sense BLE ({len(vps_prof['services'])} serveis)")
+assert (root / "os/k8s/longhorn-storage.yaml").is_file()
+assert (root / "os/builder/Dockerfile.arm64-builder").is_file()
+assert (root / "os/builder/mkimage.sh").is_file()
+print("   ✓ Longhorn YAML i builder d'imatges ARM64 presents")
 PY
 
 "$ROOT_DIR/os/bitxu-vps/install-vps.sh" --dry-run --domain empresa.cat --pack pack-pime --email ops@empresa.cat
 
-if [[ "$MODE" == "--dry-run" ]]; then
-  echo "✅ Perfils Bitxu OS i Bitxu VPS validats (dry-run)."
-else
-  echo "Per generar imatges .img reals cal executar aquest builder dins Linux ARM64 amb debos / systemd-nspawn." >&2
-  exit 1
-fi
+cross_compile_arm64() {
+  if ! command -v cargo-zigbuild >/dev/null 2>&1; then
+    echo "Cal instal·lar cargo-zigbuild i zig per compilar binaris Linux ARM64." >&2
+    exit 1
+  fi
+  mkdir -p "$ROOT_DIR/os/dist/arm64"
+  echo "==> Compilant binaris Linux ARM64 (aarch64-unknown-linux-gnu.2.31) amb cargo-zigbuild..."
+  (
+    cd "$ROOT_DIR"
+    cargo zigbuild --release --target aarch64-unknown-linux-gnu.2.31 -p bitxu-ctl -p bitxu-paird
+  )
+  cp "$ROOT_DIR/target/aarch64-unknown-linux-gnu/release/bitxu-ctl" "$ROOT_DIR/os/dist/arm64/bitxu-ctl"
+  cp "$ROOT_DIR/target/aarch64-unknown-linux-gnu/release/bitxu-paird" "$ROOT_DIR/os/dist/arm64/bitxu-paird"
+  (cd "$ROOT_DIR/os/dist/arm64" && shasum -a 256 bitxu-ctl bitxu-paird > SHA256SUMS)
+  echo "✅ Binaris Linux ARM64 generats a os/dist/arm64/"
+  ls -lh "$ROOT_DIR/os/dist/arm64"
+}
+
+case "$MODE" in
+  --dry-run)
+    echo "✅ Perfils Bitxu OS i Bitxu VPS validats (dry-run)."
+    ;;
+  --cross-compile)
+    cross_compile_arm64
+    ;;
+  --build-img)
+    cross_compile_arm64
+    if ! command -v docker >/dev/null 2>&1; then
+      echo "Cal Docker per executar el contenidor arm64-builder." >&2
+      exit 1
+    fi
+    docker build --platform linux/arm64 -t bitxu-arm64-builder -f "$ROOT_DIR/os/builder/Dockerfile.arm64-builder" "$ROOT_DIR"
+    docker run --rm --privileged --platform linux/arm64 -v "$ROOT_DIR:/workspace" bitxu-arm64-builder controller
+    docker run --rm --privileged --platform linux/arm64 -v "$ROOT_DIR:/workspace" bitxu-arm64-builder node
+    ;;
+  *)
+    echo "Ús: $0 [--dry-run|--cross-compile|--build-img]" >&2
+    exit 1
+    ;;
+esac

@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bitxu-wireguard-relay
+  namespace: bitxu-anywhere
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bitxu-wireguard-relay
+  template:
+    metadata:
+      labels:
+        app: bitxu-wireguard-relay
+    spec:
+      containers:
+        - name: wireguard
+          image: lscr.io/linuxserver/wireguard:latest
+          ports:
+            - containerPort: 51820
+              protocol: UDP
+          securityContext:
+            capabilities:
+              add: ["NET_ADMIN", "SYS_MODULE"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bitxu-wireguard-relay
+  namespace: bitxu-anywhere
+spec:
+  type: LoadBalancer
+  selector:
+    app: bitxu-wireguard-relay
+  ports:
+    - name: wg
+      port: 51820
+      targetPort: 51820
+      protocol: UDP

@@ -1,12 +1,15 @@
 pub mod ble;
 pub mod lan;
 pub mod node_agent;
+pub mod wifi;
 
 use async_trait::async_trait;
 use axum::{
-    extract::{Path, State},
-    http::StatusCode,
-    routing::{get, post},
+    extract::{Path, Request, State},
+    http::{header, HeaderValue, Method, StatusCode},
+    middleware::{self, Next},
+    response::{IntoResponse, Response},
+    routing::{delete, get, post},
     Json, Router,
 };
 use bitxu_core::pairing::{PairingAdvertisement, PairingEnvelope, PairingError, PairingTransport};
@@ -31,11 +34,32 @@ impl VirtualBleBroker {
         Router::new()
             .route("/healthz", get(|| async { StatusCode::OK }))
             .route("/ble/advertise", post(handle_advertise))
+            .route("/ble/advertise/{peer_id}", delete(handle_unadvertise))
             .route("/ble/scan", get(handle_scan))
             .route("/ble/send/{peer_id}", post(handle_send))
             .route("/ble/recv/{peer_id}", get(handle_recv))
+            .layer(middleware::from_fn(cors_middleware))
             .with_state(self)
     }
+}
+
+async fn cors_middleware(req: Request, next: Next) -> Response {
+    let mut response = if req.method() == Method::OPTIONS {
+        StatusCode::NO_CONTENT.into_response()
+    } else {
+        next.run(req).await
+    };
+    let headers = response.headers_mut();
+    headers.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, HeaderValue::from_static("*"));
+    headers.insert(
+        header::ACCESS_CONTROL_ALLOW_METHODS,
+        HeaderValue::from_static("GET, POST, PUT, DELETE, OPTIONS"),
+    );
+    headers.insert(
+        header::ACCESS_CONTROL_ALLOW_HEADERS,
+        HeaderValue::from_static("Content-Type, Authorization, X-Bitxu-Claim-Token"),
+    );
+    response
 }
 
 async fn handle_advertise(
@@ -44,6 +68,15 @@ async fn handle_advertise(
 ) -> StatusCode {
     let mut guard = broker.state.write().await;
     guard.ads.insert(ad.peer_id.clone(), ad);
+    StatusCode::NO_CONTENT
+}
+
+async fn handle_unadvertise(
+    State(broker): State<VirtualBleBroker>,
+    Path(peer_id): Path<String>,
+) -> StatusCode {
+    let mut guard = broker.state.write().await;
+    guard.ads.remove(&peer_id);
     StatusCode::NO_CONTENT
 }
 
@@ -91,6 +124,22 @@ impl VirtualBleTransport {
             base_url: base_url.into().trim_end_matches('/').to_string(),
             client: reqwest::Client::new(),
         }
+    }
+
+    pub async fn unadvertise(&self, peer_id: &str) -> Result<(), PairingError> {
+        let resp = self
+            .client
+            .delete(format!("{}/ble/advertise/{peer_id}", self.base_url))
+            .send()
+            .await
+            .map_err(|e| PairingError::Transport(e.to_string()))?;
+        if !resp.status().is_success() {
+            return Err(PairingError::Transport(format!(
+                "unadvertise ha retornat estat {}",
+                resp.status()
+            )));
+        }
+        Ok(())
     }
 }
 

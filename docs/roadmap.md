@@ -7,11 +7,11 @@ El projecte s'executa en **6 fases incrementals (Fase 0 – Fase 5)** perquè ca
 | Fase | Nom | Fita Verificable (Definition of Done) | Estat |
 | :--- | :--- | :--- | :--- |
 | **Fase 0** | **Arquitectura i Contractes** | Glossari de domini, arquitectura en 7 pilars, esquema de mòdul, estratègia de test local i ADRs 0001–0005 tancats. | Completada |
-| **Fase 1** | **Nucli Sobirà (OS + Clúster + App)** | Endollar Controlador ARM, configurar Wi-Fi per BLE des de l'app, arrencar K8s + DNS intern + gestió d'usuaris, aprovar un 2n Node Apilable i desplegar un `Bitxu Module` amb *wizard*. | Completada (programari) |
-| **Fase 2** | **Desconnexió Multimèdia i Subscripcions** | Primers 2 mòduls productius operatius al clúster: Mediateca Sobirana (música, pel·lícules, sèries, fotos) i Descarregador de Subscripcions (podcasts, vídeos, textos). | Completada (programari) |
-| **Fase 3** | **Capa Agèntica Local** | `Bitxu LLM Gateway` simplificat (0-retention) + MCP de dades (`patron`) + cerca (`llull` i web) + SMTP/Telegram/WhatsApp + Agent Conversacional amb veu. | Completada (programari) |
-| **Fase 4** | **Superfície *Anywhere* (`*.is.bitxu.com`)** | Tauler de sobirania (Local / Túnel / Alta Disponibilitat), túnel xifrat, Sync Log Master–Slave, Backup Zero-Knowledge i OAuth 2.1 per a agents externs. | Completada (programari) |
-| **Fase 5** | **Sobirania Total (Horitzó)** | Mòdul apilable d'LLM local dins del clúster i dispositiu o entorn de Telèfon Minimalista. | Completada (programari) |
+| **Fase 1** | **Nucli Sobirà (OS + Clúster + App)** | Endollar Controlador ARM, configurar Wi-Fi per BLE des de l'app, arrencar K8s + DNS intern + persistència SQLite + JWT/CA + app mòbil, aprovar Node Apilable i desplegar `Bitxu Module`. | Completada (programari + cross-compile ARM64) |
+| **Fase 2** | **Desconnexió Multimèdia i Subscripcions** | Mediateca Sobirana i Descarregador de Subscripcions amb lectura real de feeds RSS/Atom. | Completada |
+| **Fase 3** | **Capa Agèntica Local** | `Bitxu LLM Gateway` xifrat (0-retention) + connectors reals (`MCP Patró`, `Llull`, Web, `SMTP`, `Telegram`/`WhatsApp`, veu). | Completada |
+| **Fase 4** | **Superfície *Anywhere* (`*.is.bitxu.com`)** | Sync Log peer-to-peer real, Tunnel Proxy, Backup AES-256-GCM, OAuth 2.1 i manifests K8s `*.is.bitxu.com`. | Completada |
+| **Fase 5** | **Sobirania Total (Horitzó)** | Mòdul `llm-local`, Telèfon Essencial a l'app mòbil i a `/phone`, i builder d'imatges ARM64. | Completada (programari; pendent flaix SD físic) |
 
 ---
 
@@ -36,23 +36,9 @@ El projecte s'executa en **6 fases incrementals (Fase 0 – Fase 5)** perquè ca
 - [x] Control Plane API, Control de Requisits, DNS dinàmic i servidor `/mcp` (`bitxu-ctl`) amb test E2E ([crates/bitxu-ctl](../crates/bitxu-ctl/Cargo.toml))
 - [x] Sandbox local `dev/` (CoreDNS, LLDAP, repositori mock `hello-bitxu`, manifest K3s `arm64` i [smoke-test.sh](../dev/scripts/smoke-test.sh))
 - [x] Driver real d'execució K8s/Helm des de `bitxu-ctl` (`K8sApiDeployer` + `HelmCliDeployer` + Helm chart [hello-bitxu](../dev/charts/hello-bitxu/Chart.yaml) + [k3s-dev.sh](../dev/scripts/k3s-dev.sh))
-- [x] `LanDiscoveryTransport` (UDP/HTTP amb test real) i contracte GATT `BleTransport` ([ble.rs](../crates/bitxu-paird/src/ble.rs), [lan.rs](../crates/bitxu-paird/src/lan.rs)); pendent binding BlueZ/D-Bus natiu quan es compili en Linux ARM
-- [x] Panell Web embegut d'administració i emparellament (`/`), diagnòstic `/api/cluster/health` i directori LLDAP/simulat ([ui.rs](../crates/bitxu-ctl/src/ui.rs), [identity.rs](../crates/bitxu-ctl/src/identity.rs))
-- [x] Perfils declaratius ARM64 i unitats `systemd` per a `bitxu-os-controller` i `bitxu-os-node` ([os/README.md](../os/README.md), [build-images.sh](../os/scripts/build-images.sh))
-- [x] Sistema de logs d'auditoria amb cadena de hashes SHA-256 i simulador Orange Pi 4 Pro 4 GB + Raspberry Pi 4B 4 GB ([audit.rs](../crates/bitxu-core/src/audit.rs), [bitxu-sim](../crates/bitxu-sim/src/main.rs))
-- [x] Traspàs de credencials Wi-Fi per BLE al node client, health checks actius controlador → nodes i operació remota `shutdown` (desmuntatge de clúster + apagada de SO) ([node_agent.rs](../crates/bitxu-paird/src/node_agent.rs), [health_and_shutdown.rs](../crates/bitxu-ctl/tests/health_and_shutdown.rs))
-
-## Fases 2–5: Desconnexió, Capa Agèntica, Anywhere i Sobirania Total
-
-- [x] **Fase 2:** Mediateca Sobirana i Subscripcions Offline ([bitxu-apps](../crates/bitxu-apps/src/lib.rs), charts [mediateca](../dev/charts/mediateca/Chart.yaml) i [subscripcions](../dev/charts/subscripcions/Chart.yaml))
-- [x] **Fase 3:** Passarel·la LLM 0-Retention i Agent Sobirà amb connectors MCP/Llull/Web/SMTP/Telegram/WhatsApp ([bitxu-ai](../crates/bitxu-ai/src/lib.rs))
-- [x] **Fase 4:** Motor HTTP *Anywhere* (`SyncCoordinator`, `Handover`, `CloudPurge`) i Backup Zero-Knowledge client-side ([bitxu-sync](../crates/bitxu-sync/src/lib.rs))
-- [x] **Fase 5:** Mòdul apilable `llm-local` amb Control de Requisits NPU/8 GB ([llm-local](../dev/charts/llm-local/Chart.yaml)) i Telèfon Minimalista `/phone` ([bitxu-apps](../crates/bitxu-apps/src/lib.rs))
-
-## Extensió Multi-Topologia, Packs i Catàleg Real (ADR-0006)
-
-- [x] **ADR-0006:** Instàncies autònomes (`home`, `vps`, `managed`), federació opcional peer-to-peer sense dependències i perfils d'identitat ([0006-autonomous-instances-and-peer-federation.md](./adr/0006-autonomous-instances-and-peer-federation.md))
-- [x] **Contracte `Bitxu Pack`:** esquema [bitxu-pack.schema.json](../schemas/bitxu-pack.schema.json) i avaluador de capacitat agregada a `bitxu-core` / `bitxu-ctl`
-- [x] **Perfil VPS (`os/bitxu-vps/`):** `cloud-init.yaml`, `install-vps.sh`, Traefik + `cert-manager` Let's Encrypt i malla WireGuard sortint
-- [x] **Catàleg Open Source i 3 Packs:** 12 nous mòduls reals (`vaultwarden`, `patron-core`, `llull-search`, `immich`, `jellyfin`, `navidrome`, `kiosko`, `stalwart-mail`, `nextcloud-office`, `n8n`, `authentik`, `wireguard-mesh`) + `pack-llar`, `pack-pime` i `pack-arquitectura`
-- [x] **Landing pública `bitxu.com`:** lloc web estàtic CA/ES/EN sense CDNs externs ([web/index.html](../web/index.html))
+- [x] `LanDiscoveryTransport` (UDP/HTTP real), `BleTransport` BlueZ D-Bus natiu en Linux ARM64 (`zbus`) i `NetworkManagerWifiConfigurator` (`nmcli`) ([ble.rs](../crates/bitxu-paird/src/ble.rs), [wifi.rs](../crates/bitxu-paird/src/wifi.rs), [lan.rs](../crates/bitxu-paird/src/lan.rs))
+- [x] Persistència SQLite (`BITXU_DB_PATH`), caixa forta AES-256-GCM per a secrets LLM, autenticació JWT (`BITXU_AUTH_REQUIRED`), autoritat CA/TLS domèstica (`rcgen`) i directori `SqliteIdentityDirectory` ([storage.rs](../crates/bitxu-ctl/src/storage.rs), [auth.rs](../crates/bitxu-ctl/src/auth.rs), [tls.rs](../crates/bitxu-ctl/src/tls.rs))
+- [x] Builder real d'imatges Linux ARM64 `.img.xz` (`os/builder/mkimage.sh` + `Dockerfile.arm64-builder`), Longhorn StorageClasses (`bitxu-pool` + `bitxu-local` a [longhorn-storage.yaml](../os/k8s/longhorn-storage.yaml)), cross-compilació `cargo-zigbuild` i telemetria real `/metrics/inventory`
+- [x] App mòbil React Native + Expo + TypeScript (`apps/mobile`) amb detecció Wi-Fi → fallback BLE → espera guiada → recuperació d'errors → configuració estàndard, IA/Agent, Telèfon Essencial, Login JWT i `eas.json` ([apps/mobile](../apps/mobile/README.md))
+- [x] Connectors agèntics reals (`patron_mcp`, `llull_search`, `web_search`, `smtp`, `telegram`, `whatsapp`, `voice_agent`), parser RSS/Atom real, replicació HTTP peer-to-peer, Tunnel Proxy, Backup AES-256-GCM, OAuth 2.1 i manifests [k8s/anywhere/](../k8s/anywhere/README.md) ([deploy-anywhere.sh](../deploy-anywhere.sh))
+- [ ] Provar en plaques físiques Raspberry Pi / Orange Pi gravant `.img.xz` a microSD i compilar IPA/APK natiu amb BLE (`eas build`)

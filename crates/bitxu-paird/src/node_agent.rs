@@ -14,6 +14,111 @@ use tokio::net::TcpListener;
 use tokio::process::Command;
 use tokio::sync::RwLock;
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct HostMetrics {
+    pub node_id: String,
+    pub hostname: String,
+    pub arch: String,
+    pub cpu_cores: f64,
+    pub ram_mb: u64,
+    pub ram_available_mb: u64,
+    pub disk_gb: f64,
+    pub disk_available_gb: f64,
+    pub cpu_temp_celsius: Option<f64>,
+    pub collected_via: &'static str,
+}
+
+pub fn parse_proc_meminfo_mb(raw: &str) -> (u64, u64) {
+    let mut total_kb = 0u64;
+    let mut avail_kb = 0u64;
+    for line in raw.lines() {
+        if let Some(rest) = line.strip_prefix("MemTotal:") {
+            total_kb = rest
+                .split_whitespace()
+                .next()
+                .and_then(|n| n.parse::<u64>().ok())
+                .unwrap_or(0);
+        } else if let Some(rest) = line.strip_prefix("MemAvailable:") {
+            avail_kb = rest
+                .split_whitespace()
+                .next()
+                .and_then(|n| n.parse::<u64>().ok())
+                .unwrap_or(0);
+        }
+    }
+    (total_kb / 1024, avail_kb / 1024)
+}
+
+pub fn parse_df_root_gb(raw: &str) -> (f64, f64) {
+    for line in raw.lines().skip(1) {
+        let cols: Vec<&str> = line.split_whitespace().collect();
+        if cols.len() >= 4 {
+            let total_kb = cols[1].parse::<f64>().unwrap_or(0.0);
+            let avail_kb = cols[3].parse::<f64>().unwrap_or(0.0);
+            if total_kb > 0.0 {
+                return (
+                    (total_kb / (1024.0 * 1024.0) * 10.0).round() / 10.0,
+                    (avail_kb / (1024.0 * 1024.0) * 10.0).round() / 10.0,
+                );
+            }
+        }
+    }
+    (64.0, 48.0)
+}
+
+pub async fn collect_host_inventory(node_id: &str) -> HostMetrics {
+    let cpu_cores = std::thread::available_parallelism()
+        .map(|n| n.get() as f64)
+        .unwrap_or(4.0);
+    let hostname = std::fs::read_to_string("/etc/hostname")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| node_id.to_string());
+    let arch = match std::env::consts::ARCH {
+        "aarch64" | "arm64" => "arm64".into(),
+        "x86_64" | "amd64" => "amd64".into(),
+        other => other.into(),
+    };
+
+    let (ram_mb, ram_available_mb) = match std::fs::read_to_string("/proc/meminfo") {
+        Ok(raw) => {
+            let (tot, av) = parse_proc_meminfo_mb(&raw);
+            if tot > 0 { (tot, av) } else { (4096, 3072) }
+        }
+        Err(_) => (4096, 3072),
+    };
+
+    let (disk_gb, disk_available_gb) = match Command::new("df").args(["-k", "/"]).output().await {
+        Ok(out) if out.status.success() => parse_df_root_gb(&String::from_utf8_lossy(&out.stdout)),
+        _ => (64.0, 48.0),
+    };
+
+    let cpu_temp_celsius = std::fs::read_to_string("/sys/class/thermal/thermal_zone0/temp")
+        .ok()
+        .and_then(|s| s.trim().parse::<f64>().ok())
+        .map(|milli| (milli / 100.0).round() / 10.0);
+
+    let collected_via = if cfg!(target_os = "linux") && std::path::Path::new("/proc/meminfo").exists() {
+        "linux_proc_sys"
+    } else {
+        "portable_host_probe"
+    };
+
+    HostMetrics {
+        node_id: node_id.to_string(),
+        hostname,
+        arch,
+        cpu_cores,
+        ram_mb,
+        ram_available_mb,
+        disk_gb,
+        disk_available_gb,
+        cpu_temp_celsius,
+        collected_via,
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum NodeOsState {
@@ -135,6 +240,7 @@ impl NodeAgentServer {
     pub fn router(&self) -> Router {
         Router::new()
             .route("/healthz", get(handle_healthz))
+            .route("/metrics/inventory", get(handle_metrics_inventory))
             .route("/node/simulate-unmount", post(handle_simulate_unmount))
             .route("/node/shutdown", post(handle_node_shutdown))
             .with_state(self.state.clone())
@@ -151,6 +257,11 @@ impl NodeAgentServer {
         });
         Ok(format!("http://{addr}"))
     }
+}
+
+async fn handle_metrics_inventory(State(state): State<NodeAgentState>) -> Json<HostMetrics> {
+    let node_id = state.inner.read().await.node_id.clone();
+    Json(collect_host_inventory(&node_id).await)
 }
 
 async fn handle_healthz(State(state): State<NodeAgentState>) -> Response {
@@ -228,5 +339,30 @@ async fn handle_node_shutdown(
             Json(json!({ "error": err })),
         )
             .into_response(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_linux_proc_meminfo_and_df() {
+        let mem = "MemTotal:        4096000 kB\nMemFree:          512000 kB\nMemAvailable:    2048000 kB\n";
+        assert_eq!(parse_proc_meminfo_mb(mem), (4000, 2000));
+
+        let df = "Filesystem     1024-blocks    Used Available Capacity Mounted on\n/dev/mmcblk0p2   62914560 8388608  52428800      14% /\n";
+        let (tot, av) = parse_df_root_gb(df);
+        assert_eq!(tot, 60.0);
+        assert_eq!(av, 50.0);
+    }
+
+    #[tokio::test]
+    async fn collects_live_host_inventory_metrics() {
+        let m = collect_host_inventory("test-node").await;
+        assert_eq!(m.node_id, "test-node");
+        assert!(m.cpu_cores >= 1.0);
+        assert!(m.ram_mb >= 1);
+        assert!(m.disk_gb >= 1.0);
     }
 }

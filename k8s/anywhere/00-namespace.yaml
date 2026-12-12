@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bitxu-anywhere
+  labels:
+    app.kubernetes.io/part-of: bitxu-anywhere
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: bitxu-anywhere-secrets
+  namespace: bitxu-anywhere
+type: Opaque
+stringData:
+  # Substitueix els valors via deploy-anywhere.sh o Secret extern (mai en clar al repo)
+  POSTGRES_USER: "bitxu"
+  POSTGRES_PASSWORD: "REPLACE_WITH_SECURE_POSTGRES_PASSWORD"
+  POSTGRES_DB: "bitxu_anywhere"
+  BITXU_MASTER_KEY: "REPLACE_WITH_BASE64_OR_PASSPHRASE"
+  BITXU_JWT_SECRET: "REPLACE_WITH_RANDOM_JWT_SECRET"

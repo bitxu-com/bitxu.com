@@ -1,3 +1,9 @@
+pub mod oauth;
+
+use aes_gcm::{
+    aead::{Aead, KeyInit},
+    Aes256Gcm, Nonce,
+};
 use axum::{
     extract::{Path, Query, State},
     http::StatusCode,
@@ -11,6 +17,10 @@ use bitxu_core::sync::{
     SyncError, SyncLogEntry, SyncOp,
 };
 use chrono::{DateTime, Utc};
+use hmac::{Hmac, Mac};
+use oauth::OAuthClientRecord;
+use rand::rngs::OsRng;
+use rand::RngCore;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -19,10 +29,20 @@ use std::sync::Arc;
 use tokio::sync::RwLock;
 use uuid::Uuid;
 
+type HmacSha256 = Hmac<Sha256>;
+
+fn default_cipher() -> String {
+    "aes-256-gcm".into()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EncryptedBackupBundle {
     pub backup_id: String,
+    #[serde(default = "default_cipher")]
+    pub cipher: String,
     pub salt_b64: String,
+    #[serde(default)]
+    pub nonce_b64: String,
     pub ciphertext_b64: String,
     pub mac_hex: String,
     pub plaintext_sha256: String,
@@ -30,11 +50,26 @@ pub struct EncryptedBackupBundle {
     pub created_at: DateTime<Utc>,
 }
 
-#[derive(Default)]
 struct SyncInner {
     coordinator: SyncCoordinator,
     tracked_entities: Vec<(String, String)>,
     backups: BTreeMap<String, EncryptedBackupBundle>,
+    oauth_clients: BTreeMap<String, OAuthClientRecord>,
+    oauth_signing_secret: Vec<u8>,
+}
+
+impl Default for SyncInner {
+    fn default() -> Self {
+        let mut secret = vec![0u8; 32];
+        OsRng.fill_bytes(&mut secret);
+        Self {
+            coordinator: SyncCoordinator::default(),
+            tracked_entities: Vec::new(),
+            backups: BTreeMap::new(),
+            oauth_clients: BTreeMap::new(),
+            oauth_signing_secret: secret,
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -70,6 +105,42 @@ impl SyncState {
     pub async fn register_peer_direct(&self, peer: PeerInstance) -> Result<(), SyncError> {
         self.inner.write().await.coordinator.register_peer(peer)
     }
+
+    pub async fn export_snapshot(&self) -> Result<Value, String> {
+        let guard = self.inner.read().await;
+        let coord = guard.coordinator.export_state_json()?;
+        Ok(json!({
+            "coordinator": coord,
+            "tracked_entities": guard.tracked_entities,
+            "backups": guard.backups,
+            "oauth_clients": guard.oauth_clients,
+            "oauth_signing_secret_b64": STANDARD.encode(&guard.oauth_signing_secret),
+        }))
+    }
+
+    pub async fn import_snapshot(&self, val: &Value) -> Result<(), String> {
+        let mut guard = self.inner.write().await;
+        if let Some(coord) = val.get("coordinator") {
+            guard.coordinator.import_state_json(coord)?;
+        }
+        if let Some(te) = val.get("tracked_entities") {
+            guard.tracked_entities =
+                serde_json::from_value(te.clone()).map_err(|e| e.to_string())?;
+        }
+        if let Some(bk) = val.get("backups") {
+            guard.backups = serde_json::from_value(bk.clone()).map_err(|e| e.to_string())?;
+        }
+        if let Some(cli) = val.get("oauth_clients") {
+            guard.oauth_clients =
+                serde_json::from_value(cli.clone()).map_err(|e| e.to_string())?;
+        }
+        if let Some(sec_b64) = val.get("oauth_signing_secret_b64").and_then(Value::as_str) {
+            if let Ok(raw) = STANDARD.decode(sec_b64.as_bytes()) {
+                guard.oauth_signing_secret = raw;
+            }
+        }
+        Ok(())
+    }
 }
 
 impl Default for SyncState {
@@ -88,48 +159,44 @@ fn hex_encode(bytes: &[u8]) -> String {
     out
 }
 
-fn keystream_xor(passphrase: &str, salt: &[u8], data: &[u8]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(data.len());
-    let mut counter: u64 = 0;
-    let mut idx = 0;
-    while idx < data.len() {
-        let mut h = Sha256::new();
-        h.update(passphrase.as_bytes());
-        h.update(salt);
-        h.update(counter.to_be_bytes());
-        let block = h.finalize();
-        for &k in block.iter() {
-            if idx >= data.len() {
-                break;
-            }
-            out.push(data[idx] ^ k);
-            idx += 1;
-        }
-        counter += 1;
-    }
-    out
+fn derive_zk_key(passphrase: &str, salt: &[u8]) -> [u8; 32] {
+    let mut h = Sha256::new();
+    h.update(b"bitxu-zk-aesgcm-v2:");
+    h.update(salt);
+    h.update(passphrase.as_bytes());
+    let digest = h.finalize();
+    let mut key = [0u8; 32];
+    key.copy_from_slice(&digest);
+    key
 }
 
-fn compute_mac(passphrase: &str, salt: &[u8], ciphertext: &[u8]) -> String {
-    let mut h = Sha256::new();
-    h.update(b"bitxu-zk-mac-v1:");
-    h.update(passphrase.as_bytes());
-    h.update(salt);
-    h.update(ciphertext);
-    hex_encode(&h.finalize())
+fn compute_hmac_tag(key: &[u8; 32], nonce: &[u8], ciphertext: &[u8]) -> String {
+    let mut mac = <HmacSha256 as Mac>::new_from_slice(key).unwrap();
+    mac.update(nonce);
+    mac.update(ciphertext);
+    hex_encode(&mac.finalize().into_bytes())
 }
 
 pub fn encrypt_zero_knowledge(passphrase: &str, plaintext: &[u8]) -> EncryptedBackupBundle {
-    let salt_uuid = Uuid::new_v4();
-    let salt = salt_uuid.as_bytes();
-    let ciphertext = keystream_xor(passphrase, salt, plaintext);
-    let mac_hex = compute_mac(passphrase, salt, &ciphertext);
+    let mut salt = [0u8; 16];
+    let mut nonce_bytes = [0u8; 12];
+    OsRng.fill_bytes(&mut salt);
+    OsRng.fill_bytes(&mut nonce_bytes);
+
+    let key = derive_zk_key(passphrase, &salt);
+    let cipher = Aes256Gcm::new_from_slice(&key).expect("AES-256 key");
+    let ciphertext = cipher
+        .encrypt(Nonce::from_slice(&nonce_bytes), plaintext)
+        .expect("AES-256-GCM encryption");
+    let mac_hex = compute_hmac_tag(&key, &nonce_bytes, &ciphertext);
     let plaintext_sha256 = hex_encode(&Sha256::digest(plaintext));
     let ciphertext_sha256 = hex_encode(&Sha256::digest(&ciphertext));
 
     EncryptedBackupBundle {
         backup_id: format!("zkb_{}", Uuid::new_v4().simple()),
+        cipher: "aes-256-gcm".into(),
         salt_b64: STANDARD.encode(salt),
+        nonce_b64: STANDARD.encode(nonce_bytes),
         ciphertext_b64: STANDARD.encode(&ciphertext),
         mac_hex,
         plaintext_sha256,
@@ -145,14 +212,23 @@ pub fn decrypt_zero_knowledge(
     let salt = STANDARD
         .decode(bundle.salt_b64.as_bytes())
         .map_err(|e| format!("Salt base64 invàlid: {e}"))?;
+    let nonce_bytes = STANDARD
+        .decode(bundle.nonce_b64.as_bytes())
+        .map_err(|e| format!("Nonce base64 invàlid: {e}"))?;
+    if nonce_bytes.len() != 12 {
+        return Err("Nonce AES-256-GCM invàlid".into());
+    }
     let ciphertext = STANDARD
         .decode(bundle.ciphertext_b64.as_bytes())
         .map_err(|e| format!("Ciphertext base64 invàlid: {e}"))?;
-    let expected_mac = compute_mac(passphrase, &salt, &ciphertext);
-    if expected_mac != bundle.mac_hex {
+    let key = derive_zk_key(passphrase, &salt);
+    if compute_hmac_tag(&key, &nonce_bytes, &ciphertext) != bundle.mac_hex {
         return Err("Clau incorrecta o backup manipulat (MAC invàlid)".into());
     }
-    let plain = keystream_xor(passphrase, &salt, &ciphertext);
+    let cipher = Aes256Gcm::new_from_slice(&key).map_err(|e| e.to_string())?;
+    let plain = cipher
+        .decrypt(Nonce::from_slice(&nonce_bytes), ciphertext.as_slice())
+        .map_err(|_| "Clau incorrecta o tag AES-GCM invàlid".to_string())?;
     if hex_encode(&Sha256::digest(&plain)) != bundle.plaintext_sha256 {
         return Err("Verificació SHA-256 del contingut restaurat fallida".into());
     }
@@ -160,6 +236,7 @@ pub fn decrypt_zero_knowledge(
 }
 
 pub fn router(state: SyncState) -> Router {
+    let oauth_router = oauth::router(state.clone());
     Router::new()
         .route("/api/peers", get(handle_list_peers).post(handle_register_peer))
         .route("/api/peers/{id}", delete(handle_remove_peer))
@@ -170,9 +247,13 @@ pub fn router(state: SyncState) -> Router {
         .route("/api/sovereignty/expose", post(handle_expose_module))
         .route("/api/sync/mutate", post(handle_mutate))
         .route("/api/sync/pull", get(handle_pull))
+        .route("/api/sync/push", post(handle_push))
+        .route("/api/sync/replicate-now", post(handle_replicate_now))
+        .route("/api/tunnel/proxy/{peer_id}/{*path}", post(handle_tunnel_proxy))
         .route("/api/sovereignty/backup", post(handle_create_backup))
         .route("/api/sovereignty/backup/restore", post(handle_restore_backup))
         .with_state(state)
+        .merge(oauth_router)
 }
 
 async fn handle_list_peers(State(state): State<SyncState>) -> Json<Value> {
@@ -510,6 +591,139 @@ async fn handle_pull(
 }
 
 #[derive(Debug, Deserialize)]
+struct PushBody {
+    entries: Vec<SyncLogEntry>,
+}
+
+async fn handle_push(State(state): State<SyncState>, Json(body): Json<PushBody>) -> Json<Value> {
+    let mut guard = state.inner.write().await;
+    for e in &body.entries {
+        let key = (e.microapp_slug.clone(), e.ambit_id.clone());
+        if !guard.tracked_entities.contains(&key) {
+            guard.tracked_entities.push(key);
+        }
+    }
+    let applied = guard.coordinator.apply_replicated_entries(body.entries);
+    Json(json!({ "applied": applied }))
+}
+
+async fn handle_replicate_now(State(state): State<SyncState>) -> Json<Value> {
+    let (peers, local_entries): (Vec<PeerInstance>, Vec<SyncLogEntry>) = {
+        let guard = state.inner.read().await;
+        (
+            guard.coordinator.list_peers().into_iter().cloned().collect(),
+            guard.coordinator.pull_since(0),
+        )
+    };
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(5))
+        .build()
+        .unwrap_or_else(|_| reqwest::Client::new());
+
+    let mut pulled_total = 0usize;
+    let mut pushed_peers = 0usize;
+    let mut errors = Vec::new();
+
+    for peer in peers.into_iter().filter(|p| p.enabled) {
+        let base = peer.endpoint.trim_end_matches('/');
+        if !base.starts_with("http://") && !base.starts_with("https://") {
+            continue;
+        }
+        match client.get(format!("{base}/api/sync/pull?since=0")).send().await {
+            Ok(resp) if resp.status().is_success() => {
+                if let Ok(val) = resp.json::<Value>().await {
+                    if let Some(entries_val) = val.get("entries") {
+                        if let Ok(entries) =
+                            serde_json::from_value::<Vec<SyncLogEntry>>(entries_val.clone())
+                        {
+                            let mut guard = state.inner.write().await;
+                            for e in &entries {
+                                let key = (e.microapp_slug.clone(), e.ambit_id.clone());
+                                if !guard.tracked_entities.contains(&key) {
+                                    guard.tracked_entities.push(key);
+                                }
+                            }
+                            pulled_total += guard.coordinator.apply_replicated_entries(entries);
+                        }
+                    }
+                }
+            }
+            Ok(resp) => errors.push(format!("{}: HTTP {}", peer.instance_id, resp.status())),
+            Err(e) => errors.push(format!("{}: {e}", peer.instance_id)),
+        }
+
+        if !local_entries.is_empty() {
+            match client
+                .post(format!("{base}/api/sync/push"))
+                .json(&json!({ "entries": local_entries }))
+                .send()
+                .await
+            {
+                Ok(resp) if resp.status().is_success() => pushed_peers += 1,
+                Ok(resp) => errors.push(format!("{}: push HTTP {}", peer.instance_id, resp.status())),
+                Err(e) => errors.push(format!("{}: push {e}", peer.instance_id)),
+            }
+        }
+    }
+
+    Json(json!({
+        "pulled_entries": pulled_total,
+        "pushed_peers": pushed_peers,
+        "errors": errors,
+    }))
+}
+
+async fn handle_tunnel_proxy(
+    State(state): State<SyncState>,
+    Path((peer_id, path)): Path<(String, String)>,
+    body: Option<Json<Value>>,
+) -> Response {
+    let peer: Option<PeerInstance> = {
+        let guard = state.inner.read().await;
+        guard
+            .coordinator
+            .list_peers()
+            .into_iter()
+            .find(|p| p.instance_id == peer_id && p.enabled)
+            .cloned()
+    };
+    let Some(peer) = peer else {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({ "error": format!("Peer '{peer_id}' no disponible o desconectat") })),
+        )
+            .into_response();
+    };
+    let target = format!(
+        "{}/{}",
+        peer.endpoint.trim_end_matches('/'),
+        path.trim_start_matches('/')
+    );
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(6))
+        .build()
+        .unwrap_or_else(|_| reqwest::Client::new());
+    let req = if let Some(Json(payload)) = body {
+        client.post(&target).json(&payload)
+    } else {
+        client.post(&target)
+    };
+    match req.send().await {
+        Ok(resp) => {
+            let status = StatusCode::from_u16(resp.status().as_u16())
+                .unwrap_or(StatusCode::BAD_GATEWAY);
+            let val = resp.json::<Value>().await.unwrap_or_else(|_| json!({}));
+            (status, Json(val)).into_response()
+        }
+        Err(e) => (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({ "error": format!("Casa / peer offline pel túnel: {e}") })),
+        )
+            .into_response(),
+    }
+}
+
+#[derive(Debug, Deserialize)]
 struct BackupBody {
     passphrase: String,
 }
@@ -539,6 +753,21 @@ async fn handle_create_backup(
     };
 
     let bundle = encrypt_zero_knowledge(&body.passphrase, &snapshot_json);
+    if let Some(s3_base) = std::env::var("BITXU_BACKUP_S3_URL")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+    {
+        let client = reqwest::Client::new();
+        let _ = client
+            .put(format!(
+                "{}/{}.json",
+                s3_base.trim_end_matches('/'),
+                bundle.backup_id
+            ))
+            .json(&bundle)
+            .send()
+            .await;
+    }
     state
         .inner
         .write()
@@ -853,5 +1082,164 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(del.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn live_http_peer_replication_and_oauth21_scoping_work() {
+        // 1. Verify AES-256-GCM tamper detection directly
+        let mut bundle = encrypt_zero_knowledge("secret-key", b"hello-bitxu");
+        assert_eq!(bundle.cipher, "aes-256-gcm");
+        assert_eq!(decrypt_zero_knowledge("secret-key", &bundle).unwrap(), b"hello-bitxu");
+        bundle.ciphertext_b64 = STANDARD.encode(b"tampered-ciphertext");
+        assert!(decrypt_zero_knowledge("secret-key", &bundle).is_err());
+
+        // 2. Boot Home instance and VPS/Anywhere peer over real localhost HTTP
+        let home_state = SyncState::new("inst-home-real", DeploymentProfile::Home);
+        let cloud_state = SyncState::new("inst-anywhere-real", DeploymentProfile::Managed);
+
+        let home_l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let home_url = format!("http://{}", home_l.local_addr().unwrap());
+        tokio::spawn(async move {
+            let _ = axum::serve(home_l, router(home_state)).await;
+        });
+
+        let cloud_l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let cloud_url = format!("http://{}", cloud_l.local_addr().unwrap());
+        tokio::spawn(async move {
+            let _ = axum::serve(cloud_l, router(cloud_state)).await;
+        });
+
+        let http = reqwest::Client::new();
+
+        // Register Home <-> Cloud peer + mutate on Home + replicate outbound
+        http.post(format!("{cloud_url}/api/peers"))
+            .json(&json!({
+                "instance_id": "inst-home-real",
+                "label": "Casa Real",
+                "profile": "home",
+                "endpoint": home_url,
+                "tunnel": "direct_https"
+            }))
+            .send()
+            .await
+            .unwrap();
+        http.post(format!("{home_url}/api/sync/mutate"))
+            .json(&json!({
+                "writer_instance_id": "inst-home-real",
+                "microapp_slug": "notes",
+                "ambit_id": "personal",
+                "op": { "op": "row_upsert", "record_id": "n1", "payload": { "txt": "Replicat" } }
+            }))
+            .send()
+            .await
+            .unwrap();
+
+        let rep: Value = http
+            .post(format!("{cloud_url}/api/sync/replicate-now"))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(rep["pulled_entries"], json!(1));
+
+        let cloud_pull: Value = http
+            .get(format!("{cloud_url}/api/sync/pull?since=0"))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(cloud_pull["count"], json!(1));
+
+        // 3. OAuth 2.1 Discovery + Client + Scoped JWT + Introspect
+        let disco: Value = http
+            .get(format!("{cloud_url}/.well-known/oauth-authorization-server"))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert!(disco["scopes_supported"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("mcp:tools")));
+
+        let cli: Value = http
+            .post(format!("{cloud_url}/oauth/clients"))
+            .json(&json!({
+                "client_name": "Gemini Agent",
+                "allowed_scopes": ["mcp:tools", "bitxu:read"],
+                "allowed_microapps": ["tasques"]
+            }))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+
+        // Requesting ungranted write scope fails 403
+        let denied = http
+            .post(format!("{cloud_url}/oauth/token"))
+            .json(&json!({
+                "grant_type": "client_credentials",
+                "client_id": cli["client_id"],
+                "client_secret": cli["client_secret"],
+                "scope": "bitxu:write"
+            }))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(denied.status(), StatusCode::FORBIDDEN);
+
+        let tok_res: Value = http
+            .post(format!("{cloud_url}/oauth/token"))
+            .json(&json!({
+                "grant_type": "client_credentials",
+                "client_id": cli["client_id"],
+                "client_secret": cli["client_secret"],
+                "scope": "mcp:tools"
+            }))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        let access_token = tok_res["access_token"].as_str().unwrap();
+
+        let ok_intro: Value = http
+            .post(format!("{cloud_url}/oauth/introspect"))
+            .json(&json!({
+                "token": access_token,
+                "required_scope": "mcp:tools",
+                "required_microapp": "tasques"
+            }))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(ok_intro["active"], json!(true));
+
+        let blocked_intro: Value = http
+            .post(format!("{cloud_url}/oauth/introspect"))
+            .json(&json!({
+                "token": access_token,
+                "required_scope": "mcp:tools",
+                "required_microapp": "finances"
+            }))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(blocked_intro["active"], json!(false));
     }
 }

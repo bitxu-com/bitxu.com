@@ -15,3 +15,8 @@ kubeconfig*
 *.sqlite3
 *.sqlite-wal
 *.sqlite-shm
+apps/mobile/node_modules/
+apps/mobile/.expo/
+apps/mobile/dist/
+apps/mobile/web-build/
+os/dist/

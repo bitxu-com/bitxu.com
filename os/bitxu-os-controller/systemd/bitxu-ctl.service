@@ -8,6 +8,9 @@ Type=simple
 Environment=PORT=8080
 Environment=BITXU_KUBECONFIG=/etc/rancher/k3s/k3s.yaml
 Environment=BITXU_DNS_DOMAIN=bitxu.home
+Environment=BITXU_DB_PATH=/var/lib/bitxu/bitxu.db
+Environment=BITXU_CERT_DIR=/var/lib/bitxu/certs
+Environment=BITXU_AUTH_REQUIRED=true
 ExecStart=/usr/local/bin/bitxu-ctl
 Restart=always
 RestartSec=3

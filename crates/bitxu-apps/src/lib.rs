@@ -90,6 +90,13 @@ pub struct MediaSetupState {
     pub transcode_profile: String,
 }
 
+#[derive(Default, Clone, Serialize, Deserialize)]
+struct AppsSnapshot {
+    media_items: BTreeMap<String, MediaItem>,
+    media_setup: MediaSetupState,
+    subscriptions: BTreeMap<String, SubscriptionSource>,
+}
+
 #[derive(Default)]
 struct AppsInner {
     media_items: BTreeMap<String, MediaItem>,
@@ -100,6 +107,28 @@ struct AppsInner {
 #[derive(Clone, Default)]
 pub struct AppsState {
     inner: Arc<RwLock<AppsInner>>,
+}
+
+impl AppsState {
+    pub async fn export_snapshot(&self) -> Value {
+        let guard = self.inner.read().await;
+        serde_json::to_value(AppsSnapshot {
+            media_items: guard.media_items.clone(),
+            media_setup: guard.media_setup.clone(),
+            subscriptions: guard.subscriptions.clone(),
+        })
+        .unwrap_or_else(|_| json!({}))
+    }
+
+    pub async fn import_snapshot(&self, val: &Value) -> Result<(), String> {
+        let snap: AppsSnapshot =
+            serde_json::from_value(val.clone()).map_err(|e| e.to_string())?;
+        let mut guard = self.inner.write().await;
+        guard.media_items = snap.media_items;
+        guard.media_setup = snap.media_setup;
+        guard.subscriptions = snap.subscriptions;
+        Ok(())
+    }
 }
 
 pub fn router(state: AppsState) -> Router {
@@ -213,6 +242,27 @@ async fn handle_download_subscription(
     Path(id): Path<String>,
     body: Option<Json<DownloadBody>>,
 ) -> Response {
+    let sub_snapshot = {
+        let guard = state.inner.read().await;
+        guard.subscriptions.get(&id).cloned()
+    };
+    let Some(sub_info) = sub_snapshot else {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": format!("Subscripció '{id}' no trobada") })),
+        )
+            .into_response();
+    };
+
+    let req = body.map(|b| b.0).unwrap_or_default();
+    let fetched_items = if req.title.is_none()
+        && (sub_info.feed_url.starts_with("http://") || sub_info.feed_url.starts_with("https://"))
+    {
+        fetch_rss_or_atom_items(&sub_info.feed_url).await.ok()
+    } else {
+        None
+    };
+
     let mut guard = state.inner.write().await;
     let Some(sub) = guard.subscriptions.get_mut(&id) else {
         return (
@@ -221,27 +271,132 @@ async fn handle_download_subscription(
         )
             .into_response();
     };
-    let req = body.map(|b| b.0).unwrap_or_default();
-    let idx = sub.downloaded_items.len() + 1;
-    let item_id = format!("off_{}", Uuid::new_v4().simple());
-    let item = OfflineContentItem {
-        id: item_id.clone(),
-        title: req
-            .title
-            .unwrap_or_else(|| format!("{} — Episodi #{idx}", sub.title)),
-        summary: req
-            .summary
-            .unwrap_or_else(|| "Descarregat en local sense algoritmes ni rastreig.".into()),
-        local_path: format!("/bitxu-pool/subscriptions/{}/{item_id}", sub.id),
-        downloaded_at: Utc::now(),
-    };
-    sub.downloaded_items.push(item.clone());
+
+    let media_dir = std::env::var("BITXU_MEDIA_DIR").ok().filter(|s| !s.trim().is_empty());
+    let mut added = Vec::new();
+    if let Some(entries) = fetched_items.filter(|v| !v.is_empty()) {
+        for (title, summary, link) in entries.into_iter().take(10) {
+            let item_id = format!("off_{}", Uuid::new_v4().simple());
+            let local_path = if let Some(ref base) = media_dir {
+                let dir = std::path::Path::new(base).join("subscriptions").join(&sub.id);
+                let _ = std::fs::create_dir_all(&dir);
+                let p = dir.join(format!("{item_id}.json"));
+                let _ = std::fs::write(
+                    &p,
+                    serde_json::to_string_pretty(&json!({
+                        "title": title,
+                        "summary": summary,
+                        "source_link": link,
+                    }))
+                    .unwrap_or_default(),
+                );
+                p.display().to_string()
+            } else {
+                format!("/bitxu-pool/subscriptions/{}/{item_id}", sub.id)
+            };
+            let item = OfflineContentItem {
+                id: item_id,
+                title,
+                summary: if summary.is_empty() {
+                    format!("Descarregat de {link}")
+                } else {
+                    summary
+                },
+                local_path,
+                downloaded_at: Utc::now(),
+            };
+            sub.downloaded_items.push(item.clone());
+            added.push(item);
+        }
+    } else {
+        let idx = sub.downloaded_items.len() + 1;
+        let item_id = format!("off_{}", Uuid::new_v4().simple());
+        let item = OfflineContentItem {
+            id: item_id.clone(),
+            title: req
+                .title
+                .unwrap_or_else(|| format!("{} — Episodi #{idx}", sub.title)),
+            summary: req
+                .summary
+                .unwrap_or_else(|| "Descarregat en local sense algoritmes ni rastreig.".into()),
+            local_path: format!("/bitxu-pool/subscriptions/{}/{item_id}", sub.id),
+            downloaded_at: Utc::now(),
+        };
+        sub.downloaded_items.push(item.clone());
+        added.push(item);
+    }
+
     sub.last_sync_at = Some(Utc::now());
+    let primary = added.first().cloned();
     (
         StatusCode::OK,
-        Json(json!({ "downloaded": item, "subscription_id": sub.id })),
+        Json(json!({
+            "downloaded": primary,
+            "downloaded_items": added,
+            "downloaded_count": added.len(),
+            "subscription_id": sub.id,
+        })),
     )
         .into_response()
+}
+
+fn extract_xml_tag(block: &str, tag: &str) -> Option<String> {
+    let open = format!("<{tag}");
+    let start = block.find(&open)?;
+    let after_open = &block[start + open.len()..];
+    let gt = after_open.find('>')?;
+    let content_start = &after_open[gt + 1..];
+    let close = format!("</{tag}>");
+    let end = content_start.find(&close)?;
+    let raw = content_start[..end].trim();
+    let stripped = raw
+        .strip_prefix("<![CDATA[")
+        .and_then(|s| s.strip_suffix("]]>"))
+        .unwrap_or(raw)
+        .trim();
+    Some(stripped.to_string())
+}
+
+pub fn parse_rss_or_atom_items(xml: &str) -> Vec<(String, String, String)> {
+    let mut items = Vec::new();
+    let chunks: Vec<&str> = if xml.contains("<item") {
+        xml.split("<item").skip(1).collect()
+    } else {
+        xml.split("<entry").skip(1).collect()
+    };
+    for raw in chunks {
+        let end = raw
+            .find("</item>")
+            .or_else(|| raw.find("</entry>"))
+            .unwrap_or(raw.len());
+        let block = &raw[..end];
+        let Some(title) = extract_xml_tag(block, "title") else {
+            continue;
+        };
+        let summary = extract_xml_tag(block, "description")
+            .or_else(|| extract_xml_tag(block, "summary"))
+            .unwrap_or_default();
+        let link = extract_xml_tag(block, "link").unwrap_or_default();
+        items.push((title, summary, link));
+    }
+    items
+}
+
+async fn fetch_rss_or_atom_items(feed_url: &str) -> Result<Vec<(String, String, String)>, String> {
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(6))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let resp = client
+        .get(feed_url)
+        .send()
+        .await
+        .map_err(|e| format!("Error descarregant feed '{feed_url}': {e}"))?;
+    if !resp.status().is_success() {
+        return Err(format!("Feed ha retornat HTTP {}", resp.status()));
+    }
+    let xml = resp.text().await.map_err(|e| e.to_string())?;
+    Ok(parse_rss_or_atom_items(&xml))
 }
 
 async fn handle_list_offline(State(state): State<AppsState>) -> Json<Value> {
@@ -478,5 +633,87 @@ mod tests {
         )
         .unwrap();
         assert!(html.contains("Bitxu Phone"));
+    }
+
+    #[tokio::test]
+    async fn fetches_and_parses_real_http_rss_feed() {
+        let rss_xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Ràdio Sobirana</title>
+    <item>
+      <title><![CDATA[Capítol 1: Desconnexió Digital]]></title>
+      <description>Com muntar el teu propi núvol a casa.</description>
+      <link>https://radio.bitxu.home/ep1</link>
+    </item>
+    <item>
+      <title>Capítol 2: Passarel·la Zero Retention</title>
+      <description>Models IA sense cedir dades.</description>
+      <link>https://radio.bitxu.home/ep2</link>
+    </item>
+  </channel>
+</rss>"#;
+
+        let rss_router = Router::new().route(
+            "/feed.xml",
+            get(move || async move { rss_xml }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            let _ = axum::serve(listener, rss_router).await;
+        });
+
+        let app = router(AppsState::default());
+        let create_resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/subscriptions")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({
+                            "title": "Ràdio Sobirana",
+                            "kind": "podcast",
+                            "feed_url": format!("http://{addr}/feed.xml")
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(create_resp.status(), StatusCode::CREATED);
+        let sub_val: Value = serde_json::from_slice(
+            &axum::body::to_bytes(create_resp.into_body(), usize::MAX)
+                .await
+                .unwrap(),
+        )
+        .unwrap();
+        let sub_id = sub_val["subscription"]["id"].as_str().unwrap();
+
+        let dl_resp = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri(format!("/api/subscriptions/{sub_id}/download"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(dl_resp.status(), StatusCode::OK);
+        let dl_val: Value = serde_json::from_slice(
+            &axum::body::to_bytes(dl_resp.into_body(), usize::MAX)
+                .await
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(dl_val["downloaded_count"], json!(2));
+        assert_eq!(
+            dl_val["downloaded"]["title"],
+            json!("Capítol 1: Desconnexió Digital")
+        );
     }
 }

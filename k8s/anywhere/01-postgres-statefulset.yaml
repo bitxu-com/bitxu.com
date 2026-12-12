@@ -1,0 +1,48 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: bitxu-anywhere-postgres
+  namespace: bitxu-anywhere
+spec:
+  serviceName: bitxu-anywhere-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bitxu-anywhere-postgres
+  template:
+    metadata:
+      labels:
+        app: bitxu-anywhere-postgres
+    spec:
+      containers:
+        - name: postgres
+          image: pgvector/pgvector:pg16
+          ports:
+            - containerPort: 5432
+          envFrom:
+            - secretRef:
+                name: bitxu-anywhere-secrets
+          volumeMounts:
+            - name: pgdata
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: pgdata
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 20Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bitxu-anywhere-postgres
+  namespace: bitxu-anywhere
+spec:
+  selector:
+    app: bitxu-anywhere-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
