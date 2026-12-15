@@ -7,6 +7,7 @@ Wants=bluetooth.target
 Type=simple
 Environment=BITXU_PAIR_ROLE=controller
 Environment=BITXU_PAIR_TRANSPORT=ble
+Environment=BITXU_STATE_DIR=/var/lib/bitxu/state
 ExecStart=/usr/local/bin/bitxu-paird
 Restart=always
 RestartSec=3

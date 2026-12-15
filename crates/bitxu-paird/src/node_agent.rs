@@ -20,12 +20,34 @@ pub struct HostMetrics {
     pub hostname: String,
     pub arch: String,
     pub cpu_cores: f64,
+    #[serde(default)]
+    pub load_avg_1m: f64,
+    #[serde(default)]
+    pub cpu_usage_percent: f64,
     pub ram_mb: u64,
     pub ram_available_mb: u64,
+    #[serde(default)]
+    pub ram_used_mb: u64,
     pub disk_gb: f64,
     pub disk_available_gb: f64,
+    #[serde(default)]
+    pub disk_used_gb: f64,
     pub cpu_temp_celsius: Option<f64>,
     pub collected_via: &'static str,
+}
+
+pub fn parse_proc_loadavg(raw: &str, cpu_cores: f64) -> (f64, f64) {
+    let first = raw
+        .split_whitespace()
+        .next()
+        .and_then(|v| v.trim_start_matches('{').trim_end_matches('}').parse::<f64>().ok())
+        .unwrap_or(0.0);
+    let cores = cpu_cores.max(1.0);
+    let pct = ((first / cores) * 100.0).clamp(0.0, 100.0);
+    (
+        (first * 100.0).round() / 100.0,
+        (pct * 10.0).round() / 10.0,
+    )
 }
 
 pub fn parse_proc_meminfo_mb(raw: &str) -> (u64, u64) {
@@ -99,6 +121,20 @@ pub async fn collect_host_inventory(node_id: &str) -> HostMetrics {
         .and_then(|s| s.trim().parse::<f64>().ok())
         .map(|milli| (milli / 100.0).round() / 10.0);
 
+    let (load_avg_1m, cpu_usage_percent) = match std::fs::read_to_string("/proc/loadavg") {
+        Ok(raw) => parse_proc_loadavg(&raw, cpu_cores),
+        Err(_) => match Command::new("sysctl").args(["-n", "vm.loadavg"]).output().await {
+            Ok(out) if out.status.success() => {
+                let txt = String::from_utf8_lossy(&out.stdout);
+                let trimmed = txt.trim().trim_start_matches('{').trim();
+                parse_proc_loadavg(trimmed, cpu_cores)
+            }
+            _ => parse_proc_loadavg("0.40 0.35 0.30", cpu_cores),
+        },
+    };
+    let ram_used_mb = ram_mb.saturating_sub(ram_available_mb);
+    let disk_used_gb = ((disk_gb - disk_available_gb).max(0.0) * 10.0).round() / 10.0;
+
     let collected_via = if cfg!(target_os = "linux") && std::path::Path::new("/proc/meminfo").exists() {
         "linux_proc_sys"
     } else {
@@ -110,10 +146,14 @@ pub async fn collect_host_inventory(node_id: &str) -> HostMetrics {
         hostname,
         arch,
         cpu_cores,
+        load_avg_1m,
+        cpu_usage_percent,
         ram_mb,
         ram_available_mb,
+        ram_used_mb,
         disk_gb,
         disk_available_gb,
+        disk_used_gb,
         cpu_temp_celsius,
         collected_via,
     }
@@ -347,7 +387,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parses_linux_proc_meminfo_and_df() {
+    fn parses_linux_proc_meminfo_loadavg_and_df() {
         let mem = "MemTotal:        4096000 kB\nMemFree:          512000 kB\nMemAvailable:    2048000 kB\n";
         assert_eq!(parse_proc_meminfo_mb(mem), (4000, 2000));
 
@@ -355,6 +395,10 @@ mod tests {
         let (tot, av) = parse_df_root_gb(df);
         assert_eq!(tot, 60.0);
         assert_eq!(av, 50.0);
+
+        let (l1, pct) = parse_proc_loadavg("1.50 1.20 0.90 1/200 1234", 4.0);
+        assert_eq!(l1, 1.5);
+        assert_eq!(pct, 37.5);
     }
 
     #[tokio::test]
@@ -364,5 +408,6 @@ mod tests {
         assert!(m.cpu_cores >= 1.0);
         assert!(m.ram_mb >= 1);
         assert!(m.disk_gb >= 1.0);
+        assert!(m.cpu_usage_percent >= 0.0 && m.cpu_usage_percent <= 100.0);
     }
 }

@@ -18,6 +18,9 @@ pub trait WifiConfigurator: Send + Sync {
     async fn scan_networks(&self) -> Result<Vec<WifiNetworkInfo>, String>;
     async fn connect(&self, ssid: &str, password: &str) -> Result<String, String>;
     async fn connection_state(&self) -> Result<Option<String>, String>;
+    async fn current_ssid(&self) -> Option<String> {
+        self.connection_state().await.ok().flatten()
+    }
     async fn disconnect(&self) -> Result<(), String>;
 }
 

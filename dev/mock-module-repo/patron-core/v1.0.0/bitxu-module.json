@@ -22,6 +22,35 @@
     "reference": "oci://registry.bitxu.local/modules/patron-core:1.0.0",
     "sha256": "40f5e8dc12d3406396d4d4bb21c6405c07ba3eab1860cc418ef9d95eb7a60d2a"
   },
+  "pods": [
+    {
+      "name": "patron-runtime",
+      "role": "mcp",
+      "image": "ghcr.io/2mes4/patron-runtime:0.1.0",
+      "repo_url": "https://github.com/2mes4/patro",
+      "update_channel": "stable"
+    },
+    {
+      "name": "patron-postgres",
+      "role": "database",
+      "image": "pgvector/pgvector:pg16",
+      "repo_url": "https://github.com/pgvector/pgvector",
+      "update_channel": "pinned"
+    }
+  ],
+  "marketplace": {
+    "summary": "Infraestructura agèntica de memòria persistent, microapps dinàmiques i MCP per a Patró.",
+    "icon": "brain",
+    "tags": [
+      "agentic",
+      "mcp",
+      "patron",
+      "sync-log"
+    ],
+    "homepage_url": "https://github.com/2mes4/patro",
+    "source_repo": "https://github.com/2mes4/patro",
+    "verified": true
+  },
   "dns_routes": [
     {
       "subdomain": "patron",
@@ -50,11 +79,37 @@
         "name": "data",
         "storage_class": "bitxu-pool",
         "size_gb": 5.0,
-        "mount_path": "/var/lib/patron"
+        "mount_path": "/var/lib/patron",
+        "filesystem_name": "patron-graph",
+        "backupable": true
       }
     ]
   },
   "provides_mcp": true,
+  "mcp": {
+    "enabled": true,
+    "transport": "jsonrpc_http",
+    "path": "/mcp",
+    "service_name": "patron-runtime",
+    "port": 8080,
+    "auth_mode": "jwt",
+    "capabilities": ["entities", "sync_log", "automations"],
+    "health_tool": "patron_health",
+    "default_tools": [
+      {
+        "name": "patron_health",
+        "description": "Comprova la salut del runtime de Patró i del Sync Log",
+        "mutating": false,
+        "risk_level": "read"
+      },
+      {
+        "name": "query_patron_entities",
+        "description": "Consulta entitats i models dinàmics a Patró",
+        "mutating": false,
+        "risk_level": "read"
+      }
+    ]
+  },
   "supported_profiles": [
     "home",
     "vps",
@@ -67,5 +122,13 @@
     "Notion",
     "HubSpot bàsic",
     "Memòria captiva d'IA"
-  ]
+  ],
+  "backup": {
+    "filesystem_name": "patron-graph",
+    "paths": [
+      "/data"
+    ],
+    "supports_online_snapshot": true,
+    "default_enabled": true
+  }
 }

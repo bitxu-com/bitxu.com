@@ -14,6 +14,7 @@
   "headless": true,
   "k3s_role": "agent",
   "services": [
+    "systemd/bitxu-firstboot.service",
     "systemd/bitxu-paird-node.service"
   ],
   "pairing": {

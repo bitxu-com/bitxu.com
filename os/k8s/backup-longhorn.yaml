@@ -1,0 +1,29 @@
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: bitxu-daily-snapshot
+  namespace: longhorn-system
+spec:
+  name: bitxu-daily-snapshot
+  task: snapshot
+  cron: "30 3 * * *"
+  retain: 7
+  concurrency: 1
+  groups:
+    - default
+---
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: bitxu-weekly-backup
+  namespace: longhorn-system
+spec:
+  name: bitxu-weekly-backup
+  task: backup
+  cron: "0 4 * * 0"
+  retain: 4
+  concurrency: 1
+  groups:
+    - default
+# El `backup-target` de Longhorn (NFS/S3/Anywhere) es defineix a Longhorn UI o via Setting
+# `backup-target` un cop la persona tria la destinaci\u00f3; sense target nom\u00e9s s'executen snapshots locals.

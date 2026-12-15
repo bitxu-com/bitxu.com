@@ -7,7 +7,11 @@ use tokio::net::TcpListener;
 
 #[tokio::test]
 async fn onboarding_setup_claim_token_cors_and_admin_creation() {
-    let state = ControllerAppState::new("orange-pi-4-pro", "bitxu.home", None);
+    let temp_dir = std::env::temp_dir().join(format!("bitxu-onboard-setup-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&temp_dir);
+    let state = ControllerAppState::new("orange-pi-4-pro", "bitxu.home", None)
+        .with_state_dir(temp_dir.clone())
+        .await;
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let base_url = format!("http://{addr}");
@@ -134,4 +138,27 @@ async fn onboarding_setup_claim_token_cors_and_admin_creation() {
     assert_eq!(final_status["setup_completed"], json!(true));
     assert_eq!(final_status["requires_claim_token"], json!(false));
     assert_eq!(final_status["server_name"], json!("Bitxu Casa"));
+
+    // 6. Filesystem sentinel exists and blocks any repeat /api/setup/complete call with 409 Conflict
+    assert!(
+        temp_dir.join("server-bootstrap.done.json").is_file(),
+        "Cal guardar el sentinella server-bootstrap.done.json al filesystem"
+    );
+    let repeat_setup = http
+        .post(format!("{base_url}/api/setup/complete"))
+        .json(&json!({
+            "server_name": "Hack",
+            "admin_username": "attacker",
+            "admin_password": "password-super-segur"
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(repeat_setup.status(), StatusCode::CONFLICT);
+    let repeat_val: Value = repeat_setup.json().await.unwrap();
+    assert_eq!(
+        repeat_val["error"],
+        json!("server_setup_already_completed")
+    );
+    let _ = std::fs::remove_dir_all(&temp_dir);
 }

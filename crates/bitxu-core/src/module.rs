@@ -1,4 +1,4 @@
-use crate::inventory::{Arch, ClusterInventory, NodeInventory, StorageClass};
+use crate::inventory::{Arch, ClusterInventory, NodeInventory, NodeRole, StorageClass};
 use crate::sync::DeploymentProfile;
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
@@ -37,8 +37,46 @@ pub enum ModuleCategory {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Placement {
+    BaseServer,
     DedicatedNode,
     ClusterPool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UpdateChannel {
+    Stable,
+    Pinned,
+    Rolling,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModulePodSpec {
+    pub name: String,
+    pub role: String,
+    pub image: String,
+    pub repo_url: String,
+    #[serde(default)]
+    pub digest: Option<String>,
+    #[serde(default)]
+    pub update_channel: Option<UpdateChannel>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MarketplaceMetadata {
+    pub summary: String,
+    #[serde(default)]
+    pub icon: Option<String>,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default)]
+    pub homepage_url: Option<String>,
+    #[serde(default)]
+    pub source_repo: Option<String>,
+    #[serde(default)]
+    pub verified: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -76,6 +114,16 @@ pub struct SetupWizardSpec {
     pub path: String,
     pub ready_probe: String,
     pub completion_endpoint: String,
+    #[serde(default)]
+    pub ephemeral_pod: bool,
+    #[serde(default)]
+    pub image: Option<String>,
+    #[serde(default)]
+    pub subdomain: Option<String>,
+    #[serde(default)]
+    pub port: Option<u16>,
+    #[serde(default)]
+    pub webhook_callback: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -95,6 +143,103 @@ pub struct StorageVolumeSpec {
     pub storage_class: StorageClass,
     pub size_gb: f64,
     pub mount_path: String,
+    #[serde(default)]
+    pub filesystem_name: Option<String>,
+    #[serde(default)]
+    pub backupable: Option<bool>,
+}
+
+fn default_backup_paths() -> Vec<String> {
+    vec!["/data".into()]
+}
+
+fn default_true() -> bool {
+    true
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum McpTransport {
+    JsonrpcHttp,
+    StreamableHttp,
+    Sse,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum McpAuthMode {
+    MeshToken,
+    Jwt,
+    None,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum McpRiskLevel {
+    Read,
+    Write,
+    Destructive,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct McpToolHint {
+    pub name: String,
+    pub description: String,
+    #[serde(default)]
+    pub mutating: bool,
+    #[serde(default = "default_risk_read")]
+    pub risk_level: McpRiskLevel,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct McpServerSpec {
+    pub enabled: bool,
+    #[serde(default = "default_mcp_transport")]
+    pub transport: McpTransport,
+    #[serde(default = "default_mcp_path")]
+    pub path: String,
+    #[serde(default)]
+    pub service_name: Option<String>,
+    #[serde(default)]
+    pub port: Option<u16>,
+    #[serde(default = "default_mcp_auth")]
+    pub auth_mode: McpAuthMode,
+    #[serde(default)]
+    pub capabilities: Vec<String>,
+    #[serde(default)]
+    pub health_tool: Option<String>,
+    #[serde(default)]
+    pub default_tools: Vec<McpToolHint>,
+}
+
+fn default_mcp_transport() -> McpTransport {
+    McpTransport::JsonrpcHttp
+}
+
+fn default_mcp_path() -> String {
+    "/mcp".into()
+}
+
+fn default_mcp_auth() -> McpAuthMode {
+    McpAuthMode::MeshToken
+}
+
+fn default_risk_read() -> McpRiskLevel {
+    McpRiskLevel::Read
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModuleBackupSpec {
+    pub filesystem_name: String,
+    #[serde(default = "default_backup_paths")]
+    pub paths: Vec<String>,
+    #[serde(default = "default_true")]
+    pub supports_online_snapshot: bool,
+    #[serde(default)]
+    pub default_enabled: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -127,6 +272,8 @@ pub struct BitxuModuleManifest {
     #[serde(default)]
     pub provides_mcp: Option<bool>,
     #[serde(default)]
+    pub mcp: Option<McpServerSpec>,
+    #[serde(default)]
     pub supported_profiles: Vec<DeploymentProfile>,
     #[serde(default)]
     pub exposure_policy: Option<ExposurePolicy>,
@@ -135,7 +282,25 @@ pub struct BitxuModuleManifest {
     #[serde(default)]
     pub category: Option<ModuleCategory>,
     #[serde(default)]
+    pub github_repo: Option<String>,
+    #[serde(default)]
+    pub pods: Vec<ModulePodSpec>,
+    #[serde(default)]
+    pub marketplace: Option<MarketplaceMetadata>,
+    #[serde(default)]
     pub replaces: Vec<String>,
+    #[serde(default)]
+    pub backup: Option<ModuleBackupSpec>,
+}
+
+pub fn expected_github_repo_name(module_id: &str) -> String {
+    format!("bitxu-mod-{module_id}")
+}
+
+pub fn is_valid_bitxu_github_repo(repo_name: &str) -> bool {
+    repo_name
+        .strip_prefix("bitxu-mod-")
+        .is_some_and(|id| is_valid_slug(id, 2, 41))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -226,11 +391,122 @@ impl BitxuModuleManifest {
         self.supported_profiles.is_empty() || self.supported_profiles.contains(&profile)
     }
 
+    pub fn resolved_onboarding_subdomain(&self) -> Option<String> {
+        if !self.setup_wizard.enabled {
+            return None;
+        }
+        if self.setup_wizard.ephemeral_pod {
+            Some(
+                self.setup_wizard
+                    .subdomain
+                    .clone()
+                    .unwrap_or_else(|| format!("setup-{}", self.id)),
+            )
+        } else {
+            self.dns_routes.first().map(|r| r.subdomain.clone())
+        }
+    }
+
+    pub fn onboarding_url(&self, dns_domain: &str) -> Option<String> {
+        if !self.setup_wizard.enabled {
+            return None;
+        }
+        let sub = self.resolved_onboarding_subdomain()?;
+        let use_tls = self.dns_routes.first().map(|r| r.tls).unwrap_or(true);
+        let scheme = if use_tls { "https" } else { "http" };
+        Some(format!("{scheme}://{sub}.{dns_domain}{}", self.setup_wizard.path))
+    }
+
+    pub fn declared_filesystem_name(&self) -> Option<String> {
+        if let Some(ref b) = self.backup {
+            return Some(b.filesystem_name.clone());
+        }
+        let vols = self.storage.as_ref().map(|s| s.volumes.as_slice()).unwrap_or(&[]);
+        if let Some(v) = vols.iter().find(|v| v.backupable != Some(false) && v.filesystem_name.is_some()) {
+            return v.filesystem_name.clone();
+        }
+        vols.iter()
+            .find(|v| v.backupable != Some(false))
+            .map(|v| format!("{}-{}", self.id, v.name))
+    }
+
+    pub fn declared_filesystems(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        if let Some(ref b) = self.backup {
+            out.push(b.filesystem_name.clone());
+        }
+        if let Some(ref st) = self.storage {
+            for v in &st.volumes {
+                if v.backupable == Some(false) {
+                    continue;
+                }
+                let fs_name = v
+                    .filesystem_name
+                    .clone()
+                    .unwrap_or_else(|| format!("{}-{}", self.id, v.name));
+                if !out.contains(&fs_name) {
+                    out.push(fs_name);
+                }
+            }
+        }
+        out
+    }
+
+    pub fn effective_mcp_spec(&self) -> Option<McpServerSpec> {
+        let default_health = format!("{}_health", self.id.replace('-', "_"));
+        if let Some(ref spec) = self.mcp {
+            if !spec.enabled {
+                return None;
+            }
+            let mut resolved = spec.clone();
+            if resolved.service_name.is_none() {
+                resolved.service_name = self.dns_routes.first().map(|r| r.service_name.clone());
+            }
+            if resolved.port.is_none() {
+                resolved.port = self.dns_routes.first().map(|r| r.port);
+            }
+            if resolved.health_tool.is_none() {
+                resolved.health_tool = Some(default_health.clone());
+            }
+            if resolved.default_tools.is_empty() {
+                resolved.default_tools.push(McpToolHint {
+                    name: resolved
+                        .health_tool
+                        .clone()
+                        .unwrap_or_else(|| default_health.clone()),
+                    description: format!("Comprova la salut del servei MCP de {}", self.name),
+                    mutating: false,
+                    risk_level: McpRiskLevel::Read,
+                });
+            }
+            return Some(resolved);
+        }
+        if self.provides_mcp == Some(true) {
+            return Some(McpServerSpec {
+                enabled: true,
+                transport: McpTransport::JsonrpcHttp,
+                path: default_mcp_path(),
+                service_name: self.dns_routes.first().map(|r| r.service_name.clone()),
+                port: self.dns_routes.first().map(|r| r.port),
+                auth_mode: McpAuthMode::MeshToken,
+                capabilities: vec![self.id.clone(), "health".into()],
+                health_tool: Some(default_health.clone()),
+                default_tools: vec![McpToolHint {
+                    name: default_health,
+                    description: format!("Comprova l'estat operatiu de {}", self.name),
+                    mutating: false,
+                    risk_level: McpRiskLevel::Read,
+                }],
+            });
+        }
+        None
+    }
+
     pub fn validate(&self) -> Result<(), Vec<String>> {
         let mut errs = Vec::new();
-        if self.schema_version != "1.0" && self.schema_version != "1.1" {
+        if !matches!(self.schema_version.as_str(), "1.0" | "1.1" | "1.2") {
             errs.push(format!(
-                "schema_version '{}' no suportada (esperat '1.0' o '1.1')",
+                "schema_version '{}' no suportada (esperat '1.0', '1.1' o '1.2')",
                 self.schema_version
             ));
         }
@@ -300,6 +576,48 @@ impl BitxuModuleManifest {
         {
             errs.push("totes les rutes de setup_wizard han de començar per '/'".into());
         }
+        if self.setup_wizard.ephemeral_pod && !self.setup_wizard.enabled {
+            errs.push("setup_wizard.ephemeral_pod requereix setup_wizard.enabled = true".into());
+        }
+        if let Some(ref sub) = self.setup_wizard.subdomain {
+            if !is_valid_subdomain(sub) {
+                errs.push(format!("setup_wizard.subdomain invàlid '{sub}'"));
+            }
+        }
+        if self.setup_wizard.port == Some(0) {
+            errs.push("setup_wizard.port ha de ser >= 1".into());
+        }
+        if let Some(ref gh_repo) = self.github_repo {
+            let parts: Vec<&str> = gh_repo.split('/').collect();
+            let expected = expected_github_repo_name(&self.id);
+            if parts.len() != 2 || parts[0].trim().is_empty() || parts[1] != expected {
+                errs.push(format!(
+                    "github_repo '{gh_repo}' ha de seguir el format 'owner/{expected}'"
+                ));
+            }
+        }
+        for pod in &self.pods {
+            if !is_valid_slug(&pod.name, 2, 63) {
+                errs.push(format!("nom de pod invàlid '{}'", pod.name));
+            }
+            if pod.role.trim().is_empty() {
+                errs.push(format!("el pod '{}' ha d'indicar un 'role'", pod.name));
+            }
+            if pod.image.trim().is_empty() {
+                errs.push(format!("el pod '{}' ha d'indicar una 'image'", pod.name));
+            }
+            if Url::parse(&pod.repo_url).is_err() {
+                errs.push(format!(
+                    "repo_url invàlida al pod '{}': '{}'",
+                    pod.name, pod.repo_url
+                ));
+            }
+        }
+        if let Some(ref mp) = self.marketplace {
+            if mp.summary.trim().is_empty() {
+                errs.push("marketplace.summary no pot ser buit".into());
+            }
+        }
         if let Some(ref st) = self.storage {
             for vol in &st.volumes {
                 if !is_valid_slug(&vol.name, 2, 31) {
@@ -310,6 +628,39 @@ impl BitxuModuleManifest {
                 }
                 if !vol.mount_path.starts_with('/') {
                     errs.push(format!("mount_path de '{}' ha de començar per '/'", vol.name));
+                }
+                if let Some(ref fs_name) = vol.filesystem_name {
+                    if !is_valid_slug(fs_name, 2, 41) {
+                        errs.push(format!("filesystem_name invàlid '{}' al volum '{}'", fs_name, vol.name));
+                    }
+                }
+            }
+        }
+        if let Some(ref mcp) = self.mcp {
+            if !mcp.path.starts_with('/') {
+                errs.push(format!("mcp.path '{}' ha de començar per '/'", mcp.path));
+            }
+            if mcp.port == Some(0) {
+                errs.push("mcp.port ha de ser >= 1".into());
+            }
+            if let Some(ref ht) = mcp.health_tool {
+                if ht.trim().is_empty() {
+                    errs.push("mcp.health_tool no pot ser buit".into());
+                }
+            }
+            for tool in &mcp.default_tools {
+                if tool.name.trim().is_empty() || tool.description.trim().is_empty() {
+                    errs.push("cada eina a mcp.default_tools requereix name i description no buits".into());
+                }
+            }
+        }
+        if let Some(ref bk) = self.backup {
+            if !is_valid_slug(&bk.filesystem_name, 2, 41) {
+                errs.push(format!("backup.filesystem_name invàlid '{}'", bk.filesystem_name));
+            }
+            for p in &bk.paths {
+                if !p.starts_with('/') {
+                    errs.push(format!("backup.paths '{p}' ha de començar per '/'"));
                 }
             }
         }
@@ -387,6 +738,30 @@ pub fn evaluate_hardware_gate(
 
     let req = &manifest.hardware_requirements;
     match req.placement {
+        Placement::BaseServer => {
+            let target_node = if let Some(pref) = preferred_node_id {
+                cluster.get_node(pref)
+            } else {
+                cluster
+                    .nodes
+                    .values()
+                    .find(|n| n.role == NodeRole::Controller)
+                    .or_else(|| cluster.nodes.values().next())
+            };
+            let Some(node) = target_node else {
+                return HardwareGateDecision::Blocked {
+                    reasons: vec!["No hi ha cap node controlador disponible per a 'base_server'".into()],
+                };
+            };
+            let reasons = check_node_against_reqs(node, req);
+            if reasons.is_empty() {
+                HardwareGateDecision::Allowed {
+                    target_node_id: node.node_id.clone(),
+                }
+            } else {
+                HardwareGateDecision::Blocked { reasons }
+            }
+        }
         Placement::DedicatedNode => {
             if let Some(pref) = preferred_node_id {
                 let Some(node) = cluster.get_node(pref) else {
@@ -530,6 +905,11 @@ mod tests {
                 path: "/setup".into(),
                 ready_probe: "/healthz".into(),
                 completion_endpoint: "/api/setup/status".into(),
+                ephemeral_pod: false,
+                image: None,
+                subdomain: None,
+                port: None,
+                webhook_callback: None,
             },
             identity: Some(IdentitySpec {
                 needs_sso: true,
@@ -542,14 +922,26 @@ mod tests {
                     storage_class: StorageClass::BitxuPool,
                     size_gb: 1.0,
                     mount_path: "/data".into(),
+                    filesystem_name: Some("hello-data".into()),
+                    backupable: Some(true),
                 }],
             }),
             provides_mcp: Some(false),
+            mcp: None,
             supported_profiles: vec![],
             exposure_policy: None,
             state_model: None,
             category: None,
+            github_repo: None,
+            pods: vec![],
+            marketplace: None,
             replaces: vec![],
+            backup: Some(ModuleBackupSpec {
+                filesystem_name: "hello-data".into(),
+                paths: vec!["/data".into()],
+                supports_online_snapshot: true,
+                default_enabled: false,
+            }),
         }
     }
 
@@ -609,5 +1001,130 @@ mod tests {
             }
             other => panic!("esperava bloqueig per accelerador, rebut: {other:?}"),
         }
+    }
+
+    #[test]
+    fn validates_base_server_placement_pod_repos_and_github_naming() {
+        assert_eq!(expected_github_repo_name("notes"), "bitxu-mod-notes");
+        assert!(is_valid_bitxu_github_repo("bitxu-mod-notes"));
+        assert!(!is_valid_bitxu_github_repo("n8n-nodes-notes"));
+        assert!(!is_valid_bitxu_github_repo("bitxu-mod-A"));
+
+        let mut cluster = ClusterInventory::default();
+        cluster.add_node(NodeInventory {
+            node_id: "ctrl-01".into(),
+            hostname: "ctrl-01".into(),
+            role: NodeRole::Controller,
+            arch: Arch::Arm64,
+            cpu_cores: 4.0,
+            ram_mb: 4096,
+            disk_gb: 64.0,
+            accelerators: vec![],
+        });
+        cluster.add_node(NodeInventory {
+            node_id: "worker-01".into(),
+            hostname: "worker-01".into(),
+            role: NodeRole::StackableNode,
+            arch: Arch::Arm64,
+            cpu_cores: 4.0,
+            ram_mb: 4096,
+            disk_gb: 256.0,
+            accelerators: vec![],
+        });
+
+        let mut base_mod = sample_manifest(128, "1.0.0");
+        base_mod.schema_version = "1.2".into();
+        base_mod.id = "notes".into();
+        base_mod.namespace = "mod-notes".into();
+        base_mod.github_repo = Some("acme/bitxu-mod-notes".into());
+        base_mod.hardware_requirements.placement = Placement::BaseServer;
+        base_mod.pods = vec![ModulePodSpec {
+            name: "notes-web".into(),
+            role: "server".into(),
+            image: "ghcr.io/acme/bitxu-mod-notes:1.0.0".into(),
+            repo_url: "https://github.com/acme/bitxu-mod-notes".into(),
+            digest: None,
+            update_channel: Some(UpdateChannel::Stable),
+        }];
+        base_mod.marketplace = Some(MarketplaceMetadata {
+            summary: "Bloc de notes markdown".into(),
+            icon: Some("notes".into()),
+            tags: vec!["base-server".into()],
+            homepage_url: None,
+            source_repo: Some("https://github.com/acme/bitxu-mod-notes".into()),
+            verified: Some(false),
+        });
+        assert!(base_mod.validate().is_ok());
+        assert_eq!(
+            evaluate_hardware_gate(&base_mod, &cluster, None),
+            HardwareGateDecision::Allowed {
+                target_node_id: "ctrl-01".into()
+            }
+        );
+
+        base_mod.setup_wizard.ephemeral_pod = true;
+        base_mod.setup_wizard.subdomain = Some("setup-notes".into());
+        base_mod.setup_wizard.port = Some(8081);
+        assert_eq!(
+            base_mod.resolved_onboarding_subdomain().as_deref(),
+            Some("setup-notes")
+        );
+        assert!(base_mod.validate().is_ok());
+
+        base_mod.github_repo = Some("acme/wrong-name".into());
+        assert!(base_mod.validate().is_err());
+    }
+
+    #[test]
+    fn validates_backup_filesystem_declaration() {
+        let mut m = sample_manifest(256, "1.0.0");
+        assert_eq!(m.declared_filesystem_name().as_deref(), Some("hello-data"));
+        assert_eq!(m.declared_filesystems(), vec!["hello-data".to_string()]);
+        assert!(m.validate().is_ok());
+
+        m.backup = Some(ModuleBackupSpec {
+            filesystem_name: "INVALID_FS".into(),
+            paths: vec!["relative/path".into()],
+            supports_online_snapshot: true,
+            default_enabled: true,
+        });
+        assert!(m.validate().is_err());
+
+        m.backup = None;
+        if let Some(ref mut st) = m.storage {
+            st.volumes[0].filesystem_name = None;
+        }
+        assert_eq!(m.declared_filesystem_name().as_deref(), Some("hello-bitxu-data"));
+    }
+
+    #[test]
+    fn validates_and_derives_default_mcp_spec() {
+        let mut m = sample_manifest(256, "1.0.0");
+        assert!(m.effective_mcp_spec().is_none());
+
+        m.provides_mcp = Some(true);
+        let derived = m.effective_mcp_spec().expect("provides_mcp derives spec");
+        assert_eq!(derived.path, "/mcp");
+        assert_eq!(derived.health_tool.as_deref(), Some("hello_bitxu_health"));
+        assert_eq!(derived.service_name.as_deref(), Some("hello-web"));
+        assert_eq!(derived.port, Some(8080));
+
+        m.mcp = Some(McpServerSpec {
+            enabled: true,
+            transport: McpTransport::JsonrpcHttp,
+            path: "no-leading-slash".into(),
+            service_name: None,
+            port: Some(0),
+            auth_mode: McpAuthMode::Jwt,
+            capabilities: vec![],
+            health_tool: Some(" ".into()),
+            default_tools: vec![McpToolHint {
+                name: "".into(),
+                description: "desc".into(),
+                mutating: false,
+                risk_level: McpRiskLevel::Read,
+            }],
+        });
+        assert!(m.validate().is_err());
     }
 }

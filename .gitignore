@@ -20,3 +20,4 @@ apps/mobile/.expo/
 apps/mobile/dist/
 apps/mobile/web-build/
 os/dist/
+.eot_models/

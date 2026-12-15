@@ -22,6 +22,49 @@
     "reference": "oci://registry.bitxu.local/modules/immich:1.0.0",
     "sha256": "84b86cb8e52f1f82e2def4a7720bdbc46eb9a85b439f3220fb867472985735f1"
   },
+  "pods": [
+    {
+      "name": "immich-server",
+      "role": "server",
+      "image": "ghcr.io/immich-app/immich-server:v1.122.3",
+      "repo_url": "https://github.com/immich-app/immich",
+      "update_channel": "stable"
+    },
+    {
+      "name": "immich-machine-learning",
+      "role": "ml",
+      "image": "ghcr.io/immich-app/immich-machine-learning:v1.122.3",
+      "repo_url": "https://github.com/immich-app/immich",
+      "update_channel": "stable"
+    },
+    {
+      "name": "immich-postgres",
+      "role": "database",
+      "image": "tensorchord/pgvecto-rs:pg16-v0.2.0",
+      "repo_url": "https://github.com/tensorchord/pgvecto.rs",
+      "update_channel": "pinned"
+    },
+    {
+      "name": "immich-redis",
+      "role": "cache",
+      "image": "valkey/valkey:8-alpine",
+      "repo_url": "https://github.com/valkey-io/valkey",
+      "update_channel": "stable"
+    }
+  ],
+  "marketplace": {
+    "summary": "Substitut complet de Google Photos i iCloud Photos amb reconeixement visual local.",
+    "icon": "photos",
+    "tags": [
+      "fotos",
+      "videos",
+      "ia-local",
+      "llar"
+    ],
+    "homepage_url": "https://immich.app",
+    "source_repo": "https://github.com/immich-app/immich",
+    "verified": true
+  },
   "dns_routes": [
     {
       "subdomain": "fotos",
@@ -49,11 +92,37 @@
         "name": "data",
         "storage_class": "bitxu-pool",
         "size_gb": 50.0,
-        "mount_path": "/usr/src/app/upload"
+        "mount_path": "/usr/src/app/upload",
+        "filesystem_name": "immich-photos",
+        "backupable": true
       }
     ]
   },
-  "provides_mcp": false,
+  "provides_mcp": true,
+  "mcp": {
+    "enabled": true,
+    "transport": "jsonrpc_http",
+    "path": "/mcp",
+    "service_name": "immich-server",
+    "port": 2283,
+    "auth_mode": "mesh_token",
+    "capabilities": ["photos", "albums", "health"],
+    "health_tool": "immich_health",
+    "default_tools": [
+      {
+        "name": "immich_health",
+        "description": "Comprova la salut del servidor Immich, PostgreSQL i model ML",
+        "mutating": false,
+        "risk_level": "read"
+      },
+      {
+        "name": "list_photo_albums",
+        "description": "Llista els àlbums i estadístiques de la biblioteca fotogràfica",
+        "mutating": false,
+        "risk_level": "read"
+      }
+    ]
+  },
   "supported_profiles": [
     "home",
     "vps",
@@ -65,5 +134,13 @@
   "replaces": [
     "Google Photos",
     "iCloud Photos"
-  ]
+  ],
+  "backup": {
+    "filesystem_name": "immich-photos",
+    "paths": [
+      "/usr/src/app/upload"
+    ],
+    "supports_online_snapshot": true,
+    "default_enabled": true
+  }
 }

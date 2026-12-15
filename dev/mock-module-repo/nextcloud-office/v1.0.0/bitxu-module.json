@@ -22,6 +22,42 @@
     "reference": "oci://registry.bitxu.local/modules/nextcloud-office:1.0.0",
     "sha256": "fa3ffa9a5ea307d57377d1c030ce6f5e8024d77839e7cbc71df43b4061a8d9cb"
   },
+  "pods": [
+    {
+      "name": "nextcloud-web",
+      "role": "server",
+      "image": "nextcloud:29-apache",
+      "repo_url": "https://github.com/nextcloud/server",
+      "update_channel": "stable"
+    },
+    {
+      "name": "collabora-online",
+      "role": "worker",
+      "image": "collabora/code:24.04",
+      "repo_url": "https://github.com/CollaboraOnline/online",
+      "update_channel": "stable"
+    },
+    {
+      "name": "nextcloud-postgres",
+      "role": "database",
+      "image": "postgres:16-alpine",
+      "repo_url": "https://github.com/postgres/postgres",
+      "update_channel": "pinned"
+    }
+  ],
+  "marketplace": {
+    "summary": "Núvol d'arxius i edició col·laborativa de documents sense dependre de Google Workspace.",
+    "icon": "folder",
+    "tags": [
+      "arxius",
+      "oficina",
+      "pime",
+      "llar"
+    ],
+    "homepage_url": "https://nextcloud.com",
+    "source_repo": "https://github.com/nextcloud/server",
+    "verified": true
+  },
   "dns_routes": [
     {
       "subdomain": "drive",
@@ -50,7 +86,9 @@
         "name": "data",
         "storage_class": "bitxu-pool",
         "size_gb": 50.0,
-        "mount_path": "/var/www/html/data"
+        "mount_path": "/var/www/html/data",
+        "filesystem_name": "nextcloud-files",
+        "backupable": true
       }
     ]
   },
@@ -68,5 +106,13 @@
     "Google Docs",
     "Dropbox",
     "OneDrive"
-  ]
+  ],
+  "backup": {
+    "filesystem_name": "nextcloud-files",
+    "paths": [
+      "/var/www/html"
+    ],
+    "supports_online_snapshot": true,
+    "default_enabled": true
+  }
 }

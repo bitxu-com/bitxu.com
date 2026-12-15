@@ -5,7 +5,7 @@
 Si detectes una vulnerabilitat de seguretat a `bitxu.com`, **no obris un issue públic**. Envia un informe privat mitjançant **GitHub Security Advisories** a la pestanya *Security → Advisories* del repositori o contacta amb l'equip mantenidor a `security@bitxu.com`.
 
 Inclou al teu informe:
-- Component afectat (`bitxu-core`, `bitxu-paird`, `bitxu-ctl`, `bitxu-sync`, `bitxu-ai`, `bitxu-apps`, `os/` o `web/`).
+- Component afectat (`bitxu-core`, `bitxu-paird`, `bitxu-ctl`, `bitxu-sync`, `bitxu-ai`, `bitxu-mod-*`, `os/` o `web/`).
 - Passos reproduïbles o prova de concepte.
 - Impacte potencial i versió / commit provat.
 

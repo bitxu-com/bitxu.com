@@ -143,20 +143,432 @@ export interface AgentTurnResponse {
   connectors_executed?: string[];
 }
 
-export interface MediaItemRecord {
-  id: string;
-  title: string;
-  category: string;
-  owner_user: string;
-  legal_source: string;
+export interface PodStatusItem {
+  name: string;
+  namespace: string;
+  layer: string;
+  module_id?: string | null;
+  node_id: string;
+  phase: string;
+  ready: boolean;
+  restarts: number;
+  cpu_millicores: number;
+  memory_mb: number;
+  containers: string[];
 }
 
-export interface SubscriptionSourceRecord {
+export interface NodeMetricsItem {
+  node_id: string;
+  hostname: string;
+  role: string;
+  arch: string;
+  state: string;
+  health_status: string;
+  cpu_cores: number;
+  cpu_usage_percent: number;
+  ram_total_mb: number;
+  ram_used_mb: number;
+  disk_total_gb: number;
+  disk_used_gb: number;
+  disk_available_gb: number;
+  cpu_temp_celsius?: number | null;
+  pods_count: number;
+  telemetry_source: string;
+}
+
+export interface NamespaceMetricsItem {
+  namespace: string;
+  layer: string;
+  module_id?: string | null;
+  module_name: string;
+  pods_total: number;
+  pods_running: number;
+  cpu_millicores: number;
+  memory_mb: number;
+  disk_gb_requested: number;
+  pods: PodStatusItem[];
+}
+
+export interface ClusterMetricsResponse {
+  collected_at: string;
+  controller_id: string;
+  controller_state: string;
+  logging: { engine: string; victorialogs_url?: string | null };
+  cluster: {
+    nodes_total: number;
+    nodes_healthy: number;
+    cpu_cores_total: number;
+    cpu_usage_percent: number;
+    ram_total_mb: number;
+    ram_used_mb: number;
+    ram_usage_percent: number;
+    disk_total_gb: number;
+    disk_used_gb: number;
+    disk_usage_percent: number;
+    pods_total: number;
+    pods_running: number;
+    namespaces_total: number;
+    modules_installed: number;
+  };
+  nodes: NodeMetricsItem[];
+  namespaces: NamespaceMetricsItem[];
+  pods: PodStatusItem[];
+}
+
+export interface ClusterLogEntryItem {
+  timestamp: string;
+  namespace: string;
+  pod: string;
+  container: string;
+  node: string;
+  level: string;
+  message: string;
+  source: string;
+}
+
+export interface ClusterLogsResponse {
+  backend: string;
+  engine: string;
+  total: number;
+  logs: ClusterLogEntryItem[];
+}
+
+export interface InstalledAppItem {
   id: string;
-  title: string;
+  name: string;
+  description: string;
+  version: string;
+  category?: string;
+  namespace: string;
+  target_node_id: string;
+  app_url?: string | null;
+  setup_wizard_url?: string | null;
+  onboarding_completed?: boolean;
+  onboarding_pod_active?: boolean;
+  onboarding_sentinel_path?: string | null;
+  ephemeral_onboarding_pod?: boolean;
+  pods_total: number;
+  pods_running: number;
+  cpu_millicores: number;
+  memory_mb: number;
+  disk_gb: number;
+  filesystem_name?: string | null;
+  backup_filesystems?: string[];
+  provides_mcp: boolean;
+}
+
+export interface ModulePodSpecItem {
+  name: string;
+  role: string;
+  image: string;
+  repo_url: string;
+  digest?: string | null;
+  update_channel?: string | null;
+}
+
+export interface MarketplaceModuleItem {
+  id: string;
+  name: string;
+  summary: string;
+  description?: string | null;
+  version: string;
+  vendor: string;
+  namespace: string;
+  source: 'official' | 'github';
+  github_repo?: string | null;
+  stars: number;
+  html_url?: string | null;
+  repo_url: string;
+  changelog_url: string;
+  category?: string | null;
+  placement: string;
+  hardware_requirements: {
+    min_cpu_cores: number;
+    min_ram_mb: number;
+    min_disk_gb: number;
+  };
+  pods: ModulePodSpecItem[];
+  setup_wizard?: {
+    enabled: boolean;
+    path: string;
+    ephemeral_pod?: boolean;
+    subdomain?: string | null;
+  };
+  replaces: string[];
+  provides_mcp?: boolean | null;
+  installed: boolean;
+  can_install: boolean;
+  target_node_id?: string | null;
+  blocked_reasons: string[];
+}
+
+export interface MarketplaceResponse {
+  convention: {
+    repo_prefix: string;
+    github_topic: string;
+    manifest_file: string;
+    namespace_pattern: string;
+  };
+  last_github_sync?: string | null;
+  total: number;
+  items: MarketplaceModuleItem[];
+}
+
+export interface GithubSyncResponse {
+  synced_at: string;
+  query: string;
+  discovered_count: number;
+  rejected: Array<{ repo_full_name: string; reason: string }>;
+}
+
+export interface ModuleUpdateItem {
+  module_id: string;
+  name: string;
+  namespace: string;
+  current_version: string;
+  latest_version: string;
+  best_compatible_version?: string | null;
+  update_available: boolean;
+  can_apply_update: boolean;
+  hardware_gate_allowed: boolean;
+  blocked_reasons: string[];
+  target_node_id: string;
+  changelog_url: string;
+  changelog_excerpt?: string | null;
+  pods: ModulePodSpecItem[];
+  checked_source: string;
+}
+
+export interface UpdatesCheckResponse {
+  checked_at: string;
+  total_installed: number;
+  updates_available: number;
+  compatible_updates: number;
+  blocked_updates: number;
+  modules: ModuleUpdateItem[];
+}
+
+export interface CatalogModuleItem {
+  id: string;
+  name: string;
+  description: string;
+  version: string;
+  namespace: string;
+  category?: string;
+  replaces: string[];
+  provides_mcp: boolean;
+  hardware_requirements: {
+    min_cpu_cores: number;
+    min_ram_mb: number;
+    min_disk_gb: number;
+  };
+  installed: boolean;
+  can_install: boolean;
+  target_node_id?: string | null;
+  blocked_reasons: string[];
+}
+
+export interface CatalogPackItem {
+  id: string;
+  name: string;
+  tagline: string;
+  description: string;
+  target_audience: string;
+  replaces: string[];
+  can_install: boolean;
+  blocked_reasons: string[];
+}
+
+export type BackupTargetKind = 'local_dir' | 'custom_s3' | 'rack_s3' | 'bitxu_managed_s3' | 'peer_cluster';
+
+export type BackupScope = 'local' | 'online' | 'mesh_peer';
+
+export type MeshTunnelMode = 'wireguard_mesh' | 'outbound_relay' | 'direct_lan';
+
+export interface DiskTargetMeta {
+  disk_id: string;
+  device_path: string;
+  transport: string;
+  model: string;
+  capacity_bytes: number;
+  shared_cluster_pool?: boolean;
+  cluster_storage_class?: string | null;
+}
+
+export interface BackupTargetItem {
+  id: string;
+  name: string;
+  kind: BackupTargetKind;
+  scope: BackupScope;
+  endpoint?: string | null;
+  bucket?: string | null;
+  region?: string | null;
+  prefix: string;
+  has_credentials: boolean;
+  access_key_preview?: string | null;
+  browser_url?: string | null;
+  plan_id?: string | null;
+  quota_bytes?: number | null;
+  used_bytes?: number | null;
+  subscription_status?: string | null;
+  disk_meta?: DiskTargetMeta | null;
+  created_at: string;
+}
+
+export interface MeshClusterPeerItem {
+  peer_id: string;
+  label: string;
+  location: string;
+  tunnel_mode: MeshTunnelMode;
+  endpoint: string;
+  wg_public_key?: string | null;
+  relay_endpoint?: string | null;
+  no_public_ports: boolean;
+  has_mesh_token: boolean;
+  discovered_backup_systems: Record<string, unknown>[];
+  exposed_backup_system_id?: string | null;
+  auto_replicate_apps: string[];
+  auto_replicate_enabled: boolean;
+  schedule_hours: number;
+  status: string;
+  last_synced_at?: string | null;
+  last_error?: string | null;
+  created_at: string;
+}
+
+export interface MultiClusterBlueprintResponse {
+  architecture: string;
+  controller_llm: {
+    provider_id: string;
+    bolt_active: boolean;
+    model: string;
+    openai_base_url: string;
+    chat_completions_endpoint: string;
+    models_endpoint: string;
+    context_window?: number;
+    memory_limit_mb?: number;
+    kv_cache_type?: string;
+    zero_retention: boolean;
+    supports_tool_calling: boolean;
+  };
+  mcp_federation: {
+    cluster_id: string;
+    label?: string;
+    location?: string;
+    role: string;
+    mcp_url: string;
+    no_public_ports: boolean;
+  }[];
+  patron_agent_blueprint: Record<string, unknown>;
+}
+
+export interface RegisteredMcpToolItem {
+  name: string;
+  description: string;
+  mutating: boolean;
+  risk_level: string;
+}
+
+export interface RegisteredMcpServerItem {
+  server_id: string;
+  module_id?: string | null;
+  name: string;
+  namespace: string;
   kind: string;
-  feed_url: string;
-  downloaded_items: Array<{ id: string; title: string; summary: string; local_path: string }>;
+  endpoint: string;
+  has_auth_token: boolean;
+  capabilities: string[];
+  health_tool?: string | null;
+  tools: RegisteredMcpToolItem[];
+  status: string;
+  source: string;
+  registered_at: string;
+  last_seen_at?: string | null;
+  last_error?: string | null;
+}
+
+export interface McpAnnouncementItem {
+  event_id: string;
+  server_id: string;
+  name: string;
+  action: string;
+  tools_count: number;
+  summary: string;
+  timestamp: string;
+}
+
+export interface McpRegistryResponse {
+  servers: RegisteredMcpServerItem[];
+  announcements: McpAnnouncementItem[];
+  total_tools: number;
+}
+
+export interface AgentRunResponse {
+  reply: string;
+  mode: string;
+  provider_used: string;
+  model: string;
+  steps: number;
+  tool_trace: {
+    step: number;
+    server_id: string;
+    tool_name: string;
+    status: string;
+  }[];
+  pending_approvals: {
+    server_id: string;
+    tool_name: string;
+    risk_level: string;
+    reason: string;
+  }[];
+  servers_consulted: string[];
+}
+
+export interface AgentDiagnoseResponse {
+  status: string;
+  summary: string;
+  findings: { severity: string; scope: string; message: string }[];
+  module_mcps_checked: Record<string, unknown>[];
+}
+
+export type BackupPeriodicity = 'hourly' | 'daily' | 'weekly' | 'custom';
+
+export interface AppBackupPolicyItem {
+  module_id: string;
+  app_name: string;
+  filesystem_name: string;
+  enabled: boolean;
+  target_id: string;
+  replica_target_ids?: string[];
+  auto_replicate?: boolean;
+  periodicity: BackupPeriodicity;
+  schedule_hours: number;
+  retention: {
+    keep_daily: number;
+    keep_weekly: number;
+    keep_monthly: number;
+  };
+  last_run_at?: string | null;
+  last_status?: string | null;
+  last_error?: string | null;
+  last_backup_id?: string | null;
+  last_object_key?: string | null;
+  last_size_bytes?: number | null;
+}
+
+export interface BackupRunRecordItem {
+  backup_id: string;
+  module_id: string;
+  filesystem_name: string;
+  target_id: string;
+  object_key: string;
+  created_at: string;
+  size_bytes: number;
+  ciphertext_sha256: string;
+  pruned_count: number;
+  replicated_to?: string[];
+  target_used_bytes?: number | null;
+  target_quota_bytes?: number | null;
 }
 
 export class ApiError extends Error {
@@ -357,20 +769,300 @@ export class BitxuControllerClient {
     });
   }
 
-  listMedia(): Promise<{ items: MediaItemRecord[] }> {
-    return this.call('/api/media/items');
+  getClusterMetrics(): Promise<ClusterMetricsResponse> {
+    return this.call('/api/cluster/metrics');
   }
 
-  listSubscriptions(): Promise<{ subscriptions: SubscriptionSourceRecord[] }> {
-    return this.call('/api/subscriptions');
+  queryClusterLogs(filters?: {
+    namespace?: string;
+    pod?: string;
+    level?: string;
+    q?: string;
+    limit?: number;
+  }): Promise<ClusterLogsResponse> {
+    const params = new URLSearchParams();
+    if (filters?.namespace) params.set('namespace', filters.namespace);
+    if (filters?.pod) params.set('pod', filters.pod);
+    if (filters?.level && filters.level !== 'ALL') params.set('level', filters.level);
+    if (filters?.q) params.set('q', filters.q);
+    if (filters?.limit) params.set('limit', String(filters.limit));
+    const qs = params.toString();
+    return this.call(`/api/cluster/logs${qs ? `?${qs}` : ''}`);
   }
 
-  downloadSubscription(id: string): Promise<Record<string, unknown>> {
-    return this.call(`/api/subscriptions/${encodeURIComponent(id)}/download`, { method: 'POST' });
+  listInstalledApps(): Promise<{ total: number; apps: InstalledAppItem[] }> {
+    return this.call('/api/apps');
+  }
+
+  getCatalog(): Promise<{ modules: CatalogModuleItem[]; packs: CatalogPackItem[] }> {
+    return this.call('/api/catalog');
+  }
+
+  installModule(moduleId: string): Promise<Record<string, unknown>> {
+    return this.call('/api/modules/install', {
+      method: 'POST',
+      body: JSON.stringify({ module_id: moduleId }),
+    });
+  }
+
+  completeModuleOnboarding(
+    moduleId: string,
+    configSummary?: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    return this.call(`/api/modules/${encodeURIComponent(moduleId)}/onboarding/complete`, {
+      method: 'POST',
+      body: JSON.stringify(configSummary ? { config_summary: configSummary } : {}),
+    });
+  }
+
+  uninstallModule(moduleId: string): Promise<Record<string, unknown>> {
+    return this.call(`/api/modules/${encodeURIComponent(moduleId)}`, {
+      method: 'DELETE',
+    });
+  }
+
+  getMarketplace(filters?: {
+    q?: string;
+    category?: string;
+    source?: string;
+  }): Promise<MarketplaceResponse> {
+    const params = new URLSearchParams();
+    if (filters?.q) params.set('q', filters.q);
+    if (filters?.category && filters.category !== 'all') params.set('category', filters.category);
+    if (filters?.source && filters.source !== 'all') params.set('source', filters.source);
+    const qs = params.toString();
+    return this.call(`/api/marketplace${qs ? `?${qs}` : ''}`);
+  }
+
+  syncGithubMarketplace(): Promise<GithubSyncResponse> {
+    return this.call('/api/marketplace/sync', { method: 'POST' });
+  }
+
+  importGithubRepo(repo: string, branch?: string): Promise<Record<string, unknown>> {
+    return this.call('/api/marketplace/import-repo', {
+      method: 'POST',
+      body: JSON.stringify({ repo, branch }),
+    });
+  }
+
+  checkModuleUpdates(): Promise<UpdatesCheckResponse> {
+    return this.call('/api/updates/check');
+  }
+
+  applyModuleUpdate(moduleId: string, targetVersion?: string): Promise<Record<string, unknown>> {
+    return this.call(`/api/updates/${encodeURIComponent(moduleId)}/apply`, {
+      method: 'POST',
+      body: JSON.stringify(targetVersion ? { target_version: targetVersion } : {}),
+    });
   }
 
   getOAuthDiscovery(): Promise<{ issuer: string; token_endpoint: string; scopes_supported: string[] }> {
     return this.call('/.well-known/oauth-authorization-server');
+  }
+
+  listBackupTargets(): Promise<{ targets: BackupTargetItem[]; systems?: BackupTargetItem[] }> {
+    return this.call('/api/backups/targets');
+  }
+
+  syncRackS3Disks(endpoint?: string): Promise<{ synced: BackupTargetItem[]; targets: BackupTargetItem[] }> {
+    return this.call('/api/backups/rack-s3/sync-disks', {
+      method: 'POST',
+      body: JSON.stringify(endpoint ? { endpoint } : {}),
+    });
+  }
+
+  createBackupTarget(input: {
+    id?: string;
+    name: string;
+    kind: BackupTargetKind;
+    scope?: BackupScope;
+    endpoint?: string;
+    bucket?: string;
+    prefix?: string;
+    access_key?: string;
+    secret_key?: string;
+    instance_token?: string;
+  }): Promise<{ target: BackupTargetItem }> {
+    return this.call('/api/backups/targets', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  }
+
+  deleteBackupTarget(id: string): Promise<{ deleted: boolean; id: string }> {
+    return this.call(`/api/backups/targets/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+  }
+
+  refreshBackupTargetQuota(id: string): Promise<{ target: BackupTargetItem }> {
+    return this.call(`/api/backups/targets/${encodeURIComponent(id)}/quota`);
+  }
+
+  listBackupPolicies(): Promise<{ policies: AppBackupPolicyItem[] }> {
+    return this.call('/api/backups/policies');
+  }
+
+  upsertBackupPolicy(
+    moduleId: string,
+    body: {
+      enabled: boolean;
+      target_id: string;
+      replica_target_ids?: string[];
+      auto_replicate?: boolean;
+      filesystem_name?: string;
+      periodicity?: BackupPeriodicity;
+      retention?: { keep_daily: number; keep_weekly: number; keep_monthly: number };
+    }
+  ): Promise<{ policy: AppBackupPolicyItem }> {
+    return this.call(`/api/backups/policies/${encodeURIComponent(moduleId)}`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    });
+  }
+
+  runAppBackup(moduleId: string, passphrase: string): Promise<{ backup: BackupRunRecordItem }> {
+    return this.call(`/api/backups/run/${encodeURIComponent(moduleId)}`, {
+      method: 'POST',
+      body: JSON.stringify({ passphrase }),
+    });
+  }
+
+  listBackupHistory(): Promise<{ history: BackupRunRecordItem[] }> {
+    return this.call('/api/backups/history');
+  }
+
+  createManagedBackupCheckout(targetId: string, planId: string): Promise<{ checkout_url?: string; plan_id?: string }> {
+    return this.call('/api/backups/managed/checkout', {
+      method: 'POST',
+      body: JSON.stringify({ target_id: targetId, plan_id: planId }),
+    });
+  }
+
+  listMeshClusters(): Promise<{ clusters: MeshClusterPeerItem[] }> {
+    return this.call('/api/mesh/clusters');
+  }
+
+  upsertMeshCluster(input: {
+    peer_id?: string;
+    label: string;
+    location: string;
+    tunnel_mode: MeshTunnelMode;
+    endpoint: string;
+    wg_public_key?: string;
+    relay_endpoint?: string;
+    mesh_token?: string;
+    auto_discover_backups?: boolean;
+    auto_replicate_apps?: string[];
+  }): Promise<{ cluster: MeshClusterPeerItem }> {
+    return this.call('/api/mesh/clusters', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  }
+
+  deleteMeshCluster(peerId: string): Promise<{ deleted: boolean; peer_id: string }> {
+    return this.call(`/api/mesh/clusters/${encodeURIComponent(peerId)}`, {
+      method: 'DELETE',
+    });
+  }
+
+  discoverMeshClusterBackups(peerId: string): Promise<{ cluster: MeshClusterPeerItem }> {
+    return this.call(`/api/mesh/clusters/${encodeURIComponent(peerId)}/discover-backups`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  }
+
+  setMeshClusterReplication(
+    peerId: string,
+    body: { apps: string[]; auto_replicate_enabled?: boolean; schedule_hours?: number },
+  ): Promise<{ cluster: MeshClusterPeerItem }> {
+    return this.call(`/api/mesh/clusters/${encodeURIComponent(peerId)}/replication`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    });
+  }
+
+  replicateMeshNow(body: { peer_id?: string; passphrase: string; apps?: string[] }): Promise<{ replicated_runs: BackupRunRecordItem[] }> {
+    return this.call('/api/mesh/replicate-now', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  }
+
+  activateBoltPreset(variant: 'e4b' | '74b-a9b' = 'e4b'): Promise<{ provider: LlmProviderItem; openai_endpoints: { chat_completions: string; models: string } }> {
+    return this.call('/api/llm/providers/bolt-preset', {
+      method: 'POST',
+      body: JSON.stringify({ variant }),
+    });
+  }
+
+  getMultiClusterBlueprint(): Promise<MultiClusterBlueprintResponse> {
+    return this.call('/api/agent/multi-cluster-blueprint');
+  }
+
+  getAgentMcpRegistry(): Promise<McpRegistryResponse> {
+    return this.call('/api/agent/mcp-registry');
+  }
+
+  announceMcpServer(input: {
+    module_id: string;
+    name: string;
+    namespace?: string;
+    mcp_url: string;
+    capabilities?: string[];
+    health_tool?: string;
+    simulated?: boolean;
+  }): Promise<{ server: RegisteredMcpServerItem; announcement: McpAnnouncementItem; agent_acknowledged: boolean }> {
+    return this.call('/api/agent/mcp/announce', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  }
+
+  simulatePairMcp(input: {
+    module_id?: string;
+    name?: string;
+    capabilities?: string[];
+  }): Promise<{ server: RegisteredMcpServerItem; announcement: McpAnnouncementItem; agent_acknowledged: boolean }> {
+    return this.call('/api/agent/mcp/simulate-pair', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  }
+
+  discoverMcpServer(serverId: string): Promise<{ server: RegisteredMcpServerItem }> {
+    return this.call(`/api/agent/mcp-registry/${encodeURIComponent(serverId)}/discover`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  }
+
+  unregisterMcpServer(serverId: string): Promise<{ deleted: boolean; server_id: string }> {
+    return this.call(`/api/agent/mcp-registry/${encodeURIComponent(serverId)}`, {
+      method: 'DELETE',
+    });
+  }
+
+  runAutonomousAgent(input: {
+    instruction: string;
+    model?: string;
+    max_steps?: number;
+    auto_approve_writes?: boolean;
+    simulate?: boolean;
+  }): Promise<AgentRunResponse> {
+    return this.call('/api/agent/run', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  }
+
+  diagnoseClusterWithAgent(): Promise<AgentDiagnoseResponse> {
+    return this.call('/api/agent/diagnose', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
   }
 
   resetDemo(): Promise<void> {

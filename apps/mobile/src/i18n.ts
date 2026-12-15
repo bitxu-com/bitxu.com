@@ -49,9 +49,33 @@ export interface Dictionary {
   controllerUrlLabel: string;
   resetDemoBtn: string;
   tabOverview: string;
+  tabApps: string;
+  tabMonitor: string;
+  tabLogs: string;
   tabNodes: string;
   tabUsers: string;
   tabSovereignty: string;
+  podsLabel: string;
+  namespacesLabel: string;
+  diskUsedLabel: string;
+  cpuUsageLabel: string;
+  ramUsedLabel: string;
+  installedAppsTitle: string;
+  noInstalledAppsHint: string;
+  pluggableCatalogTitle: string;
+  installModuleBtn: string;
+  uninstallModuleBtn: string;
+  viewLogsBtn: string;
+  hardwareCompatible: string;
+  hardwareInsufficient: string;
+  nodeMetricsTitle: string;
+  namespacePodsTitle: string;
+  logsTitle: string;
+  logsSearchPlaceholder: string;
+  logsAllNamespaces: string;
+  logsEmpty: string;
+  pairingPipelineTitle: string;
+  phoneNoAppsHint: string;
   clusterHealthy: string;
   clusterDegraded: string;
   cpuLabel: string;
@@ -102,6 +126,48 @@ export interface Dictionary {
   phoneMsgTab: string;
   phoneMediaTab: string;
   downloadFeedBtn: string;
+  appsInstalledSubtab: string;
+  marketplaceTitle: string;
+  updatesTitle: string;
+  marketplaceSearchPlaceholder: string;
+  githubAutodiscoveryBtn: string;
+  importGithubRepoPlaceholder: string;
+  importGithubRepoBtn: string;
+  checkUpdatesBtn: string;
+  applyUpdateBtn: string;
+  upToDateLabel: string;
+  updateBlockedLabel: string;
+  podReposLabel: string;
+  onboardingPodActiveLabel: string;
+  onboardingDoneLabel: string;
+  completeOnboardingBtn: string;
+  tabBackups: string;
+  backupTargetsTitle: string;
+  backupPoliciesTitle: string;
+  backupHistoryTitle: string;
+  addTargetBtn: string;
+  openS3BrowserBtn: string;
+  savePolicyBtn: string;
+  runBackupNowBtn: string;
+  backupEnabledLabel: string;
+  backupDisabledLabel: string;
+  filesystemLabel: string;
+  boltActivateBtn: string;
+  boltBlueprintTitle: string;
+  meshClustersTitle: string;
+  meshNoPublicPortsNote: string;
+  addMeshPeerBtn: string;
+  syncRackDisksBtn: string;
+  discoverBackupsBtn: string;
+  replicateNowBtn: string;
+  scopeLocalLabel: string;
+  scopeOnlineLabel: string;
+  scopeMeshLabel: string;
+  mcpRegistryTitle: string;
+  simulateMcpPairBtn: string;
+  diagnoseClusterBtn: string;
+  runAutonomousBtn: string;
+  mcpAnnouncementsTitle: string;
 }
 
 const strings: Record<Locale, Dictionary> = {
@@ -154,9 +220,33 @@ const strings: Record<Locale, Dictionary> = {
     controllerUrlLabel: 'URL Wi-Fi del Controlador',
     resetDemoBtn: 'Reiniciar demo a estat de fàbrica',
     tabOverview: 'Resum',
+    tabApps: 'Apps',
+    tabMonitor: 'Monitor',
+    tabLogs: 'Logs',
     tabNodes: 'Nodes',
     tabUsers: 'Usuaris',
     tabSovereignty: 'Sobirania',
+    podsLabel: 'Pods',
+    namespacesLabel: 'Namespaces',
+    diskUsedLabel: 'Disc usat',
+    cpuUsageLabel: 'Ús CPU',
+    ramUsedLabel: 'RAM usada',
+    installedAppsTitle: 'Aplicacions agregades',
+    noInstalledAppsHint: 'El servidor base arrenca net. Instal·la Mediateca, Subscripcions o Immich des del catàleg.',
+    pluggableCatalogTitle: 'Catàleg pluggable (Plug & Play)',
+    installModuleBtn: 'Instal·lar',
+    uninstallModuleBtn: 'Desinstal·lar',
+    viewLogsBtn: 'Veure logs',
+    hardwareCompatible: 'Compatible',
+    hardwareInsufficient: 'Maquinari insuficient',
+    nodeMetricsTitle: 'Estat per node',
+    namespacePodsTitle: 'Namespaces i pods agrupats',
+    logsTitle: 'Logs unificats (VictoriaLogs + Fluent Bit)',
+    logsSearchPlaceholder: 'Filtrar per missatge o pod...',
+    logsAllNamespaces: 'Tots els Namespaces',
+    logsEmpty: 'Cap registre coincideix amb el filtre actual.',
+    pairingPipelineTitle: 'Estat visual d’emparellament',
+    phoneNoAppsHint: 'Cap app pluggable instal·lada encara. Obre la pestanya Apps per afegir Mediateca o Subscripcions.',
     clusterHealthy: 'Clúster saludable',
     clusterDegraded: 'Atenció requerida',
     cpuLabel: 'CPU',
@@ -207,6 +297,48 @@ const strings: Record<Locale, Dictionary> = {
     phoneMsgTab: 'Missatges',
     phoneMediaTab: 'Contingut',
     downloadFeedBtn: 'Descarregar ara',
+    appsInstalledSubtab: 'Instal·lades',
+    marketplaceTitle: 'Marketplace',
+    updatesTitle: 'Actualitzacions',
+    marketplaceSearchPlaceholder: 'Cercar app, tag o substitut...',
+    githubAutodiscoveryBtn: 'Autodiscovery GitHub (bitxu-mod-*)',
+    importGithubRepoPlaceholder: 'owner/bitxu-mod-id',
+    importGithubRepoBtn: 'Importar GitHub',
+    checkUpdatesBtn: 'Comprovar actualitzacions',
+    applyUpdateBtn: 'Actualitzar',
+    upToDateLabel: 'Al dia',
+    updateBlockedLabel: 'Bloquejada per Hardware Gate',
+    podReposLabel: 'Pods i repos',
+    onboardingPodActiveLabel: 'Pod onboarding actiu',
+    onboardingDoneLabel: 'Onboarding desat ✓',
+    completeOnboardingBtn: 'Finalitzar onboarding i aturar pod',
+    tabBackups: 'Backups i S3',
+    backupTargetsTitle: 'Destins de Backup (S3 & Núvol)',
+    backupPoliciesTitle: 'Polítiques per App i Filesystem',
+    backupHistoryTitle: 'Historial Recent de Còpies',
+    addTargetBtn: 'Afegir destí S3',
+    openS3BrowserBtn: 'Obrir Navegador S3',
+    savePolicyBtn: 'Desar política',
+    runBackupNowBtn: 'Backup ara',
+    backupEnabledLabel: 'Actiu',
+    backupDisabledLabel: 'Aturat',
+    filesystemLabel: 'Filesystem',
+    boltActivateBtn: 'Activar NVIDIA BOLT (Cluster Default)',
+    boltBlueprintTitle: 'Agent Patró Multi-Clúster + BOLT (/v1)',
+    meshClustersTitle: 'Malla Multi-Ubicació (Casa ↔ Oficina)',
+    meshNoPublicPortsNote: 'WireGuard Mesh / Relé sortint · Sense ports oberts al router',
+    addMeshPeerBtn: 'Connectar Clúster Parell',
+    syncRackDisksBtn: 'Sincronitzar Discs USB del Rack',
+    discoverBackupsBtn: 'Descobrir Vaults',
+    replicateNowBtn: 'Replicar Ara',
+    scopeLocalLabel: 'LOCAL',
+    scopeOnlineLabel: 'ONLINE',
+    scopeMeshLabel: 'MESH PEER',
+    mcpRegistryTitle: 'Registre MCP Auto-Descobribles (OS + Mòduls)',
+    simulateMcpPairBtn: 'Simular Emparellament MCP',
+    diagnoseClusterBtn: 'Diagnosticar Clúster',
+    runAutonomousBtn: 'Executar Agent (MCP)',
+    mcpAnnouncementsTitle: 'Presentacions recents a l’Agent',
   },
   es: {
     appTagline: 'Soberanía digital sin fricción',
@@ -257,9 +389,33 @@ const strings: Record<Locale, Dictionary> = {
     controllerUrlLabel: 'URL Wi-Fi del Controlador',
     resetDemoBtn: 'Reiniciar demo a estado inicial',
     tabOverview: 'Resumen',
+    tabApps: 'Apps',
+    tabMonitor: 'Monitor',
+    tabLogs: 'Logs',
     tabNodes: 'Nodos',
     tabUsers: 'Usuarios',
     tabSovereignty: 'Soberanía',
+    podsLabel: 'Pods',
+    namespacesLabel: 'Namespaces',
+    diskUsedLabel: 'Disco usado',
+    cpuUsageLabel: 'Uso CPU',
+    ramUsedLabel: 'RAM usada',
+    installedAppsTitle: 'Aplicaciones agregadas',
+    noInstalledAppsHint: 'El servidor base arranca limpio. Instala Mediateca, Suscripciones o Immich desde el catálogo.',
+    pluggableCatalogTitle: 'Catálogo pluggable (Plug & Play)',
+    installModuleBtn: 'Instalar',
+    uninstallModuleBtn: 'Desinstalar',
+    viewLogsBtn: 'Ver logs',
+    hardwareCompatible: 'Compatible',
+    hardwareInsufficient: 'Hardware insuficiente',
+    nodeMetricsTitle: 'Estado por nodo',
+    namespacePodsTitle: 'Namespaces y pods agrupados',
+    logsTitle: 'Logs unificados (VictoriaLogs + Fluent Bit)',
+    logsSearchPlaceholder: 'Filtrar por mensaje o pod...',
+    logsAllNamespaces: 'Todos los Namespaces',
+    logsEmpty: 'Ningún registro coincide con el filtro actual.',
+    pairingPipelineTitle: 'Estado visual de emparejamiento',
+    phoneNoAppsHint: 'Ninguna app pluggable instalada todavía. Abre la pestaña Apps para añadir Mediateca o Suscripciones.',
     clusterHealthy: 'Clúster saludable',
     clusterDegraded: 'Atención requerida',
     cpuLabel: 'CPU',
@@ -310,6 +466,48 @@ const strings: Record<Locale, Dictionary> = {
     phoneMsgTab: 'Mensajes',
     phoneMediaTab: 'Contenido',
     downloadFeedBtn: 'Descargar ahora',
+    appsInstalledSubtab: 'Instaladas',
+    marketplaceTitle: 'Marketplace',
+    updatesTitle: 'Actualizaciones',
+    marketplaceSearchPlaceholder: 'Buscar app, etiqueta o sustituto...',
+    githubAutodiscoveryBtn: 'Autodiscovery GitHub (bitxu-mod-*)',
+    importGithubRepoPlaceholder: 'owner/bitxu-mod-id',
+    importGithubRepoBtn: 'Importar GitHub',
+    checkUpdatesBtn: 'Comprobar actualizaciones',
+    applyUpdateBtn: 'Actualizar',
+    upToDateLabel: 'Al día',
+    updateBlockedLabel: 'Bloqueada por Hardware Gate',
+    podReposLabel: 'Pods y repos',
+    onboardingPodActiveLabel: 'Pod onboarding activo',
+    onboardingDoneLabel: 'Onboarding guardado ✓',
+    completeOnboardingBtn: 'Finalizar onboarding y parar pod',
+    tabBackups: 'Backups y S3',
+    backupTargetsTitle: 'Destinos de Backup (S3 y Nube)',
+    backupPoliciesTitle: 'Políticas por App y Filesystem',
+    backupHistoryTitle: 'Historial Reciente de Copias',
+    addTargetBtn: 'Añadir destino S3',
+    openS3BrowserBtn: 'Abrir Navegador S3',
+    savePolicyBtn: 'Guardar política',
+    runBackupNowBtn: 'Backup ahora',
+    backupEnabledLabel: 'Activo',
+    backupDisabledLabel: 'Inactivo',
+    filesystemLabel: 'Filesystem',
+    boltActivateBtn: 'Activar NVIDIA BOLT (Cluster Default)',
+    boltBlueprintTitle: 'Agente Patró Multi-Clúster + BOLT (/v1)',
+    meshClustersTitle: 'Malla Multi-Ubicación (Casa ↔ Oficina)',
+    meshNoPublicPortsNote: 'WireGuard Mesh / Relé saliente · Sin abrir puertos en el router',
+    addMeshPeerBtn: 'Conectar Clúster Par',
+    syncRackDisksBtn: 'Sincronizar Discos USB del Rack',
+    discoverBackupsBtn: 'Descubrir Vaults',
+    replicateNowBtn: 'Replicar Ahora',
+    scopeLocalLabel: 'LOCAL',
+    scopeOnlineLabel: 'ONLINE',
+    scopeMeshLabel: 'MESH PEER',
+    mcpRegistryTitle: 'Registro MCP Autodescubrible (SO + Módulos)',
+    simulateMcpPairBtn: 'Simular Emparejamiento MCP',
+    diagnoseClusterBtn: 'Diagnosticar Clúster',
+    runAutonomousBtn: 'Ejecutar Agente (MCP)',
+    mcpAnnouncementsTitle: 'Presentaciones recientes al Agente',
   },
   en: {
     appTagline: 'Frictionless digital sovereignty',
@@ -360,9 +558,33 @@ const strings: Record<Locale, Dictionary> = {
     controllerUrlLabel: 'Controller Wi-Fi URL',
     resetDemoBtn: 'Reset demo to unprovisioned state',
     tabOverview: 'Overview',
+    tabApps: 'Apps',
+    tabMonitor: 'Monitor',
+    tabLogs: 'Logs',
     tabNodes: 'Nodes',
     tabUsers: 'Users',
     tabSovereignty: 'Sovereignty',
+    podsLabel: 'Pods',
+    namespacesLabel: 'Namespaces',
+    diskUsedLabel: 'Disk Used',
+    cpuUsageLabel: 'CPU Usage',
+    ramUsedLabel: 'RAM Used',
+    installedAppsTitle: 'Aggregated Apps',
+    noInstalledAppsHint: 'Base server starts clean. Install Media, Subscriptions, or Immich from the pluggable catalog.',
+    pluggableCatalogTitle: 'Pluggable Catalog (Plug & Play)',
+    installModuleBtn: 'Install',
+    uninstallModuleBtn: 'Uninstall',
+    viewLogsBtn: 'View logs',
+    hardwareCompatible: 'Compatible',
+    hardwareInsufficient: 'Insufficient hardware',
+    nodeMetricsTitle: 'Node Resource Metrics',
+    namespacePodsTitle: 'Grouped Namespaces & Pods',
+    logsTitle: 'Unified Cluster Logs (VictoriaLogs + Fluent Bit)',
+    logsSearchPlaceholder: 'Search logs or pod name...',
+    logsAllNamespaces: 'All Namespaces',
+    logsEmpty: 'No log entries match your active filters.',
+    pairingPipelineTitle: 'Visual Pairing Pipeline',
+    phoneNoAppsHint: 'No pluggable apps installed yet. Open the Apps tab to add Media or Subscriptions.',
     clusterHealthy: 'Cluster healthy',
     clusterDegraded: 'Attention required',
     cpuLabel: 'CPU',
@@ -413,6 +635,48 @@ const strings: Record<Locale, Dictionary> = {
     phoneMsgTab: 'Messages',
     phoneMediaTab: 'Media',
     downloadFeedBtn: 'Sync offline now',
+    appsInstalledSubtab: 'Installed',
+    marketplaceTitle: 'Marketplace',
+    updatesTitle: 'Updates',
+    marketplaceSearchPlaceholder: 'Search app, tag, or replacement...',
+    githubAutodiscoveryBtn: 'GitHub Autodiscovery (bitxu-mod-*)',
+    importGithubRepoPlaceholder: 'owner/bitxu-mod-id',
+    importGithubRepoBtn: 'Import Repo',
+    checkUpdatesBtn: 'Check for Updates',
+    applyUpdateBtn: 'Update',
+    upToDateLabel: 'Up to date',
+    updateBlockedLabel: 'Blocked by Hardware Gate',
+    podReposLabel: 'Pods & repos',
+    onboardingPodActiveLabel: 'Onboarding pod active',
+    onboardingDoneLabel: 'Onboarding saved ✓',
+    completeOnboardingBtn: 'Finish onboarding & stop pod',
+    tabBackups: 'Backups & S3',
+    backupTargetsTitle: 'Backup Targets (S3 & Cloud)',
+    backupPoliciesTitle: 'Per-App Filesystem Policies',
+    backupHistoryTitle: 'Recent Backup History',
+    addTargetBtn: 'Add S3 Target',
+    openS3BrowserBtn: 'Open S3 Browser',
+    savePolicyBtn: 'Save policy',
+    runBackupNowBtn: 'Backup now',
+    backupEnabledLabel: 'Enabled',
+    backupDisabledLabel: 'Disabled',
+    filesystemLabel: 'Filesystem',
+    boltActivateBtn: 'Enable NVIDIA BOLT (Cluster Default)',
+    boltBlueprintTitle: 'Multi-Cluster Patron Agent + BOLT (/v1)',
+    meshClustersTitle: 'Multi-Site Cluster Mesh (Home ↔ Office)',
+    meshNoPublicPortsNote: 'WireGuard Mesh / Outbound Relay · Zero open router ports',
+    addMeshPeerBtn: 'Connect Peer Cluster',
+    syncRackDisksBtn: 'Sync Rack USB Disks',
+    discoverBackupsBtn: 'Discover Vaults',
+    replicateNowBtn: 'Replicate Now',
+    scopeLocalLabel: 'LOCAL',
+    scopeOnlineLabel: 'ONLINE',
+    scopeMeshLabel: 'MESH PEER',
+    mcpRegistryTitle: 'Auto-Registered MCP Registry (OS + Modules)',
+    simulateMcpPairBtn: 'Simulate MCP Pairing',
+    diagnoseClusterBtn: 'Diagnose Cluster',
+    runAutonomousBtn: 'Run Agent (MCP)',
+    mcpAnnouncementsTitle: 'Recent Agent Introductions',
   },
 };
 

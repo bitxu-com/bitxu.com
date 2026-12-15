@@ -1,0 +1,89 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: bitxu-postgres-credentials
+  namespace: bitxu-system
+  labels:
+    app.kubernetes.io/part-of: bitxu-system
+type: Opaque
+stringData:
+  POSTGRES_USER: "bitxu"
+  POSTGRES_PASSWORD: "bitxu-change-in-production"
+  POSTGRES_DB: "bitxu"
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: bitxu-postgres
+  namespace: bitxu-system
+  labels:
+    app: bitxu-postgres
+    bitxu.com/layer: system
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bitxu-postgres
+  template:
+    metadata:
+      labels:
+        app: bitxu-postgres
+        bitxu.com/layer: system
+    spec:
+      containers:
+        - name: postgres
+          image: pgvector/pgvector:pg16
+          args:
+            - "-c"
+            - "shared_buffers=64MB"
+            - "-c"
+            - "max_connections=50"
+            - "-c"
+            - "work_mem=4MB"
+          envFrom:
+            - secretRef:
+                name: bitxu-postgres-credentials
+          ports:
+            - containerPort: 5432
+              name: postgres
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "bitxu", "-d", "bitxu"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "384Mi"
+          volumeMounts:
+            - name: pgdata
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: pgdata
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: bitxu-pool
+        resources:
+          requests:
+            storage: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: bitxu-system
+  labels:
+    app: bitxu-postgres
+    bitxu.com/layer: system
+spec:
+  selector:
+    app: bitxu-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432

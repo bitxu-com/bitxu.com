@@ -12,12 +12,34 @@
     "min_cpu_cores": 0.5,
     "min_ram_mb": 256,
     "min_disk_gb": 2.0,
-    "supported_arches": ["arm64", "amd64"],
+    "supported_arches": [
+      "arm64",
+      "amd64"
+    ],
     "placement": "dedicated_node"
   },
   "chart": {
     "reference": "oci://registry.bitxu.local/modules/hello-bitxu:1.1.0",
     "sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+  },
+  "pods": [
+    {
+      "name": "hello-bitxu-web",
+      "role": "server",
+      "image": "nginx:alpine",
+      "repo_url": "https://github.com/bitxu-com/bitxu.com",
+      "update_channel": "stable"
+    }
+  ],
+  "marketplace": {
+    "summary": "Mòdul de referència v1.1.0 amb observabilitat millorada.",
+    "icon": "box",
+    "tags": [
+      "referencia",
+      "test"
+    ],
+    "source_repo": "https://github.com/bitxu-com/bitxu.com",
+    "verified": true
   },
   "dns_routes": [
     {
@@ -36,7 +58,9 @@
   "identity": {
     "needs_sso": true,
     "oidc_client": "hello-bitxu",
-    "ldap_groups": ["bitxu-users"]
+    "ldap_groups": [
+      "bitxu-users"
+    ]
   },
   "storage": {
     "volumes": [
@@ -44,9 +68,19 @@
         "name": "data",
         "storage_class": "bitxu-pool",
         "size_gb": 2.0,
-        "mount_path": "/data"
+        "mount_path": "/data",
+        "filesystem_name": "hello-data",
+        "backupable": true
       }
     ]
   },
-  "provides_mcp": false
+  "provides_mcp": false,
+  "backup": {
+    "filesystem_name": "hello-data",
+    "paths": [
+      "/data"
+    ],
+    "supports_online_snapshot": true,
+    "default_enabled": true
+  }
 }

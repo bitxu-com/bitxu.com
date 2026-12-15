@@ -1,0 +1,117 @@
+# Embedded Controller LLM Runtime: NVIDIA BOLT (Nemotron 3.5 Bolt)
+# Executat al node controlador dins del namespace base `bitxu-system` i publicat
+# amb API compatible amb l'estàndard OpenAI (`/v1/models`, `/v1/chat/completions`, `tool_calls`).
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: bitxu-bolt-models
+  namespace: bitxu-system
+  labels:
+    app: bitxu-bolt
+    app.kubernetes.io/part-of: bitxu-system
+    bitxu.com/layer: system
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: bitxu-local
+  resources:
+    requests:
+      storage: 16Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bitxu-bolt
+  namespace: bitxu-system
+  labels:
+    app: bitxu-bolt
+    app.kubernetes.io/part-of: bitxu-system
+    bitxu.com/layer: system
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: bitxu-bolt
+  template:
+    metadata:
+      labels:
+        app: bitxu-bolt
+        bitxu.com/layer: system
+    spec:
+      nodeSelector:
+        node-role.kubernetes.io/control-plane: "true"
+      containers:
+        - name: bolt-runtime
+          image: ollama/ollama:0.6.8
+          ports:
+            - name: openai
+              containerPort: 11434
+          env:
+            - name: OLLAMA_HOST
+              value: "0.0.0.0:11434"
+            - name: BITXU_BOLT_SOURCE_MODEL
+              value: "hf.co/unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF:UD-Q3_K_XL"
+            - name: BITXU_DEFAULT_BOLT_MODEL
+              value: "nemotron-3.5-bolt:e4b"
+            # Finestra màxima nativa validada per NVIDIA (64K = ~5,06 GiB pic amb q8_0 KV + Flash Attention).
+            # Es pot pujar fins a 131072 (128K, ~5,69 GiB pic) mantenint el cgroup dins dels 6Gi.
+            - name: OLLAMA_CONTEXT_LENGTH
+              value: "65536"
+            - name: OLLAMA_FLASH_ATTENTION
+              value: "1"
+            - name: OLLAMA_KV_CACHE_TYPE
+              value: "q8_0"
+            - name: OLLAMA_NUM_PARALLEL
+              value: "1"
+            - name: OLLAMA_MAX_LOADED_MODELS
+              value: "1"
+            - name: OLLAMA_MAX_QUEUE
+              value: "32"
+            - name: OLLAMA_KEEP_ALIVE
+              value: "24h"
+          volumeMounts:
+            - name: models
+              mountPath: /root/.ollama
+          lifecycle:
+            postStart:
+              exec:
+                command:
+                  - /bin/sh
+                  - -c
+                  - "(sleep 5 && ollama pull ${BITXU_BOLT_SOURCE_MODEL} && printf 'FROM %s\nPARAMETER num_ctx %s\n' \"${BITXU_BOLT_SOURCE_MODEL}\" \"${OLLAMA_CONTEXT_LENGTH:-65536}\" > /tmp/Modelfile.bolt && ollama create ${BITXU_DEFAULT_BOLT_MODEL:-nemotron-3.5-bolt:e4b} -f /tmp/Modelfile.bolt >/tmp/bolt-pull.log 2>&1) &"
+          readinessProbe:
+            httpGet:
+              path: /v1/models
+              port: 11434
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "4608Mi"
+            limits:
+              cpu: "4000m"
+              memory: "6Gi"
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: bitxu-bolt-models
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bitxu-bolt
+  namespace: bitxu-system
+  labels:
+    app: bitxu-bolt
+    bitxu.com/layer: system
+spec:
+  selector:
+    app: bitxu-bolt
+  ports:
+    - name: openai
+      port: 11434
+      targetPort: 11434

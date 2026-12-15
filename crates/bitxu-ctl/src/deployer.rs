@@ -5,6 +5,7 @@ use bitxu_core::module::{BitxuModuleManifest, Placement};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::collections::BTreeMap;
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -14,6 +15,261 @@ use tokio::process::Command;
 use tokio::sync::RwLock;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PodStatusInfo {
+    pub name: String,
+    pub namespace: String,
+    pub layer: String,
+    #[serde(default)]
+    pub module_id: Option<String>,
+    pub node_id: String,
+    pub phase: String,
+    pub ready: bool,
+    pub restarts: u32,
+    pub cpu_millicores: u64,
+    pub memory_mb: u64,
+    #[serde(default)]
+    pub containers: Vec<String>,
+}
+
+pub fn classify_namespace_layer(ns: &str) -> &'static str {
+    match ns {
+        "bitxu-system" => "system",
+        "longhorn-system" => "storage",
+        "kube-system" | "kube-public" | "kube-node-lease" => "cluster",
+        other if other.starts_with("mod-") => "module",
+        _ => "other",
+    }
+}
+
+pub fn parse_k8s_cpu_millicores(raw: &str) -> u64 {
+    let s = raw.trim();
+    if let Some(n) = s.strip_suffix('n') {
+        return n.parse::<u64>().unwrap_or(0) / 1_000_000;
+    }
+    if let Some(u) = s.strip_suffix('u') {
+        return u.parse::<u64>().unwrap_or(0) / 1_000;
+    }
+    if let Some(m) = s.strip_suffix('m') {
+        return m.parse::<u64>().unwrap_or(0);
+    }
+    (s.parse::<f64>().unwrap_or(0.0) * 1000.0).round() as u64
+}
+
+pub fn parse_k8s_memory_mb(raw: &str) -> u64 {
+    let s = raw.trim();
+    if let Some(v) = s.strip_suffix("Ki") {
+        return v.parse::<u64>().unwrap_or(0) / 1024;
+    }
+    if let Some(v) = s.strip_suffix("Mi") {
+        return v.parse::<u64>().unwrap_or(0);
+    }
+    if let Some(v) = s.strip_suffix("Gi") {
+        return v.parse::<u64>().unwrap_or(0) * 1024;
+    }
+    s.parse::<u64>().unwrap_or(0) / (1024 * 1024)
+}
+
+pub fn parse_k8s_pods_list(pods_json: &Value, metrics_json: Option<&Value>) -> Vec<PodStatusInfo> {
+    let mut metrics_map: BTreeMap<(String, String), (u64, u64)> = BTreeMap::new();
+    if let Some(items) = metrics_json.and_then(|m| m.get("items")).and_then(Value::as_array) {
+        for item in items {
+            let ns = item["metadata"]["namespace"].as_str().unwrap_or("default").to_string();
+            let name = item["metadata"]["name"].as_str().unwrap_or("").to_string();
+            let mut cpu_m = 0u64;
+            let mut mem_mb = 0u64;
+            if let Some(cs) = item["containers"].as_array() {
+                for c in cs {
+                    cpu_m += c["usage"]["cpu"].as_str().map(parse_k8s_cpu_millicores).unwrap_or(0);
+                    mem_mb += c["usage"]["memory"].as_str().map(parse_k8s_memory_mb).unwrap_or(0);
+                }
+            }
+            metrics_map.insert((ns, name), (cpu_m, mem_mb));
+        }
+    }
+
+    let Some(items) = pods_json.get("items").and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    items
+        .iter()
+        .map(|p| {
+            let ns = p["metadata"]["namespace"].as_str().unwrap_or("default").to_string();
+            let name = p["metadata"]["name"].as_str().unwrap_or("pod").to_string();
+            let labels = &p["metadata"]["labels"];
+            let layer = labels["bitxu.com/layer"]
+                .as_str()
+                .unwrap_or_else(|| classify_namespace_layer(&ns))
+                .to_string();
+            let module_id = labels["bitxu.com/module"]
+                .as_str()
+                .or_else(|| labels["bitxu.com/module-id"].as_str())
+                .or_else(|| ns.strip_prefix("mod-"))
+                .map(ToOwned::to_owned);
+            let node_id = p["spec"]["nodeName"].as_str().unwrap_or("unscheduled").to_string();
+            let phase = p["status"]["phase"].as_str().unwrap_or("Unknown").to_string();
+            let statuses = p["status"]["containerStatuses"].as_array();
+            let ready = statuses
+                .map(|arr| !arr.is_empty() && arr.iter().all(|c| c["ready"].as_bool() == Some(true)))
+                .unwrap_or(phase == "Running");
+            let restarts: u32 = statuses
+                .map(|arr| {
+                    arr.iter()
+                        .map(|c| c["restartCount"].as_u64().unwrap_or(0) as u32)
+                        .sum()
+                })
+                .unwrap_or(0);
+            let containers = p["spec"]["containers"]
+                .as_array()
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|c| c["name"].as_str().map(ToOwned::to_owned))
+                        .collect()
+                })
+                .unwrap_or_default();
+            let (cpu_millicores, memory_mb) = metrics_map
+                .get(&(ns.clone(), name.clone()))
+                .copied()
+                .unwrap_or((15, 32));
+            PodStatusInfo {
+                name,
+                namespace: ns,
+                layer,
+                module_id,
+                node_id,
+                phase,
+                ready,
+                restarts,
+                cpu_millicores,
+                memory_mb,
+                containers,
+            }
+        })
+        .collect()
+}
+
+fn simulated_module_pods(summary: &DeployedWorkloadSummary) -> Vec<PodStatusInfo> {
+    let ns = &summary.namespace;
+    let node = &summary.target_node_id;
+    let id = &summary.module_id;
+    let mut pods = if !summary.declared_pods.is_empty() {
+        summary
+            .declared_pods
+            .iter()
+            .map(|(pname, role)| {
+                let (cpu, mem) = match role.as_str() {
+                    "ml" => (260, 540),
+                    "database" => (75, 176),
+                    "cache" => (25, 48),
+                    "worker" => (95, 180),
+                    _ => (120, 210),
+                };
+                PodStatusInfo {
+                    name: format!("{pname}-0"),
+                    namespace: ns.clone(),
+                    layer: "module".into(),
+                    module_id: Some(id.clone()),
+                    node_id: node.clone(),
+                    phase: "Running".into(),
+                    ready: true,
+                    restarts: 0,
+                    cpu_millicores: cpu,
+                    memory_mb: mem,
+                    containers: vec![role.clone()],
+                }
+            })
+            .collect()
+    } else {
+        let specs: Vec<(&str, u64, u64, &str)> = match id.as_str() {
+            "immich" => vec![
+                ("immich-server", 180, 420, "server"),
+                ("immich-machine-learning", 260, 540, "ml"),
+                ("immich-postgres", 80, 192, "postgres"),
+                ("immich-redis", 25, 48, "redis"),
+            ],
+            "nextcloud-office" => vec![
+                ("nextcloud-web", 160, 320, "nextcloud"),
+                ("collabora-online", 220, 460, "collabora"),
+                ("nextcloud-postgres", 70, 160, "postgres"),
+            ],
+            "patron-core" => vec![
+                ("patron-runtime", 120, 180, "patron"),
+                ("patron-postgres", 70, 160, "postgres"),
+            ],
+            "stalwart-mail" => vec![
+                ("stalwart-mail", 85, 190, "stalwart"),
+            ],
+            "authentik" => vec![
+                ("authentik-server", 150, 420, "server"),
+                ("authentik-worker", 110, 260, "worker"),
+                ("authentik-postgres", 60, 140, "postgres"),
+            ],
+            _ => vec![],
+        };
+
+        if specs.is_empty() {
+            vec![PodStatusInfo {
+                name: format!("{id}-web-0"),
+                namespace: ns.clone(),
+                layer: "module".into(),
+                module_id: Some(id.clone()),
+                node_id: node.clone(),
+                phase: "Running".into(),
+                ready: true,
+                restarts: 0,
+                cpu_millicores: 65,
+                memory_mb: 128,
+                containers: vec![id.clone()],
+            }]
+        } else {
+            specs
+                .into_iter()
+                .map(|(pname, cpu, mem, cname)| PodStatusInfo {
+                    name: format!("{pname}-0"),
+                    namespace: ns.clone(),
+                    layer: "module".into(),
+                    module_id: Some(id.clone()),
+                    node_id: node.clone(),
+                    phase: "Running".into(),
+                    ready: true,
+                    restarts: 0,
+                    cpu_millicores: cpu,
+                    memory_mb: mem,
+                    containers: vec![cname.into()],
+                })
+                .collect()
+        }
+    };
+
+    if summary.onboarding_pod_active {
+        let ob_name = summary
+            .onboarding_pod_name
+            .clone()
+            .unwrap_or_else(|| format!("{id}-onboarding"));
+        pods.push(PodStatusInfo {
+            name: format!("{ob_name}-0"),
+            namespace: ns.clone(),
+            layer: "module".into(),
+            module_id: Some(id.clone()),
+            node_id: node.clone(),
+            phase: "Running".into(),
+            ready: true,
+            restarts: 0,
+            cpu_millicores: 15,
+            memory_mb: 32,
+            containers: vec!["onboarding".into()],
+        });
+    }
+    pods
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct DeployOptions {
+    pub skip_onboarding_pod: bool,
+    pub onboarding_webhook_url: Option<String>,
+    pub onboarding_token: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DeployedWorkloadSummary {
     pub module_id: String,
     pub version: String,
@@ -21,6 +277,12 @@ pub struct DeployedWorkloadSummary {
     pub target_node_id: String,
     pub backend: String,
     pub resources_applied: Vec<String>,
+    #[serde(default)]
+    pub declared_pods: Vec<(String, String)>,
+    #[serde(default)]
+    pub onboarding_pod_active: bool,
+    #[serde(default)]
+    pub onboarding_pod_name: Option<String>,
     pub updated_at: DateTime<Utc>,
 }
 
@@ -34,14 +296,34 @@ pub trait ClusterDeployer: Send + Sync {
         target_node_id: &str,
         dns_domain: &str,
     ) -> Result<DeployedWorkloadSummary, String>;
+    async fn deploy_module_with_options(
+        &self,
+        manifest: &BitxuModuleManifest,
+        target_node_id: &str,
+        dns_domain: &str,
+        _opts: &DeployOptions,
+    ) -> Result<DeployedWorkloadSummary, String> {
+        self.deploy_module(manifest, target_node_id, dns_domain).await
+    }
     async fn upgrade_module(
         &self,
         manifest: &BitxuModuleManifest,
         target_node_id: &str,
         dns_domain: &str,
     ) -> Result<DeployedWorkloadSummary, String>;
+    async fn upgrade_module_with_options(
+        &self,
+        manifest: &BitxuModuleManifest,
+        target_node_id: &str,
+        dns_domain: &str,
+        _opts: &DeployOptions,
+    ) -> Result<DeployedWorkloadSummary, String> {
+        self.upgrade_module(manifest, target_node_id, dns_domain).await
+    }
+    async fn stop_onboarding_pod(&self, manifest: &BitxuModuleManifest) -> Result<Vec<String>, String>;
     async fn unmount_module(&self, manifest: &BitxuModuleManifest) -> Result<Vec<String>, String>;
     async fn drain_and_remove_node(&self, node_id: &str) -> Result<Vec<String>, String>;
+    async fn list_pods(&self) -> Result<Vec<PodStatusInfo>, String>;
 }
 
 #[derive(Default)]
@@ -63,7 +345,18 @@ impl ClusterDeployer for SimulatedDeployer {
         &self,
         manifest: &BitxuModuleManifest,
         target_node_id: &str,
+        dns_domain: &str,
+    ) -> Result<DeployedWorkloadSummary, String> {
+        self.deploy_module_with_options(manifest, target_node_id, dns_domain, &DeployOptions::default())
+            .await
+    }
+
+    async fn deploy_module_with_options(
+        &self,
+        manifest: &BitxuModuleManifest,
+        target_node_id: &str,
         _dns_domain: &str,
+        opts: &DeployOptions,
     ) -> Result<DeployedWorkloadSummary, String> {
         let mut resources = vec![
             format!("namespace/{}", manifest.namespace),
@@ -79,6 +372,18 @@ impl ClusterDeployer for SimulatedDeployer {
             resources.push(format!("service/{}", route.service_name));
             resources.push(format!("ingress/{}-{}", manifest.id, route.subdomain));
         }
+        let spawn_onboarding = manifest.setup_wizard.enabled
+            && manifest.setup_wizard.ephemeral_pod
+            && !opts.skip_onboarding_pod;
+        let onboarding_pod_name = if spawn_onboarding {
+            let ob = format!("{}-onboarding", manifest.id);
+            resources.push(format!("deployment/{ob}"));
+            resources.push(format!("service/{ob}"));
+            resources.push(format!("ingress/{ob}"));
+            Some(ob)
+        } else {
+            None
+        };
         let summary = DeployedWorkloadSummary {
             module_id: manifest.id.clone(),
             version: manifest.version.clone(),
@@ -86,9 +391,18 @@ impl ClusterDeployer for SimulatedDeployer {
             target_node_id: target_node_id.into(),
             backend: self.backend_name().into(),
             resources_applied: resources,
+            declared_pods: manifest
+                .pods
+                .iter()
+                .map(|p| (p.name.clone(), p.role.clone()))
+                .collect(),
+            onboarding_pod_active: spawn_onboarding,
+            onboarding_pod_name,
             updated_at: Utc::now(),
         };
-        self.records.write().await.push(summary.clone());
+        let mut guard = self.records.write().await;
+        guard.retain(|r| r.module_id != manifest.id);
+        guard.push(summary.clone());
         Ok(summary)
     }
 
@@ -99,6 +413,30 @@ impl ClusterDeployer for SimulatedDeployer {
         dns_domain: &str,
     ) -> Result<DeployedWorkloadSummary, String> {
         self.deploy_module(manifest, target_node_id, dns_domain).await
+    }
+
+    async fn upgrade_module_with_options(
+        &self,
+        manifest: &BitxuModuleManifest,
+        target_node_id: &str,
+        dns_domain: &str,
+        opts: &DeployOptions,
+    ) -> Result<DeployedWorkloadSummary, String> {
+        self.deploy_module_with_options(manifest, target_node_id, dns_domain, opts)
+            .await
+    }
+
+    async fn stop_onboarding_pod(&self, manifest: &BitxuModuleManifest) -> Result<Vec<String>, String> {
+        let mut guard = self.records.write().await;
+        if let Some(rec) = guard.iter_mut().find(|r| r.module_id == manifest.id) {
+            rec.onboarding_pod_active = false;
+            rec.onboarding_pod_name = None;
+        }
+        Ok(vec![
+            format!("deployment/{}-onboarding (stopped)", manifest.id),
+            format!("service/{}-onboarding (deleted)", manifest.id),
+            format!("ingress/{}-onboarding (deleted)", manifest.id),
+        ])
     }
 
     async fn unmount_module(&self, manifest: &BitxuModuleManifest) -> Result<Vec<String>, String> {
@@ -124,6 +462,106 @@ impl ClusterDeployer for SimulatedDeployer {
 
     async fn drain_and_remove_node(&self, node_id: &str) -> Result<Vec<String>, String> {
         Ok(vec![format!("node/{node_id} (drained+removed)")])
+    }
+
+    async fn list_pods(&self) -> Result<Vec<PodStatusInfo>, String> {
+        let mut pods = vec![
+            PodStatusInfo {
+                name: "bitxu-ctl-0".into(),
+                namespace: "bitxu-system".into(),
+                layer: "system".into(),
+                module_id: None,
+                node_id: "controller".into(),
+                phase: "Running".into(),
+                ready: true,
+                restarts: 0,
+                cpu_millicores: 45,
+                memory_mb: 64,
+                containers: vec!["bitxu-ctl".into()],
+            },
+            PodStatusInfo {
+                name: "bitxu-postgres-0".into(),
+                namespace: "bitxu-system".into(),
+                layer: "system".into(),
+                module_id: None,
+                node_id: "controller".into(),
+                phase: "Running".into(),
+                ready: true,
+                restarts: 0,
+                cpu_millicores: 50,
+                memory_mb: 112,
+                containers: vec!["postgres".into()],
+            },
+            PodStatusInfo {
+                name: "bitxu-paird-0".into(),
+                namespace: "bitxu-system".into(),
+                layer: "system".into(),
+                module_id: None,
+                node_id: "controller".into(),
+                phase: "Running".into(),
+                ready: true,
+                restarts: 0,
+                cpu_millicores: 20,
+                memory_mb: 24,
+                containers: vec!["bitxu-paird".into()],
+            },
+            PodStatusInfo {
+                name: "coredns-local-0".into(),
+                namespace: "bitxu-system".into(),
+                layer: "system".into(),
+                module_id: None,
+                node_id: "controller".into(),
+                phase: "Running".into(),
+                ready: true,
+                restarts: 0,
+                cpu_millicores: 15,
+                memory_mb: 28,
+                containers: vec!["coredns".into()],
+            },
+            PodStatusInfo {
+                name: "victorialogs-0".into(),
+                namespace: "bitxu-system".into(),
+                layer: "system".into(),
+                module_id: None,
+                node_id: "controller".into(),
+                phase: "Running".into(),
+                ready: true,
+                restarts: 0,
+                cpu_millicores: 35,
+                memory_mb: 58,
+                containers: vec!["victorialogs".into()],
+            },
+            PodStatusInfo {
+                name: "fluent-bit-ctrl".into(),
+                namespace: "bitxu-system".into(),
+                layer: "system".into(),
+                module_id: None,
+                node_id: "controller".into(),
+                phase: "Running".into(),
+                ready: true,
+                restarts: 0,
+                cpu_millicores: 12,
+                memory_mb: 22,
+                containers: vec!["fluent-bit".into()],
+            },
+            PodStatusInfo {
+                name: "longhorn-manager-0".into(),
+                namespace: "longhorn-system".into(),
+                layer: "storage".into(),
+                module_id: None,
+                node_id: "controller".into(),
+                phase: "Running".into(),
+                ready: true,
+                restarts: 0,
+                cpu_millicores: 40,
+                memory_mb: 110,
+                containers: vec!["longhorn-manager".into()],
+            },
+        ];
+        for rec in self.records.read().await.iter() {
+            pods.extend(simulated_module_pods(rec));
+        }
+        Ok(pods)
     }
 }
 
@@ -352,6 +790,7 @@ impl K8sApiDeployer {
         manifest: &BitxuModuleManifest,
         target_node_id: &str,
         dns_domain: &str,
+        opts: &DeployOptions,
     ) -> Result<DeployedWorkloadSummary, String> {
         let ns = &manifest.namespace;
         let mut applied = Vec::new();
@@ -364,6 +803,8 @@ impl K8sApiDeployer {
                 "name": ns,
                 "labels": {
                     "bitxu.com/managed-by": "bitxu-ctl",
+                    "bitxu.com/layer": "module",
+                    "bitxu.com/module": manifest.id,
                     "bitxu.com/module-id": manifest.id,
                 }
             }
@@ -463,7 +904,10 @@ impl K8sApiDeployer {
             }],
             "volumes": volumes_json
         });
-        if manifest.hardware_requirements.placement == Placement::DedicatedNode {
+        if matches!(
+            manifest.hardware_requirements.placement,
+            Placement::DedicatedNode | Placement::BaseServer
+        ) {
             pod_spec["nodeSelector"] = json!({ "kubernetes.io/hostname": target_node_id });
         }
 
@@ -476,7 +920,9 @@ impl K8sApiDeployer {
                 "labels": {
                     "app.kubernetes.io/name": manifest.id,
                     "app.kubernetes.io/version": manifest.version,
-                    "bitxu.com/managed-by": "bitxu-ctl"
+                    "bitxu.com/managed-by": "bitxu-ctl",
+                    "bitxu.com/layer": "module",
+                    "bitxu.com/module": manifest.id
                 }
             },
             "spec": {
@@ -486,7 +932,9 @@ impl K8sApiDeployer {
                     "metadata": {
                         "labels": {
                             "app": manifest.id,
-                            "app.kubernetes.io/version": manifest.version
+                            "app.kubernetes.io/version": manifest.version,
+                            "bitxu.com/layer": "module",
+                            "bitxu.com/module": manifest.id
                         }
                     },
                     "spec": pod_spec
@@ -573,6 +1021,155 @@ impl K8sApiDeployer {
             applied.push(format!("ingress/{ingress_name}"));
         }
 
+        // 7. Ephemeral Onboarding Pod + Service + Ingress (if not yet completed)
+        let spawn_onboarding = manifest.setup_wizard.enabled
+            && manifest.setup_wizard.ephemeral_pod
+            && !opts.skip_onboarding_pod;
+        let onboarding_pod_name = if spawn_onboarding {
+            let ob_name = format!("{}-onboarding", manifest.id);
+            let ob_port = manifest.setup_wizard.port.unwrap_or(8081);
+            let ob_image = manifest
+                .setup_wizard
+                .image
+                .clone()
+                .unwrap_or_else(|| image.clone());
+            let mut ob_pod_spec = json!({
+                "containers": [{
+                    "name": ob_name,
+                    "image": ob_image,
+                    "env": [
+                        { "name": "BITXU_MODE", "value": "onboarding" },
+                        { "name": "PORT", "value": ob_port.to_string() },
+                        { "name": "BITXU_MODULE_ID", "value": manifest.id },
+                        {
+                            "name": "BITXU_ONBOARDING_WEBHOOK",
+                            "value": opts.onboarding_webhook_url.clone().unwrap_or_default()
+                        },
+                        {
+                            "name": "BITXU_ONBOARDING_TOKEN",
+                            "value": opts.onboarding_token.clone().unwrap_or_default()
+                        }
+                    ],
+                    "ports": [{ "containerPort": ob_port }],
+                    "readinessProbe": {
+                        "httpGet": {
+                            "path": manifest.setup_wizard.ready_probe,
+                            "port": ob_port
+                        },
+                        "initialDelaySeconds": 1,
+                        "periodSeconds": 3
+                    },
+                    "volumeMounts": volume_mounts_json
+                }],
+                "volumes": volumes_json
+            });
+            if matches!(
+                manifest.hardware_requirements.placement,
+                Placement::DedicatedNode | Placement::BaseServer
+            ) {
+                ob_pod_spec["nodeSelector"] = json!({ "kubernetes.io/hostname": target_node_id });
+            }
+            let ob_deploy = json!({
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "metadata": {
+                    "name": ob_name,
+                    "namespace": ns,
+                    "labels": {
+                        "app.kubernetes.io/name": ob_name,
+                        "bitxu.com/managed-by": "bitxu-ctl",
+                        "bitxu.com/layer": "module",
+                        "bitxu.com/module": manifest.id,
+                        "bitxu.com/role": "onboarding"
+                    }
+                },
+                "spec": {
+                    "replicas": 1,
+                    "selector": { "matchLabels": { "app": ob_name } },
+                    "template": {
+                        "metadata": {
+                            "labels": {
+                                "app": ob_name,
+                                "bitxu.com/layer": "module",
+                                "bitxu.com/module": manifest.id,
+                                "bitxu.com/role": "onboarding"
+                            }
+                        },
+                        "spec": ob_pod_spec
+                    }
+                }
+            });
+            self.apply_resource(
+                &format!("/apis/apps/v1/namespaces/{ns}/deployments"),
+                &format!("/apis/apps/v1/namespaces/{ns}/deployments/{ob_name}"),
+                &ob_deploy,
+                true,
+            )
+            .await?;
+            applied.push(format!("deployment/{ob_name}"));
+
+            let ob_svc = json!({
+                "apiVersion": "v1",
+                "kind": "Service",
+                "metadata": { "name": ob_name, "namespace": ns },
+                "spec": {
+                    "selector": { "app": ob_name },
+                    "ports": [{ "name": "http", "port": ob_port, "targetPort": ob_port }]
+                }
+            });
+            self.apply_resource(
+                &format!("/api/v1/namespaces/{ns}/services"),
+                &format!("/api/v1/namespaces/{ns}/services/{ob_name}"),
+                &ob_svc,
+                true,
+            )
+            .await?;
+            applied.push(format!("service/{ob_name}"));
+
+            let ob_sub = manifest
+                .resolved_onboarding_subdomain()
+                .unwrap_or_else(|| format!("setup-{}", manifest.id));
+            let ob_host = format!("{ob_sub}.{dns_domain}");
+            let mut ob_ing_spec = json!({
+                "rules": [{
+                    "host": ob_host,
+                    "http": {
+                        "paths": [{
+                            "path": "/",
+                            "pathType": "Prefix",
+                            "backend": {
+                                "service": { "name": ob_name, "port": { "number": ob_port } }
+                            }
+                        }]
+                    }
+                }]
+            });
+            let use_tls = manifest.dns_routes.first().map(|r| r.tls).unwrap_or(true);
+            if use_tls {
+                ob_ing_spec["tls"] = json!([{
+                    "hosts": [ob_host],
+                    "secretName": format!("{ob_name}-tls")
+                }]);
+            }
+            let ob_ing = json!({
+                "apiVersion": "networking.k8s.io/v1",
+                "kind": "Ingress",
+                "metadata": { "name": ob_name, "namespace": ns },
+                "spec": ob_ing_spec
+            });
+            self.apply_resource(
+                &format!("/apis/networking.k8s.io/v1/namespaces/{ns}/ingresses"),
+                &format!("/apis/networking.k8s.io/v1/namespaces/{ns}/ingresses/{ob_name}"),
+                &ob_ing,
+                true,
+            )
+            .await?;
+            applied.push(format!("ingress/{ob_name}"));
+            Some(ob_name)
+        } else {
+            None
+        };
+
         Ok(DeployedWorkloadSummary {
             module_id: manifest.id.clone(),
             version: manifest.version.clone(),
@@ -580,6 +1177,13 @@ impl K8sApiDeployer {
             target_node_id: target_node_id.into(),
             backend: self.backend_name().into(),
             resources_applied: applied,
+            declared_pods: manifest
+                .pods
+                .iter()
+                .map(|p| (p.name.clone(), p.role.clone()))
+                .collect(),
+            onboarding_pod_active: spawn_onboarding,
+            onboarding_pod_name,
             updated_at: Utc::now(),
         })
     }
@@ -623,7 +1227,23 @@ impl ClusterDeployer for K8sApiDeployer {
         target_node_id: &str,
         dns_domain: &str,
     ) -> Result<DeployedWorkloadSummary, String> {
-        self.apply_module_workload(manifest, target_node_id, dns_domain)
+        self.apply_module_workload(
+            manifest,
+            target_node_id,
+            dns_domain,
+            &DeployOptions::default(),
+        )
+        .await
+    }
+
+    async fn deploy_module_with_options(
+        &self,
+        manifest: &BitxuModuleManifest,
+        target_node_id: &str,
+        dns_domain: &str,
+        opts: &DeployOptions,
+    ) -> Result<DeployedWorkloadSummary, String> {
+        self.apply_module_workload(manifest, target_node_id, dns_domain, opts)
             .await
     }
 
@@ -633,8 +1253,46 @@ impl ClusterDeployer for K8sApiDeployer {
         target_node_id: &str,
         dns_domain: &str,
     ) -> Result<DeployedWorkloadSummary, String> {
-        self.apply_module_workload(manifest, target_node_id, dns_domain)
+        self.apply_module_workload(
+            manifest,
+            target_node_id,
+            dns_domain,
+            &DeployOptions::default(),
+        )
+        .await
+    }
+
+    async fn upgrade_module_with_options(
+        &self,
+        manifest: &BitxuModuleManifest,
+        target_node_id: &str,
+        dns_domain: &str,
+        opts: &DeployOptions,
+    ) -> Result<DeployedWorkloadSummary, String> {
+        self.apply_module_workload(manifest, target_node_id, dns_domain, opts)
             .await
+    }
+
+    async fn stop_onboarding_pod(&self, manifest: &BitxuModuleManifest) -> Result<Vec<String>, String> {
+        let ns = &manifest.namespace;
+        let ob_name = format!("{}-onboarding", manifest.id);
+        self.delete_resource_ignore_404(&format!(
+            "/apis/networking.k8s.io/v1/namespaces/{ns}/ingresses/{ob_name}"
+        ))
+        .await?;
+        self.delete_resource_ignore_404(&format!(
+            "/api/v1/namespaces/{ns}/services/{ob_name}"
+        ))
+        .await?;
+        self.delete_resource_ignore_404(&format!(
+            "/apis/apps/v1/namespaces/{ns}/deployments/{ob_name}"
+        ))
+        .await?;
+        Ok(vec![
+            format!("ingress/{ob_name} (deleted)"),
+            format!("service/{ob_name} (deleted)"),
+            format!("deployment/{ob_name} (deleted)"),
+        ])
     }
 
     async fn unmount_module(&self, manifest: &BitxuModuleManifest) -> Result<Vec<String>, String> {
@@ -698,6 +1356,33 @@ impl ClusterDeployer for K8sApiDeployer {
         self.delete_resource_ignore_404(&format!("/api/v1/nodes/{node_id}"))
             .await?;
         Ok(vec![format!("node/{node_id} (cordoned+deleted)")])
+    }
+
+    async fn list_pods(&self) -> Result<Vec<PodStatusInfo>, String> {
+        let pods_url = format!("{}/api/v1/pods", self.api_base);
+        let resp = self
+            .apply_auth(self.client.get(&pods_url))
+            .send()
+            .await
+            .map_err(|e| format!("Error K8s GET /api/v1/pods: {e}"))?;
+        if resp.status().as_u16() == 404 {
+            return Ok(Vec::new());
+        }
+        if !resp.status().is_success() {
+            let txt = resp.text().await.unwrap_or_default();
+            return Err(format!("Error K8s GET /api/v1/pods: {txt}"));
+        }
+        let pods_json: Value = resp
+            .json()
+            .await
+            .map_err(|e| format!("JSON invàlid de K8s /api/v1/pods: {e}"))?;
+
+        let metrics_url = format!("{}/apis/metrics.k8s.io/v1beta1/pods", self.api_base);
+        let metrics_json = match self.apply_auth(self.client.get(&metrics_url)).send().await {
+            Ok(mr) if mr.status().is_success() => mr.json::<Value>().await.ok(),
+            _ => None,
+        };
+        Ok(parse_k8s_pods_list(&pods_json, metrics_json.as_ref()))
     }
 }
 
@@ -778,6 +1463,13 @@ impl ClusterDeployer for HelmCliDeployer {
             target_node_id: target_node_id.into(),
             backend: self.backend_name().into(),
             resources_applied: vec![format!("helm-release/{}", manifest.id)],
+            declared_pods: manifest
+                .pods
+                .iter()
+                .map(|p| (p.name.clone(), p.role.clone()))
+                .collect(),
+            onboarding_pod_active: false,
+            onboarding_pod_name: None,
             updated_at: Utc::now(),
         })
     }
@@ -789,6 +1481,11 @@ impl ClusterDeployer for HelmCliDeployer {
         dns_domain: &str,
     ) -> Result<DeployedWorkloadSummary, String> {
         self.deploy_module(manifest, target_node_id, dns_domain).await
+    }
+
+    async fn stop_onboarding_pod(&self, manifest: &BitxuModuleManifest) -> Result<Vec<String>, String> {
+        let ob_name = format!("{}-onboarding", manifest.id);
+        Ok(vec![format!("helm/{ob_name} (stopped)")])
     }
 
     async fn unmount_module(&self, manifest: &BitxuModuleManifest) -> Result<Vec<String>, String> {
@@ -815,6 +1512,24 @@ impl ClusterDeployer for HelmCliDeployer {
 
     async fn drain_and_remove_node(&self, node_id: &str) -> Result<Vec<String>, String> {
         Ok(vec![format!("node/{node_id} (drained)")])
+    }
+
+    async fn list_pods(&self) -> Result<Vec<PodStatusInfo>, String> {
+        let mut cmd = Command::new("kubectl");
+        cmd.args(["get", "pods", "-A", "-o", "json"]);
+        if let Some(ref kc) = self.kubeconfig {
+            cmd.arg("--kubeconfig").arg(kc);
+        }
+        let Ok(out) = cmd.output().await else {
+            return Ok(Vec::new());
+        };
+        if !out.status.success() {
+            return Ok(Vec::new());
+        }
+        let Ok(pods_json) = serde_json::from_slice::<Value>(&out.stdout) else {
+            return Ok(Vec::new());
+        };
+        Ok(parse_k8s_pods_list(&pods_json, None))
     }
 }
 

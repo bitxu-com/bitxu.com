@@ -99,14 +99,75 @@ pub struct LlmGateway {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ChatMessage {
     pub role: String,
+    #[serde(default)]
     pub content: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tool_call_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tool_calls: Option<Value>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+impl ChatMessage {
+    pub fn system(content: impl Into<String>) -> Self {
+        Self {
+            role: "system".into(),
+            content: content.into(),
+            tool_call_id: None,
+            name: None,
+            tool_calls: None,
+        }
+    }
+
+    pub fn user(content: impl Into<String>) -> Self {
+        Self {
+            role: "user".into(),
+            content: content.into(),
+            tool_call_id: None,
+            name: None,
+            tool_calls: None,
+        }
+    }
+
+    pub fn assistant_tool_calls(content: impl Into<String>, tool_calls: Value) -> Self {
+        Self {
+            role: "assistant".into(),
+            content: content.into(),
+            tool_call_id: None,
+            name: None,
+            tool_calls: Some(tool_calls),
+        }
+    }
+
+    pub fn tool_result(
+        tool_call_id: impl Into<String>,
+        name: impl Into<String>,
+        content: impl Into<String>,
+    ) -> Self {
+        Self {
+            role: "tool".into(),
+            content: content.into(),
+            tool_call_id: Some(tool_call_id.into()),
+            name: Some(name.into()),
+            tool_calls: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ChatCompletionRequest {
     #[serde(default)]
     pub model: Option<String>,
     pub messages: Vec<ChatMessage>,
+    #[serde(default)]
+    pub tools: Option<Vec<Value>>,
+    #[serde(default)]
+    pub tool_choice: Option<Value>,
+    #[serde(default)]
+    pub max_tokens: Option<u32>,
+    #[serde(default)]
+    pub temperature: Option<f32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -115,6 +176,14 @@ pub struct GatewayReply {
     pub model: String,
     pub zero_retention: bool,
     pub content: String,
+    #[serde(default)]
+    pub tool_calls: Option<Value>,
+    #[serde(default = "default_stop")]
+    pub finish_reason: String,
+}
+
+fn default_stop() -> String {
+    "stop".into()
 }
 
 impl LlmGateway {
@@ -194,6 +263,35 @@ impl LlmGateway {
         candidates.into_iter().next()
     }
 
+    pub async fn seed_bolt_from_env(&self) {
+        let Ok(ep) = std::env::var("BITXU_BOLT_ENDPOINT") else {
+            return;
+        };
+        if ep.trim().is_empty() {
+            return;
+        }
+        let model = std::env::var("BITXU_BOLT_MODEL")
+            .ok()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| "nemotron-3.5-bolt:e4b".into());
+        let api_key = std::env::var("BITXU_BOLT_API_KEY")
+            .ok()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| "bitxu-local-bolt".into());
+        let _ = self
+            .register_provider(LlmProviderInput {
+                id: "nvidia-bolt".into(),
+                name: "NVIDIA BOLT (Cluster Default)".into(),
+                kind: ProviderKind::LocalCluster,
+                model,
+                endpoint: ep.trim().to_string(),
+                api_key,
+                priority: 1,
+                enabled: true,
+            })
+            .await;
+    }
+
     pub async fn complete_chat(&self, req: &ChatCompletionRequest) -> Result<GatewayReply, String> {
         let Some(provider) = self.select_provider(req.model.as_deref()).await else {
             return Err("Cap proveïdor LLM 0-retention o local configurat i actiu".into());
@@ -206,23 +304,40 @@ impl LlmGateway {
             .map(|m| m.content.as_str())
             .unwrap_or("Hola");
 
-        let content = if provider.endpoint.starts_with("mock://") {
-            format!(
-                "[{} | {}] Resposta sobirana rebuda per a: {}",
-                provider.name, provider.model, last_user
+        let (content, tool_calls, finish_reason) = if provider.endpoint.starts_with("mock://") {
+            (
+                format!(
+                    "[{} | {}] Resposta sobirana rebuda per a: {}",
+                    provider.name, provider.model, last_user
+                ),
+                None,
+                "stop".into(),
             )
         } else {
             let client = reqwest::Client::new();
+            let mut payload = json!({
+                "model": provider.model,
+                "messages": req.messages,
+            });
+            if let Some(ref tools) = req.tools {
+                payload["tools"] = json!(tools);
+            }
+            if let Some(ref tc) = req.tool_choice {
+                payload["tool_choice"] = tc.clone();
+            }
+            if let Some(mt) = req.max_tokens {
+                payload["max_tokens"] = json!(mt);
+            }
+            if let Some(temp) = req.temperature {
+                payload["temperature"] = json!(temp);
+            }
             let resp = client
                 .post(format!(
                     "{}/chat/completions",
                     provider.endpoint.trim_end_matches('/')
                 ))
                 .bearer_auth(&provider.api_key)
-                .json(&json!({
-                    "model": provider.model,
-                    "messages": req.messages,
-                }))
+                .json(&payload)
                 .send()
                 .await
                 .map_err(|e| format!("Error cridant LLM '{}': {e}", provider.id))?;
@@ -230,10 +345,14 @@ impl LlmGateway {
                 .json()
                 .await
                 .map_err(|e| format!("Resposta LLM invàlida: {e}"))?;
-            val["choices"][0]["message"]["content"]
+            let msg = &val["choices"][0]["message"];
+            let c = msg["content"].as_str().unwrap_or("").to_string();
+            let tc = msg.get("tool_calls").cloned().filter(|v| !v.is_null());
+            let fr = val["choices"][0]["finish_reason"]
                 .as_str()
-                .unwrap_or("Resposta buida")
-                .to_string()
+                .unwrap_or(if tc.is_some() { "tool_calls" } else { "stop" })
+                .to_string();
+            (c, tc, fr)
         };
 
         let zero_retention = provider.is_zero_retention();
@@ -242,6 +361,8 @@ impl LlmGateway {
             model: provider.model,
             zero_retention,
             content,
+            tool_calls,
+            finish_reason,
         })
     }
 }
@@ -252,6 +373,7 @@ pub fn router(gateway: LlmGateway) -> Router {
             "/api/llm/providers",
             get(handle_list_providers).post(handle_add_provider),
         )
+        .route("/api/llm/providers/bolt-preset", post(handle_bolt_preset))
         .route("/api/llm/providers/{id}", delete(handle_delete_provider))
         .route("/v1/models", get(handle_v1_models))
         .route("/v1/chat/completions", post(handle_chat_completions))
@@ -299,27 +421,102 @@ async fn handle_v1_models(State(gw): State<LlmGateway>) -> Json<Value> {
     Json(json!({ "object": "list", "data": list }))
 }
 
+#[derive(Debug, Default, Deserialize)]
+struct BoltPresetBody {
+    #[serde(default)]
+    variant: Option<String>,
+    #[serde(default)]
+    endpoint: Option<String>,
+    #[serde(default)]
+    model: Option<String>,
+    #[serde(default)]
+    api_key: Option<String>,
+    #[serde(default)]
+    context_window: Option<u32>,
+}
+
+async fn handle_bolt_preset(
+    State(gw): State<LlmGateway>,
+    Json(body): Json<BoltPresetBody>,
+) -> Response {
+    let variant = body.variant.as_deref().unwrap_or("e4b");
+    let is_74b = variant == "74b" || variant == "74b-a9b";
+    let ctx = body
+        .context_window
+        .unwrap_or(if is_74b { 131072 } else { 65536 })
+        .clamp(8192, 131072);
+    let model = body.model.unwrap_or_else(|| {
+        if is_74b {
+            "nemotron-3.5-bolt:74b-a9b".into()
+        } else {
+            "nemotron-3.5-bolt:e4b".into()
+        }
+    });
+    let endpoint = body
+        .endpoint
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| "http://bolt.bitxu.home:11434/v1".into());
+    let api_key = body
+        .api_key
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| "bitxu-local-bolt".into());
+    let input = LlmProviderInput {
+        id: "nvidia-bolt".into(),
+        name: "NVIDIA BOLT (Cluster Default)".into(),
+        kind: ProviderKind::LocalCluster,
+        model,
+        endpoint,
+        api_key,
+        priority: 1,
+        enabled: true,
+    };
+    match gw.register_provider(input).await {
+        Ok(p) => (
+            StatusCode::CREATED,
+            Json(json!({
+                "provider": p,
+                "context_window": ctx,
+                "kv_cache_type": "q8_0",
+                "quantization": if is_74b { "Q4_K_M" } else { "UD-Q3_K_XL" },
+                "max_memory_mb": if is_74b { 24576 } else { 6144 },
+                "openai_endpoints": {
+                    "models": "/v1/models",
+                    "chat_completions": "/v1/chat/completions"
+                }
+            })),
+        )
+            .into_response(),
+        Err(e) => (StatusCode::UNPROCESSABLE_ENTITY, Json(json!({ "error": e }))).into_response(),
+    }
+}
+
 async fn handle_chat_completions(
     State(gw): State<LlmGateway>,
     Json(req): Json<ChatCompletionRequest>,
 ) -> Response {
     match gw.complete_chat(&req).await {
-        Ok(rep) => (
-            StatusCode::OK,
-            Json(json!({
-                "id": "bitxu-chat-1",
-                "object": "chat.completion",
-                "model": rep.model,
-                "provider_id": rep.provider_id,
-                "zero_retention": rep.zero_retention,
-                "choices": [{
-                    "index": 0,
-                    "message": { "role": "assistant", "content": rep.content },
-                    "finish_reason": "stop"
-                }]
-            })),
-        )
-            .into_response(),
+        Ok(rep) => {
+            let mut message = json!({ "role": "assistant", "content": rep.content });
+            if let Some(tc) = rep.tool_calls {
+                message["tool_calls"] = tc;
+            }
+            (
+                StatusCode::OK,
+                Json(json!({
+                    "id": "bitxu-chat-1",
+                    "object": "chat.completion",
+                    "model": rep.model,
+                    "provider_id": rep.provider_id,
+                    "zero_retention": rep.zero_retention,
+                    "choices": [{
+                        "index": 0,
+                        "message": message,
+                        "finish_reason": rep.finish_reason
+                    }]
+                })),
+            )
+                .into_response()
+        }
         Err(e) => (StatusCode::BAD_GATEWAY, Json(json!({ "error": e }))).into_response(),
     }
 }
@@ -379,14 +576,48 @@ mod tests {
         let reply = gw
             .complete_chat(&ChatCompletionRequest {
                 model: None,
-                messages: vec![ChatMessage {
-                    role: "user".into(),
-                    content: "Estat del clúster?".into(),
-                }],
+                messages: vec![ChatMessage::user("Estat del clúster?")],
+                tools: None,
+                tool_choice: None,
+                max_tokens: None,
+                temperature: None,
             })
             .await
             .unwrap();
         assert_eq!(reply.provider_id, "local-npu");
         assert!(reply.zero_retention);
+
+        // Register NVIDIA BOLT preset with priority 1 (takes precedence as LocalCluster default)
+        let app = router(gw.clone());
+        use axum::body::Body;
+        use axum::http::Request;
+        use tower::ServiceExt;
+        let resp = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/llm/providers/bolt-preset")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({ "variant": "e4b", "endpoint": "mock://bolt" }).to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::CREATED);
+        let bolt_rep = gw
+            .complete_chat(&ChatCompletionRequest {
+                model: None,
+                messages: vec![ChatMessage::user("Multi-cluster status")],
+                tools: None,
+                tool_choice: None,
+                max_tokens: None,
+                temperature: None,
+            })
+            .await
+            .unwrap();
+        assert_eq!(bolt_rep.provider_id, "nvidia-bolt");
+        assert_eq!(bolt_rep.model, "nemotron-3.5-bolt:e4b");
     }
 }

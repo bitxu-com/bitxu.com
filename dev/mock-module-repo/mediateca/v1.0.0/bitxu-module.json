@@ -1,23 +1,49 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "1.2",
   "id": "mediateca",
   "name": "Mediateca Sobirana",
   "description": "Propietat legal i reproducció moderna de música, pel·lícules, sèries i fotos pròpies en qualsevol lloc.",
   "version": "1.0.0",
   "vendor": "Bitxu Labs",
   "namespace": "mod-mediateca",
-  "repo_url": "http://127.0.0.1:18090/mediateca",
-  "changelog_url": "http://127.0.0.1:18090/mediateca/CHANGELOG.md",
+  "github_repo": "bitxu-com/bitxu-mod-mediateca",
+  "repo_url": "https://raw.githubusercontent.com/bitxu-com/bitxu-mod-mediateca/main",
+  "changelog_url": "https://raw.githubusercontent.com/bitxu-com/bitxu-mod-mediateca/main/CHANGELOG.md",
   "hardware_requirements": {
     "min_cpu_cores": 1.0,
     "min_ram_mb": 512,
     "min_disk_gb": 20.0,
-    "supported_arches": ["arm64", "amd64"],
-    "placement": "dedicated_node"
+    "supported_arches": [
+      "arm64",
+      "amd64"
+    ],
+    "placement": "base_server"
   },
   "chart": {
-    "reference": "oci://registry.bitxu.local/modules/mediateca:1.0.0",
+    "reference": "ghcr.io/bitxu-com/bitxu-mod-mediateca:1.0.0",
     "sha256": "4444444444444444444444444444444444444444444444444444444444444444"
+  },
+  "pods": [
+    {
+      "name": "mediateca-web",
+      "role": "server",
+      "image": "ghcr.io/bitxu-com/bitxu-mod-mediateca:1.0.0",
+      "repo_url": "https://github.com/bitxu-com/bitxu-mod-mediateca",
+      "update_channel": "stable"
+    }
+  ],
+  "marketplace": {
+    "summary": "Reproductor i indexador lleuger per a música, pel·lícules, sèries i fotos pròpies.",
+    "icon": "media",
+    "tags": [
+      "media",
+      "llar",
+      "base-server",
+      "template"
+    ],
+    "homepage_url": "https://bitxu.com",
+    "source_repo": "https://github.com/bitxu-com/bitxu-mod-mediateca",
+    "verified": true
   },
   "dns_routes": [
     {
@@ -31,12 +57,19 @@
     "enabled": true,
     "path": "/setup",
     "ready_probe": "/healthz",
-    "completion_endpoint": "/api/setup/status"
+    "completion_endpoint": "/api/modules/mediateca/onboarding/complete",
+    "ephemeral_pod": true,
+    "image": "ghcr.io/bitxu-com/bitxu-mod-mediateca:1.0.0",
+    "subdomain": "setup-mediateca",
+    "port": 8081,
+    "webhook_callback": "/api/modules/mediateca/onboarding/complete"
   },
   "identity": {
     "needs_sso": true,
     "oidc_client": "mediateca",
-    "ldap_groups": ["bitxu-media"]
+    "ldap_groups": [
+      "bitxu-media"
+    ]
   },
   "storage": {
     "volumes": [
@@ -44,9 +77,54 @@
         "name": "data",
         "storage_class": "bitxu-pool",
         "size_gb": 20.0,
-        "mount_path": "/data"
+        "mount_path": "/data",
+        "filesystem_name": "mediateca-media",
+        "backupable": true
       }
     ]
   },
-  "provides_mcp": true
+  "provides_mcp": true,
+  "mcp": {
+    "enabled": true,
+    "transport": "jsonrpc_http",
+    "path": "/mcp",
+    "service_name": "mediateca-web",
+    "port": 8080,
+    "auth_mode": "mesh_token",
+    "capabilities": ["media", "library", "search"],
+    "health_tool": "mediateca_health",
+    "default_tools": [
+      {
+        "name": "mediateca_health",
+        "description": "Comprova la salut de la biblioteca multimèdia i onboarding",
+        "mutating": false,
+        "risk_level": "read"
+      },
+      {
+        "name": "list_media_items",
+        "description": "Llista els fitxers de música, pel·lícules, sèries i fotos",
+        "mutating": false,
+        "risk_level": "read"
+      },
+      {
+        "name": "add_media_item",
+        "description": "Afegeix un element multimèdia amb origen legal",
+        "mutating": true,
+        "risk_level": "write"
+      }
+    ]
+  },
+  "category": "media",
+  "replaces": [
+    "Spotify (biblioteca pròpia)",
+    "Google Drive multimèdia"
+  ],
+  "backup": {
+    "filesystem_name": "mediateca-media",
+    "paths": [
+      "/data"
+    ],
+    "supports_online_snapshot": true,
+    "default_enabled": true
+  }
 }

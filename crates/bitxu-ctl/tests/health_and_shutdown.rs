@@ -136,7 +136,10 @@ async fn detects_unmounted_node_via_health_check_and_executes_graceful_shutdown(
     assert_eq!(shut["state"], json!(NodeState::Shutdown));
     assert_eq!(shut["os_poweroff_issued"], json!(true));
     assert_eq!(shut["unmounted_modules"][0]["module_id"], json!("mediateca"));
-    assert_eq!(shut["removed_dns_records"], json!(["media.bitxu.localhost"]));
+    assert_eq!(
+        shut["removed_dns_records"],
+        json!(["media.bitxu.localhost", "setup-mediateca.bitxu.localhost"])
+    );
     assert_eq!(shut["cluster_summary"]["nodes_total"], json!(1));
     assert_eq!(shut["cluster_summary"]["total_ram_mb"], json!(2048));
 

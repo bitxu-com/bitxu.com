@@ -1,0 +1,75 @@
+# Embedded Autonomous Cluster Agent (`bitxu-agent`)
+# Executat al node controlador dins `bitxu-system` (512 MiB límit dins del pressupost 12 GB).
+# Orquestra el servidor MCP base `bitxu-os-core` i tots els MCPs auto-registrats dels mòduls i malla
+# mitjançant NVIDIA BOLT (API OpenAI `/v1/chat/completions` + `tool_calls`).
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bitxu-agent
+  namespace: bitxu-system
+  labels:
+    app: bitxu-agent
+    app.kubernetes.io/part-of: bitxu-system
+    bitxu.com/layer: system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bitxu-agent
+  template:
+    metadata:
+      labels:
+        app: bitxu-agent
+        bitxu.com/layer: system
+    spec:
+      nodeSelector:
+        node-role.kubernetes.io/control-plane: "true"
+      containers:
+        - name: bitxu-agent
+          image: ghcr.io/bitxu-com/bitxu-agent:0.1.0
+          ports:
+            - name: http
+              containerPort: 8090
+          env:
+            - name: BITXU_BOLT_ENDPOINT
+              value: "http://bitxu-bolt.bitxu-system.svc.cluster.local:11434/v1"
+            - name: BITXU_BOLT_MODEL
+              value: "nemotron-3.5-bolt:e4b"
+            - name: BITXU_OS_MCP_URL
+              value: "http://bitxu-ctl.bitxu-system.svc.cluster.local:8080/mcp"
+            - name: BITXU_MCP_REGISTRY_URL
+              value: "http://bitxu-ctl.bitxu-system.svc.cluster.local:8080/api/agent/mcp-registry"
+            - name: BITXU_AGENT_AUTO_DISCOVER
+              value: "true"
+            - name: BITXU_AGENT_APPROVE_DESTRUCTIVE
+              value: "false"
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8090
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "128Mi"
+            limits:
+              cpu: "1000m"
+              memory: "512Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bitxu-agent
+  namespace: bitxu-system
+  labels:
+    app: bitxu-agent
+    bitxu.com/layer: system
+spec:
+  selector:
+    app: bitxu-agent
+  ports:
+    - name: http
+      port: 8090
+      targetPort: 8090

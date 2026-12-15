@@ -8,6 +8,7 @@ license.workspace = true
 async-trait.workspace = true
 axum.workspace = true
 bitxu-core = { path = "../bitxu-core" }
+chrono.workspace = true
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -20,4 +21,3 @@ tracing-subscriber.workspace = true
 zbus = { version = "5", default-features = false, features = ["tokio"] }
 
 [dev-dependencies]
-chrono.workspace = true

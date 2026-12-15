@@ -1,0 +1,12 @@
+[Unit]
+Description=Bitxu OS Stackable Node First Boot Marker
+ConditionPathExists=!/etc/bitxu/.firstboot-done
+After=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/bitxu-firstboot.sh
+
+[Install]
+WantedBy=multi-user.target

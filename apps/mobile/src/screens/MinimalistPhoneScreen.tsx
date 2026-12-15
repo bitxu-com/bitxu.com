@@ -11,8 +11,7 @@ import { Dictionary } from '../i18n';
 import {
   AgentConnectorItem,
   BitxuControllerClient,
-  MediaItemRecord,
-  SubscriptionSourceRecord,
+  InstalledAppItem,
 } from '../services/api';
 import { radius } from '../theme';
 
@@ -34,19 +33,16 @@ export const MinimalistPhoneScreen: React.FC<MinimalistPhoneScreenProps> = ({
   const [reply, setReply] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [connectors, setConnectors] = useState<AgentConnectorItem[]>([]);
-  const [media, setMedia] = useState<MediaItemRecord[]>([]);
-  const [subs, setSubs] = useState<SubscriptionSourceRecord[]>([]);
+  const [installedApps, setInstalledApps] = useState<InstalledAppItem[]>([]);
 
   const loadData = useCallback(async () => {
     try {
-      const [cRes, mRes, sRes] = await Promise.all([
+      const [cRes, aRes] = await Promise.all([
         client.listAgentConnectors(),
-        client.listMedia(),
-        client.listSubscriptions(),
+        client.listInstalledApps(),
       ]);
       setConnectors(cRes.connectors);
-      setMedia(mRes.items);
-      setSubs(sRes.subscriptions);
+      setInstalledApps(aRes.apps);
     } catch {
       // Keep minimalist UI responsive offline
     }
@@ -72,6 +68,11 @@ export const MinimalistPhoneScreen: React.FC<MinimalistPhoneScreenProps> = ({
 
   const smtpConn = connectors.find((c) => c.id === 'smtp');
   const msgConns = connectors.filter((c) => c.kind === 'messaging');
+  const contentApps = installedApps.filter((a) =>
+    ['mediateca', 'subscripcions', 'immich', 'jellyfin', 'navidrome', 'kiosko'].includes(a.id) ||
+    a.category === 'media',
+  );
+  const displayApps = contentApps.length > 0 ? contentApps : installedApps;
 
   return (
     <View style={styles.phoneShell}>
@@ -129,7 +130,7 @@ export const MinimalistPhoneScreen: React.FC<MinimalistPhoneScreenProps> = ({
         <View style={styles.card}>
           <Text style={styles.cardTitle}>{t.phoneMailTab} (SMTP)</Text>
           <Text style={styles.muted}>
-            {smtpConn ? `${smtpConn.status.toUpperCase()} · ${smtpConn.endpoint}` : 'SMTP no configurat'}
+            {smtpConn ? `${smtpConn.status.toUpperCase()} · ${smtpConn.endpoint}` : 'SMTP unpaired'}
           </Text>
         </View>
       )}
@@ -151,26 +152,21 @@ export const MinimalistPhoneScreen: React.FC<MinimalistPhoneScreenProps> = ({
       {tab === 'media' && (
         <View style={styles.card}>
           <Text style={styles.cardTitle}>{t.phoneMediaTab}</Text>
-          <Text style={styles.muted}>Media: {media.length} · Feeds: {subs.length}</Text>
-          {subs.map((s) => (
-            <View key={s.id} style={styles.row}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.bold}>{s.title}</Text>
-                <Text style={styles.muted}>
-                  {s.kind} · {s.downloaded_items.length} offline
-                </Text>
+          {displayApps.length === 0 ? (
+            <Text style={styles.muted}>{t.phoneNoAppsHint}</Text>
+          ) : (
+            displayApps.map((app) => (
+              <View key={app.id} style={styles.row}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.bold}>{app.name}</Text>
+                  <Text style={styles.muted}>
+                    {app.namespace} · {app.pods_running}/{app.pods_total} pods
+                    {app.app_url ? ` · ${app.app_url}` : ''}
+                  </Text>
+                </View>
               </View>
-              <TouchableOpacity
-                style={styles.miniBtn}
-                onPress={async () => {
-                  await client.downloadSubscription(s.id);
-                  await loadData();
-                }}
-              >
-                <Text style={styles.miniBtnText}>{t.downloadFeedBtn}</Text>
-              </TouchableOpacity>
-            </View>
-          ))}
+            ))
+          )}
         </View>
       )}
     </View>
@@ -250,11 +246,4 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     gap: 8,
   },
-  miniBtn: {
-    backgroundColor: '#1E293B',
-    borderRadius: radius.sm,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  miniBtnText: { color: '#F59E0B', fontSize: 11, fontWeight: '700' },
 });

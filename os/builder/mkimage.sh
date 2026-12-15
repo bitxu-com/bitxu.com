@@ -21,13 +21,13 @@ case "$ROLE" in
   controller)
     IMG_NAME="bitxu-os-controller-arm64.img"
     SYSTEMD_DIR="$ROOT_DIR/os/bitxu-os-controller/systemd"
-    UNITS=("bitxu-paird.service" "bitxu-ctl.service")
+    UNITS=("bitxu-firstboot.service" "bitxu-paird.service" "bitxu-ctl.service")
     K3S_ROLE="server"
     ;;
   node)
     IMG_NAME="bitxu-os-node-arm64.img"
     SYSTEMD_DIR="$ROOT_DIR/os/bitxu-os-node/systemd"
-    UNITS=("bitxu-paird-node.service")
+    UNITS=("bitxu-firstboot.service" "bitxu-paird-node.service")
     K3S_ROLE="agent"
     ;;
   *)
@@ -66,7 +66,7 @@ mount "${LOOP_DEV}p1" "$WORK_DIR/mnt/boot/firmware"
 debootstrap --arch=arm64 --include=systemd,systemd-sysv,bluez,network-manager,avahi-daemon,curl,ca-certificates,open-iscsi,nfs-common bookworm "$WORK_DIR/mnt" http://deb.debian.org/debian
 
 echo "bitxu-$ROLE" > "$WORK_DIR/mnt/etc/hostname"
-mkdir -p "$WORK_DIR/mnt/usr/local/bin" "$WORK_DIR/mnt/var/lib/bitxu/certs" "$WORK_DIR/mnt/etc/systemd/system/multi-user.target.wants" "$WORK_DIR/mnt/etc/bitxu"
+mkdir -p "$WORK_DIR/mnt/usr/local/bin" "$WORK_DIR/mnt/var/lib/bitxu/certs" "$WORK_DIR/mnt/var/lib/bitxu/state/onboarding" "$WORK_DIR/mnt/var/lib/bitxu/backups" "$WORK_DIR/mnt/etc/systemd/system/multi-user.target.wants" "$WORK_DIR/mnt/etc/bitxu"
 cp "$BIN_DIR/bitxu-paird" "$WORK_DIR/mnt/usr/local/bin/bitxu-paird"
 chmod +x "$WORK_DIR/mnt/usr/local/bin/bitxu-paird"
 
@@ -74,6 +74,9 @@ if [[ "$ROLE" == "controller" ]]; then
   cp "$BIN_DIR/bitxu-ctl" "$WORK_DIR/mnt/usr/local/bin/bitxu-ctl"
   chmod +x "$WORK_DIR/mnt/usr/local/bin/bitxu-ctl"
   cp "$ROOT_DIR/os/k8s/longhorn-storage.yaml" "$WORK_DIR/mnt/etc/bitxu/longhorn-storage.yaml"
+  cp "$ROOT_DIR/os/k8s/core-postgres.yaml" "$WORK_DIR/mnt/etc/bitxu/core-postgres.yaml"
+  cp "$ROOT_DIR/os/k8s/backup-longhorn.yaml" "$WORK_DIR/mnt/etc/bitxu/backup-longhorn.yaml"
+  cp "$ROOT_DIR/os/k8s/observability-logging.yaml" "$WORK_DIR/mnt/etc/bitxu/observability-logging.yaml"
 fi
 
 for unit in "${UNITS[@]}"; do
@@ -88,6 +91,9 @@ if ! command -v k3s >/dev/null 2>&1; then
   if [[ "$K3S_ROLE" == "server" ]]; then
     curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="server --write-kubeconfig-mode=644" sh -
     kubectl apply -f /etc/bitxu/longhorn-storage.yaml || true
+    kubectl apply -f /etc/bitxu/core-postgres.yaml || true
+    kubectl apply -f /etc/bitxu/backup-longhorn.yaml || true
+    kubectl apply -f /etc/bitxu/observability-logging.yaml || true
   fi
 fi
 touch /etc/bitxu/.firstboot-done

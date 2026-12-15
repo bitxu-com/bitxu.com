@@ -1,6 +1,7 @@
 pub mod agent;
 pub mod connectors;
 pub mod gateway;
+pub mod registry;
 
 use axum::Router;
 
@@ -8,6 +9,7 @@ use axum::Router;
 pub struct AiState {
     pub gateway: gateway::LlmGateway,
     pub agent: agent::SovereignAgentState,
+    pub registry: registry::McpRegistry,
 }
 
 pub fn router(state: AiState) -> Router {

@@ -1,29 +1,52 @@
+pub mod agent_orchestrator;
 pub mod auth;
+pub mod backup;
+pub mod catalog;
 pub mod deployer;
 pub mod identity;
+pub mod marketplace;
+pub mod observability;
 pub mod storage;
 pub mod tls;
 pub mod ui;
+pub mod updater;
 
 use crate::auth::{issue_jwt, verify_jwt};
-use crate::deployer::{ClusterDeployer, DeployedWorkloadSummary, SimulatedDeployer};
+use crate::backup::{
+    BackupEngineError, CreateBackupTargetRequest, CreateMeshClusterRequest,
+    MeshReplicationUpdateRequest, UpsertAppBackupPolicyRequest,
+};
+use crate::catalog::{load_catalog_modules, load_catalog_packs};
+use crate::deployer::{
+    classify_namespace_layer, ClusterDeployer, DeployOptions, DeployedWorkloadSummary,
+    PodStatusInfo, SimulatedDeployer,
+};
 use crate::identity::{
     CreateUserRequest, IdentityDirectory, IdentityError, SimulatedDirectory,
 };
-use crate::storage::BitxuStore;
+use crate::marketplace::MarketplaceState;
+use crate::observability::{ClusterLogEntry, ClusterLogStore, LogQuery};
+use crate::storage::{
+    has_module_onboarding_sentinel, has_server_bootstrap_sentinel,
+    module_onboarding_sentinel_path, read_server_bootstrap_sentinel,
+    write_module_onboarding_sentinel, write_server_bootstrap_sentinel, BitxuStore,
+    ModuleOnboardingSentinel, ServerBootstrapSentinel,
+};
 use crate::tls::{load_or_generate_local_ca, LocalCaBundle};
+use crate::updater::{check_single_module_update, resolve_update_candidate_manifest};
 use axum::{
+    body::Bytes,
     extract::{Path, Query, Request, State},
     http::{header, HeaderMap, HeaderValue, Method, StatusCode},
     middleware::{self, Next},
     response::{Html, IntoResponse, Response},
-    routing::{delete, get, post},
+    routing::{delete, get, post, put},
     Json, Router,
 };
 use bitxu_ai::agent::AgentConnector;
 use bitxu_ai::gateway::LlmProviderInput;
+use bitxu_ai::registry::{RegisteredMcpServer, RegisteredMcpTool};
 use bitxu_ai::AiState;
-use bitxu_apps::AppsState;
 use bitxu_core::audit::{
     verify_pairing_audit_log, NewAuditEvent, PairingAuditEvent, PairingAuditLog, PairingEventType,
 };
@@ -83,11 +106,30 @@ pub struct DnsRecordEntry {
     pub tls: bool,
 }
 
+#[derive(Debug, Clone)]
+struct PreparedModuleOnboarding {
+    deploy_opts: DeployOptions,
+    setup_wizard_url: Option<String>,
+    onboarding_dns: Option<DnsRecordEntry>,
+    onboarding_token: Option<String>,
+    onboarding_completed: bool,
+    onboarding_pod_active: bool,
+    sentinel_path: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct InstalledModuleRecord {
     pub manifest: BitxuModuleManifest,
     pub target_node_id: String,
     pub setup_wizard_url: Option<String>,
+    #[serde(default)]
+    pub onboarding_completed: bool,
+    #[serde(default)]
+    pub onboarding_pod_active: bool,
+    #[serde(default)]
+    pub onboarding_token: Option<String>,
+    #[serde(default)]
+    pub onboarding_sentinel_path: Option<String>,
 }
 
 pub struct ControllerInner {
@@ -130,10 +172,13 @@ pub struct ControllerAppState {
     pub deployer: Arc<dyn ClusterDeployer>,
     pub identity: Arc<dyn IdentityDirectory>,
     pub audit_log: Arc<PairingAuditLog>,
-    pub apps: AppsState,
+    pub logs: Arc<ClusterLogStore>,
+    pub marketplace: MarketplaceState,
+    pub backups: Arc<backup::BackupManager>,
     pub ai: AiState,
     pub sync: SyncState,
     pub store: Option<Arc<BitxuStore>>,
+    pub state_dir: Option<PathBuf>,
     pub auth_required: bool,
     pub jwt_secret: Vec<u8>,
     pub ca_bundle: Arc<LocalCaBundle>,
@@ -240,6 +285,10 @@ impl ControllerAppState {
             })
             .unwrap_or_else(|| b"bitxu-dev-ephemeral-jwt-secret-key".to_vec());
 
+        let ai = AiState::default();
+        ai.registry
+            .try_init_os_core_tools(agent_orchestrator::registered_os_core_tools());
+
         Self {
             instance_id: instance_id.clone(),
             profile,
@@ -249,10 +298,13 @@ impl ControllerAppState {
             deployer,
             identity,
             audit_log: Arc::new(PairingAuditLog::in_memory()),
-            apps: AppsState::default(),
-            ai: AiState::default(),
+            logs: Arc::new(ClusterLogStore::from_env()),
+            marketplace: MarketplaceState::from_env(),
+            backups: Arc::new(backup::BackupManager::from_env()),
+            ai,
             sync: SyncState::new(instance_id, profile),
             store: None,
+            state_dir: None,
             auth_required: false,
             jwt_secret,
             ca_bundle,
@@ -271,10 +323,53 @@ impl ControllerAppState {
         Ok(self)
     }
 
+    pub fn effective_state_dir(&self) -> Option<&std::path::Path> {
+        self.state_dir
+            .as_deref()
+            .or_else(|| self.store.as_deref().and_then(|s| s.state_dir()))
+    }
+
+    async fn apply_bootstrap_sentinel_if_present(&self) {
+        let Some(dir) = self.effective_state_dir() else {
+            return;
+        };
+        if let Some(sent) = read_server_bootstrap_sentinel(dir) {
+            let mut guard = self.inner.write().await;
+            guard.setup_completed = true;
+            guard.claim_token = None;
+            guard.server_name = sent.server_name;
+            guard.local_domain = sent.local_domain;
+            if let Some(ssid) = sent.wifi_ssid {
+                if guard.controller_fsm.state == ControllerState::UnprovisionedBle {
+                    guard.controller_fsm.restore_wifi_ready(WifiCredentials {
+                        ssid,
+                        password: String::new(),
+                    });
+                }
+            }
+        }
+    }
+
+    pub async fn with_state_dir(mut self, state_dir: PathBuf) -> Self {
+        let _ = std::fs::create_dir_all(state_dir.join("onboarding"));
+        self.backups = Arc::new(backup::BackupManager::from_env_with_state_dir(&state_dir));
+        self.state_dir = Some(state_dir);
+        self.apply_bootstrap_sentinel_if_present().await;
+        self
+    }
+
     pub async fn with_store(mut self, store: Arc<BitxuStore>) -> Result<Self, String> {
-        self.jwt_secret = store.get_or_create_jwt_secret()?;
+        self.jwt_secret = store.get_or_create_jwt_secret().await?;
+        if self.state_dir.is_none() {
+            if let Some(dir) = store.state_dir() {
+                let _ = std::fs::create_dir_all(dir.join("onboarding"));
+                self.backups = Arc::new(backup::BackupManager::from_env_with_state_dir(dir));
+                self.state_dir = Some(dir.to_path_buf());
+            }
+        }
         self.store = Some(store);
         self.restore_from_store().await?;
+        self.apply_bootstrap_sentinel_if_present().await;
         Ok(self)
     }
 
@@ -299,31 +394,41 @@ impl ControllerAppState {
             }
         };
         if let Ok(val) = serde_json::to_value(&snap) {
-            let _ = store.set_kv_json("controller", &val);
+            let _ = store.set_kv_json("controller", &val).await;
         }
         if let Ok(sync_val) = self.sync.export_snapshot().await {
-            let _ = store.set_kv_json("sync", &sync_val);
+            let _ = store.set_kv_json("sync", &sync_val).await;
         }
-        let apps_val = self.apps.export_snapshot().await;
-        let _ = store.set_kv_json("apps", &apps_val);
 
         let (allow_non_zr, providers) = self.ai.gateway.export_state().await;
-        let _ = store.set_encrypted_json(
-            "llm_providers",
-            &json!({
-                "allow_non_zero_retention": allow_non_zr,
-                "providers": providers,
-            }),
-        );
+        let _ = store
+            .set_encrypted_json(
+                "llm_providers",
+                &json!({
+                    "allow_non_zero_retention": allow_non_zr,
+                    "providers": providers,
+                }),
+            )
+            .await;
         let connectors = self.ai.agent.export_connectors().await;
-        let _ = store.set_encrypted_json("agent_connectors", &json!({ "connectors": connectors }));
+        let _ = store
+            .set_encrypted_json("agent_connectors", &json!({ "connectors": connectors }))
+            .await;
+        let mcp_snap = self.ai.registry.export_snapshot().await;
+        let _ = store.set_encrypted_json("mcp_registry", &mcp_snap).await;
+        let mp_snap = self.marketplace.export_snapshot().await;
+        let _ = store.set_kv_json("marketplace_github", &mp_snap).await;
+        let bk_targets = self.backups.export_targets_secret().await;
+        let _ = store.set_encrypted_json("backup_targets", &bk_targets).await;
+        let bk_policies = self.backups.export_policies_and_history().await;
+        let _ = store.set_kv_json("backup_policies", &bk_policies).await;
     }
 
     pub async fn restore_from_store(&self) -> Result<(), String> {
         let Some(ref store) = self.store else {
             return Ok(());
         };
-        if let Some(ctrl_val) = store.get_kv_json("controller")? {
+        if let Some(ctrl_val) = store.get_kv_json("controller").await? {
             let snap: PersistedControllerState =
                 serde_json::from_value(ctrl_val).map_err(|e| e.to_string())?;
             let mut guard = self.inner.write().await;
@@ -363,13 +468,10 @@ impl ControllerAppState {
             guard.workloads = snap.workloads;
             guard.dns_records = snap.dns_records;
         }
-        if let Some(sync_val) = store.get_kv_json("sync")? {
+        if let Some(sync_val) = store.get_kv_json("sync").await? {
             self.sync.import_snapshot(&sync_val).await?;
         }
-        if let Some(apps_val) = store.get_kv_json("apps")? {
-            self.apps.import_snapshot(&apps_val).await?;
-        }
-        if let Some(llm_val) = store.get_encrypted_json("llm_providers")? {
+        if let Some(llm_val) = store.get_encrypted_json("llm_providers").await? {
             let allow_nz = llm_val
                 .get("allow_non_zero_retention")
                 .and_then(Value::as_bool)
@@ -381,7 +483,7 @@ impl ControllerAppState {
                 .unwrap_or_default();
             self.ai.gateway.import_state(allow_nz, providers).await;
         }
-        if let Some(conn_val) = store.get_encrypted_json("agent_connectors")? {
+        if let Some(conn_val) = store.get_encrypted_json("agent_connectors").await? {
             let connectors: Vec<AgentConnector> = conn_val
                 .get("connectors")
                 .cloned()
@@ -390,6 +492,20 @@ impl ControllerAppState {
             if !connectors.is_empty() {
                 self.ai.agent.import_connectors(connectors).await;
             }
+        }
+        if let Some(mcp_val) = store.get_encrypted_json("mcp_registry").await? {
+            self.ai.registry.import_snapshot(&mcp_val).await?;
+        }
+        if let Some(mp_val) = store.get_kv_json("marketplace_github").await? {
+            self.marketplace.import_snapshot(&mp_val).await?;
+        }
+        if let Some(bk_targets) = store.get_encrypted_json("backup_targets").await? {
+            self.backups.import_targets_secret(&bk_targets).await?;
+        }
+        if let Some(bk_policies) = store.get_kv_json("backup_policies").await? {
+            self.backups
+                .import_policies_and_history(&bk_policies)
+                .await?;
         }
         Ok(())
     }
@@ -489,17 +605,190 @@ impl ControllerAppState {
         let _ = self.audit_log.append(NewAuditEvent {
             trace_id: "pairing-ctrl".into(),
             component: "controller".into(),
-            peer_id: ctrl_id,
+            peer_id: ctrl_id.clone(),
             event_type: PairingEventType::ControllerClusterReady,
             state_before: Some("CONNECTING_WIFI".into()),
             state_after: Some("READY".into()),
             details: json!({ "deploy_backend": self.deployer.backend_name() }),
         });
+        self.logs
+            .log_system(
+                "bitxu-system",
+                "bitxu-paird-0",
+                "bitxu-paird",
+                &ctrl_id,
+                "INFO",
+                format!(
+                    "Controlador connectat a Wi-Fi '{}' i clúster K3s READY (deploy={})",
+                    ssid_log.as_deref().unwrap_or("uplink"),
+                    self.deployer.backend_name()
+                ),
+            )
+            .await;
 
         Ok(json!({
             "controller_state": final_state,
             "wifi_ssid": ssid_log,
         }))
+    }
+
+    async fn sync_connector_for_module(&self, manifest: &BitxuModuleManifest, installed: bool) {
+        let primary_host = manifest
+            .dns_routes
+            .first()
+            .map(|r| format!("https://{}.{}", r.subdomain, self.dns_domain));
+        let mapped: Option<(&str, String)> = match manifest.id.as_str() {
+            "patron-core" => Some((
+                "patron_mcp",
+                primary_host
+                    .map(|h| format!("{h}/mcp"))
+                    .unwrap_or_else(|| format!("http://patron.{}/mcp", self.dns_domain)),
+            )),
+            "llull-search" => Some((
+                "llull_search",
+                primary_host.unwrap_or_else(|| format!("http://llull.{}", self.dns_domain)),
+            )),
+            "stalwart-mail" => Some((
+                "smtp",
+                format!("smtp://mail.{}:587", self.dns_domain),
+            )),
+            _ => None,
+        };
+        if let Some((conn_id, ep)) = mapped {
+            let status = if installed { "paired" } else { "unpaired" };
+            let _ = self
+                .ai
+                .agent
+                .set_connector_status(conn_id, status, Some(ep))
+                .await;
+        }
+        if manifest.id == "s3" {
+            let ep = manifest.dns_routes.first().map(|r| {
+                let scheme = if r.tls { "https" } else { "http" };
+                format!("{scheme}://{}.{}", r.subdomain, self.dns_domain)
+            });
+            let browser = ep.as_ref().map(|u| format!("{u}/ui"));
+            self.backups
+                .sync_rack_s3_target(installed, ep, browser)
+                .await;
+        }
+        agent_orchestrator::sync_module_mcp_registration(self, manifest, installed).await;
+    }
+
+    pub async fn is_module_onboarding_completed(
+        &self,
+        module_id: &str,
+        namespace: &str,
+    ) -> bool {
+        {
+            let guard = self.inner.read().await;
+            if guard
+                .modules
+                .get(module_id)
+                .is_some_and(|m| m.onboarding_completed)
+            {
+                return true;
+            }
+        }
+        if self
+            .effective_state_dir()
+            .is_some_and(|d| has_module_onboarding_sentinel(d, namespace))
+        {
+            return true;
+        }
+        if let Some(ref st) = self.store {
+            if st
+                .get_module_onboarding(module_id)
+                .await
+                .ok()
+                .flatten()
+                .is_some()
+            {
+                return true;
+            }
+        }
+        false
+    }
+
+    async fn prepare_module_onboarding(
+        &self,
+        manifest: &BitxuModuleManifest,
+    ) -> PreparedModuleOnboarding {
+        let already_done = self
+            .is_module_onboarding_completed(&manifest.id, &manifest.namespace)
+            .await;
+        let sentinel_path = self
+            .effective_state_dir()
+            .map(|d| module_onboarding_sentinel_path(d, &manifest.namespace).display().to_string());
+
+        if already_done || !manifest.setup_wizard.enabled {
+            return PreparedModuleOnboarding {
+                deploy_opts: DeployOptions {
+                    skip_onboarding_pod: true,
+                    onboarding_webhook_url: None,
+                    onboarding_token: None,
+                },
+                setup_wizard_url: None,
+                onboarding_dns: None,
+                onboarding_token: None,
+                onboarding_completed: already_done,
+                onboarding_pod_active: false,
+                sentinel_path,
+            };
+        }
+
+        if manifest.setup_wizard.ephemeral_pod {
+            let ob_sub = manifest
+                .resolved_onboarding_subdomain()
+                .unwrap_or_else(|| format!("setup-{}", manifest.id));
+            let ob_service = format!("{}-onboarding", manifest.id);
+            let ob_port = manifest.setup_wizard.port.unwrap_or(8081);
+            let use_tls = manifest.dns_routes.first().map(|r| r.tls).unwrap_or(true);
+            let fqdn = format!("{ob_sub}.{}", self.dns_domain);
+            let wizard_url = manifest.onboarding_url(&self.dns_domain);
+            let token = uuid::Uuid::new_v4().simple().to_string();
+            let default_webhook = format!(
+                "http://bitxu-ctl.bitxu-system.svc.cluster.local:8080/api/modules/{}/onboarding/complete",
+                manifest.id
+            );
+            let webhook_url = match manifest.setup_wizard.webhook_callback.as_deref() {
+                Some(cb) if cb.starts_with("http://") || cb.starts_with("https://") => cb.to_string(),
+                Some(cb) if cb.starts_with('/') => {
+                    format!("http://bitxu-ctl.bitxu-system.svc.cluster.local:8080{cb}")
+                }
+                _ => default_webhook,
+            };
+            return PreparedModuleOnboarding {
+                deploy_opts: DeployOptions {
+                    skip_onboarding_pod: false,
+                    onboarding_webhook_url: Some(webhook_url),
+                    onboarding_token: Some(token.clone()),
+                },
+                setup_wizard_url: wizard_url,
+                onboarding_dns: Some(DnsRecordEntry {
+                    fqdn,
+                    ip: "127.0.0.1".into(),
+                    module_id: manifest.id.clone(),
+                    service_name: ob_service,
+                    port: ob_port,
+                    tls: use_tls,
+                }),
+                onboarding_token: Some(token),
+                onboarding_completed: false,
+                onboarding_pod_active: true,
+                sentinel_path,
+            };
+        }
+
+        PreparedModuleOnboarding {
+            deploy_opts: DeployOptions::default(),
+            setup_wizard_url: manifest.onboarding_url(&self.dns_domain),
+            onboarding_dns: None,
+            onboarding_token: None,
+            onboarding_completed: false,
+            onboarding_pod_active: false,
+            sentinel_path,
+        }
     }
 
     async fn sync_hosts_file(&self, records: &[DnsRecordEntry]) {
@@ -514,12 +803,12 @@ impl ControllerAppState {
 }
 
 pub fn build_router(state: ControllerAppState) -> Router {
-    let apps_router = bitxu_apps::router(state.apps.clone());
     let ai_router = bitxu_ai::router(state.ai.clone());
     let sync_router = bitxu_sync::router(state.sync.clone());
 
     Router::new()
         .route("/", get(handle_dashboard_ui))
+        .route("/phone", get(handle_minimalist_phone))
         .route("/healthz", get(|| async { StatusCode::OK }))
         .route("/api/instance", get(handle_instance_info))
         .route("/api/auth/login", post(handle_auth_login))
@@ -527,11 +816,93 @@ pub fn build_router(state: ControllerAppState) -> Router {
         .route("/api/tls/ca.crt", get(handle_tls_ca_cert))
         .route("/api/tls/status", get(handle_tls_status))
         .route("/api/system/snapshot", post(handle_persist_snapshot))
+        .route("/api/backups", get(handle_list_backups).post(handle_create_backup))
+        .route("/api/backups/{id}/verify", post(handle_verify_backup))
+        .route("/api/backups/{id}/restore", post(handle_restore_cluster_backup))
+        .route(
+            "/api/backups/targets",
+            get(handle_list_backup_targets).post(handle_upsert_backup_target),
+        )
+        .route("/api/backups/targets/{id}", delete(handle_delete_backup_target))
+        .route(
+            "/api/backups/systems",
+            get(handle_list_backup_targets).post(handle_upsert_backup_target),
+        )
+        .route("/api/backups/systems/{id}", delete(handle_delete_backup_target))
+        .route(
+            "/api/backups/rack-s3/sync-disks",
+            post(handle_sync_rack_s3_disks),
+        )
+        .route(
+            "/api/backups/targets/{id}/quota",
+            get(handle_refresh_backup_quota),
+        )
+        .route("/api/backups/policies", get(handle_list_backup_policies))
+        .route(
+            "/api/backups/policies/{module_id}",
+            put(handle_upsert_backup_policy),
+        )
+        .route("/api/backups/run/{module_id}", post(handle_run_app_backup))
+        .route("/api/backups/history", get(handle_list_backup_history))
+        .route("/api/backups/managed/plans", get(handle_list_managed_plans))
+        .route(
+            "/api/backups/managed/checkout",
+            post(handle_create_managed_checkout),
+        )
+        .route("/api/mesh/status", get(handle_mesh_status))
+        .route(
+            "/api/mesh/clusters",
+            get(handle_list_mesh_clusters).post(handle_upsert_mesh_cluster),
+        )
+        .route("/api/mesh/clusters/{peer_id}", delete(handle_delete_mesh_cluster))
+        .route(
+            "/api/mesh/clusters/{peer_id}/discover-backups",
+            post(handle_discover_peer_backups),
+        )
+        .route(
+            "/api/mesh/clusters/{peer_id}/replication",
+            put(handle_set_mesh_replication),
+        )
+        .route("/api/mesh/replicate-now", post(handle_replicate_mesh_now))
+        .route("/api/mesh/backups/receive", put(handle_receive_mesh_backup))
+        .route("/api/mesh/backups/list", get(handle_list_mesh_received_backups))
+        .route("/api/agent/multi-cluster-blueprint", get(handle_multi_cluster_blueprint))
+        .route("/api/agent/mcp-registry", get(agent_orchestrator::handle_get_mcp_registry))
+        .route("/api/agent/mcp/announce", post(agent_orchestrator::handle_announce_mcp))
+        .route("/api/agent/mcp/simulate-pair", post(agent_orchestrator::handle_simulate_pair_mcp))
+        .route(
+            "/api/agent/mcp-registry/{server_id}/discover",
+            post(agent_orchestrator::handle_discover_mcp_server),
+        )
+        .route(
+            "/api/agent/mcp-registry/{server_id}",
+            axum::routing::delete(agent_orchestrator::handle_unregister_mcp_server),
+        )
+        .route("/api/agent/run", post(agent_orchestrator::handle_agent_run))
+        .route("/api/agent/diagnose", post(agent_orchestrator::handle_agent_diagnose))
         .route("/api/setup/status", get(handle_setup_status))
         .route("/api/setup/complete", post(handle_setup_complete))
         .route("/api/cluster/status", get(handle_cluster_status))
         .route("/api/cluster/health", get(handle_cluster_health))
+        .route("/api/cluster/metrics", get(handle_cluster_metrics))
+        .route(
+            "/api/cluster/logs",
+            get(handle_query_cluster_logs).post(handle_ingest_cluster_log),
+        )
         .route("/api/cluster/workloads", get(handle_list_workloads))
+        .route("/api/catalog", get(handle_list_catalog))
+        .route("/api/marketplace", get(handle_list_marketplace))
+        .route("/api/marketplace/sync", post(handle_sync_github_marketplace))
+        .route("/api/marketplace/import-repo", post(handle_import_github_repo))
+        .route("/api/updates/check", get(handle_check_updates))
+        .route("/api/updates/{id}/apply", post(handle_apply_module_update))
+        .route("/api/apps", get(handle_list_installed_apps))
+        .route("/api/modules/install", post(handle_install_module))
+        .route(
+            "/api/modules/{id}/onboarding/complete",
+            post(handle_complete_module_onboarding),
+        )
+        .route("/api/modules/{id}", delete(handle_uninstall_module))
         .route("/api/packs/evaluate", post(handle_evaluate_pack))
         .route("/api/packs/install", post(handle_install_pack))
         .route("/api/pairing/wifi", post(handle_provision_wifi))
@@ -553,7 +924,6 @@ pub fn build_router(state: ControllerAppState) -> Router {
         )
         .route("/mcp", post(handle_mcp))
         .with_state(state.clone())
-        .merge(apps_router)
         .merge(ai_router)
         .merge(sync_router)
         .layer(middleware::from_fn_with_state(
@@ -591,6 +961,16 @@ fn extract_bearer_token(headers: &HeaderMap) -> Option<&str> {
         .filter(|s| !s.is_empty())
 }
 
+fn parse_onboarding_complete_module_id(path: &str) -> Option<&str> {
+    let rest = path.strip_prefix("/api/modules/")?;
+    let id = rest.strip_suffix("/onboarding/complete")?;
+    if !id.is_empty() && !id.contains('/') {
+        Some(id)
+    } else {
+        None
+    }
+}
+
 async fn auth_and_persistence_middleware(
     State(state): State<ControllerAppState>,
     mut req: Request,
@@ -604,7 +984,100 @@ async fn auth_and_persistence_middleware(
         && (path.starts_with("/api/") || path == "/mcp");
 
     if protected {
-        let Some(token) = extract_bearer_token(req.headers()) else {
+        let valid_announce_token = if path == "/api/agent/mcp/announce" {
+            let mcp_tok = req
+                .headers()
+                .get("X-Bitxu-Mcp-Token")
+                .and_then(|v| v.to_str().ok())
+                .map(str::trim)
+                .filter(|s| !s.is_empty());
+            let expected_env = std::env::var("BITXU_MCP_ANNOUNCE_TOKEN")
+                .ok()
+                .filter(|s| !s.trim().is_empty());
+            if let Some(tok) = mcp_tok {
+                if expected_env.as_deref() == Some(tok) || state.backups.has_mesh_token(tok).await {
+                    true
+                } else {
+                    let guard = state.inner.read().await;
+                    guard
+                        .modules
+                        .values()
+                        .any(|m| m.onboarding_token.as_deref() == Some(tok))
+                }
+            } else {
+                false
+            }
+        } else {
+            false
+        };
+        let valid_mesh_header = valid_announce_token
+            || if is_mesh_token_allowed_path(&path) {
+                let hdr_tok = req
+                    .headers()
+                    .get("X-Bitxu-Mesh-Token")
+                    .and_then(|v| v.to_str().ok())
+                    .unwrap_or("");
+                state.backups.has_mesh_token(hdr_tok).await
+            } else {
+                false
+            };
+        if valid_mesh_header {
+            // Peer cluster authenticated via shared WireGuard mesh secret
+        } else if let Some(tok) = extract_bearer_token(req.headers()) {
+            match verify_jwt(&state.jwt_secret, tok) {
+                Ok(claims) => {
+                    req.extensions_mut().insert(claims);
+                }
+                Err(err) => {
+                    return (
+                        StatusCode::UNAUTHORIZED,
+                        Json(json!({ "error": "invalid_token", "message": err })),
+                    )
+                        .into_response();
+                }
+            }
+        } else if let Some(mod_id) = parse_onboarding_complete_module_id(&path) {
+            let hdr_tok = req
+                .headers()
+                .get("X-Bitxu-Onboarding-Token")
+                .and_then(|v| v.to_str().ok())
+                .map(str::trim)
+                .filter(|s| !s.is_empty());
+            let guard = state.inner.read().await;
+            let expected = guard
+                .modules
+                .get(mod_id)
+                .and_then(|m| m.onboarding_token.as_deref());
+            match (hdr_tok, expected) {
+                (Some(got), Some(exp)) if got == exp => {}
+                _ => {
+                    return (
+                        StatusCode::UNAUTHORIZED,
+                        Json(json!({
+                            "error": "unauthorized",
+                            "message": "Autenticació Bearer o X-Bitxu-Onboarding-Token requerit"
+                        })),
+                    )
+                        .into_response();
+                }
+            }
+        } else if is_mesh_token_allowed_path(&path) {
+            let hdr_tok = req
+                .headers()
+                .get("X-Bitxu-Mesh-Token")
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or("");
+            if !state.backups.has_mesh_token(hdr_tok).await {
+                return (
+                    StatusCode::UNAUTHORIZED,
+                    Json(json!({
+                        "error": "unauthorized",
+                        "message": "Token de malla X-Bitxu-Mesh-Token invàlid o absent"
+                    })),
+                )
+                    .into_response();
+            }
+        } else {
             return (
                 StatusCode::UNAUTHORIZED,
                 Json(json!({
@@ -613,18 +1086,6 @@ async fn auth_and_persistence_middleware(
                 })),
             )
                 .into_response();
-        };
-        match verify_jwt(&state.jwt_secret, token) {
-            Ok(claims) => {
-                req.extensions_mut().insert(claims);
-            }
-            Err(err) => {
-                return (
-                    StatusCode::UNAUTHORIZED,
-                    Json(json!({ "error": "invalid_token", "message": err })),
-                )
-                    .into_response();
-            }
         }
     }
 
@@ -653,13 +1114,19 @@ async fn cors_middleware(req: Request, next: Next) -> Response {
     );
     headers.insert(
         header::ACCESS_CONTROL_ALLOW_HEADERS,
-        HeaderValue::from_static("Content-Type, Authorization, X-Bitxu-Claim-Token"),
+        HeaderValue::from_static(
+            "Content-Type, Authorization, X-Bitxu-Claim-Token, X-Bitxu-Onboarding-Token, X-Bitxu-Mesh-Token, X-Bitxu-Mcp-Token",
+        ),
     );
     response
 }
 
 async fn handle_dashboard_ui() -> Html<&'static str> {
     Html(ui::render_dashboard_html())
+}
+
+async fn handle_minimalist_phone() -> Html<&'static str> {
+    Html(ui::render_minimalist_phone_html())
 }
 
 #[derive(Debug, Deserialize)]
@@ -758,6 +1225,692 @@ async fn handle_tls_status(State(state): State<ControllerAppState>) -> Json<Valu
     }))
 }
 
+#[derive(Debug, Deserialize)]
+struct BackupPassBody {
+    passphrase: String,
+}
+
+fn backup_err(status: StatusCode, msg: impl Into<String>) -> Response {
+    (status, Json(json!({ "error": msg.into() }))).into_response()
+}
+
+async fn handle_list_backups(State(state): State<ControllerAppState>) -> Json<Value> {
+    Json(json!({
+        "dir": state.backups.dir().display().to_string(),
+        "backups": state.backups.list(),
+    }))
+}
+
+async fn handle_create_backup(
+    State(state): State<ControllerAppState>,
+    Json(body): Json<BackupPassBody>,
+) -> Response {
+    let Some(store) = state.store.clone() else {
+        return backup_err(StatusCode::CONFLICT, "Cal PostgreSQL (BITXU_DATABASE_URL) per fer backups del cl\u{fa}ster");
+    };
+    state.persist_to_store().await;
+    match state
+        .backups
+        .create(&store, &body.passphrase, &state.http_client)
+        .await
+    {
+        Ok(rec) => (StatusCode::CREATED, Json(json!({ "backup": rec }))).into_response(),
+        Err(e) => backup_err(StatusCode::UNPROCESSABLE_ENTITY, e),
+    }
+}
+
+async fn handle_verify_backup(
+    State(state): State<ControllerAppState>,
+    Path(id): Path<String>,
+    Json(body): Json<BackupPassBody>,
+) -> Response {
+    match state.backups.verify(&id, &body.passphrase) {
+        Ok(v) => (StatusCode::OK, Json(v)).into_response(),
+        Err(e) => backup_err(StatusCode::UNPROCESSABLE_ENTITY, e),
+    }
+}
+
+async fn handle_restore_cluster_backup(
+    State(state): State<ControllerAppState>,
+    Path(id): Path<String>,
+    Json(body): Json<BackupPassBody>,
+) -> Response {
+    let Some(store) = state.store.clone() else {
+        return backup_err(StatusCode::CONFLICT, "Cal PostgreSQL per restaurar");
+    };
+    match state.backups.restore(&store, &id, &body.passphrase).await {
+        Ok(v) => (StatusCode::OK, Json(v)).into_response(),
+        Err(e) => backup_err(StatusCode::UNPROCESSABLE_ENTITY, e),
+    }
+}
+
+fn backup_engine_err_response(err: BackupEngineError) -> Response {
+    match err {
+        BackupEngineError::Validation(m) => {
+            (StatusCode::UNPROCESSABLE_ENTITY, Json(json!({ "error": "validation_error", "message": m }))).into_response()
+        }
+        BackupEngineError::NotFound(m) => {
+            (StatusCode::NOT_FOUND, Json(json!({ "error": "not_found", "message": m }))).into_response()
+        }
+        BackupEngineError::QuotaExceeded {
+            message,
+            used_bytes,
+            quota_bytes,
+            upgrade_endpoint,
+        } => (
+            StatusCode::INSUFFICIENT_STORAGE,
+            Json(json!({
+                "error": "quota_exceeded",
+                "message": message,
+                "used_bytes": used_bytes,
+                "quota_bytes": quota_bytes,
+                "upgrade_endpoint": upgrade_endpoint,
+            })),
+        )
+            .into_response(),
+        BackupEngineError::PaymentRequired(m) => (
+            StatusCode::PAYMENT_REQUIRED,
+            Json(json!({ "error": "subscription_inactive", "message": m })),
+        )
+            .into_response(),
+        BackupEngineError::Transport(m) => {
+            (StatusCode::BAD_GATEWAY, Json(json!({ "error": "backup_transport_error", "message": m }))).into_response()
+        }
+    }
+}
+
+async fn resolve_backup_app_meta(
+    state: &ControllerAppState,
+    module_id: &str,
+) -> Result<(String, String, String, String, Vec<String>), BackupEngineError> {
+    if module_id == "bitxu-core" {
+        return Ok((
+            "Bitxu Control Plane (Core)".into(),
+            "bitxu-system".into(),
+            env!("CARGO_PKG_VERSION").into(),
+            "bitxu-core-state".into(),
+            vec!["/var/lib/bitxu/state".into()],
+        ));
+    }
+    let guard = state.inner.read().await;
+    let rec = guard.modules.get(module_id).ok_or_else(|| {
+        BackupEngineError::NotFound(format!("L'app '{module_id}' no està instal·lada"))
+    })?;
+    let fs_name = rec
+        .manifest
+        .declared_filesystem_name()
+        .ok_or_else(|| {
+            BackupEngineError::Validation(format!(
+                "L'app '{module_id}' no declara cap filesystem per backup"
+            ))
+        })?;
+    let paths = rec
+        .manifest
+        .backup
+        .as_ref()
+        .map(|b| b.paths.clone())
+        .or_else(|| {
+            rec.manifest.storage.as_ref().map(|s| {
+                s.volumes
+                    .iter()
+                    .map(|v| v.mount_path.clone())
+                    .collect::<Vec<_>>()
+            })
+        })
+        .unwrap_or_else(|| vec!["/data".into()]);
+    Ok((
+        rec.manifest.name.clone(),
+        rec.manifest.namespace.clone(),
+        rec.manifest.version.clone(),
+        fs_name,
+        paths,
+    ))
+}
+
+pub async fn run_module_backup_internal(
+    state: &ControllerAppState,
+    module_id: &str,
+    passphrase: &str,
+) -> Result<crate::backup::AppBackupRunRecord, BackupEngineError> {
+    let (app_name, namespace, version, fs_name, paths) =
+        resolve_backup_app_meta(state, module_id).await?;
+    state.persist_to_store().await;
+    state
+        .backups
+        .run_app_backup(
+            module_id,
+            &app_name,
+            &namespace,
+            &version,
+            &fs_name,
+            &paths,
+            state.store.as_deref(),
+            passphrase,
+            &state.http_client,
+        )
+        .await
+}
+
+async fn handle_list_backup_targets(State(state): State<ControllerAppState>) -> Json<Value> {
+    let targets = state.backups.list_targets().await;
+    Json(json!({ "targets": targets, "systems": targets }))
+}
+
+async fn handle_upsert_backup_target(
+    State(state): State<ControllerAppState>,
+    Json(body): Json<CreateBackupTargetRequest>,
+) -> Response {
+    match state.backups.upsert_target(body, &state.http_client).await {
+        Ok(t) => (StatusCode::CREATED, Json(json!({ "target": t, "system": t }))).into_response(),
+        Err(e) => backup_engine_err_response(e),
+    }
+}
+
+async fn handle_delete_backup_target(
+    State(state): State<ControllerAppState>,
+    Path(id): Path<String>,
+) -> Response {
+    match state.backups.delete_target(&id).await {
+        Ok(()) => (StatusCode::OK, Json(json!({ "deleted": true, "id": id }))).into_response(),
+        Err(e) => backup_engine_err_response(e),
+    }
+}
+
+async fn handle_refresh_backup_quota(
+    State(state): State<ControllerAppState>,
+    Path(id): Path<String>,
+) -> Response {
+    match state
+        .backups
+        .refresh_managed_quota(&id, &state.http_client)
+        .await
+    {
+        Ok(t) => (StatusCode::OK, Json(json!({ "target": t }))).into_response(),
+        Err(e) => backup_engine_err_response(e),
+    }
+}
+
+async fn handle_list_backup_policies(State(state): State<ControllerAppState>) -> Json<Value> {
+    let policies = state.backups.list_policies().await;
+    Json(json!({ "policies": policies }))
+}
+
+async fn handle_upsert_backup_policy(
+    State(state): State<ControllerAppState>,
+    Path(module_id): Path<String>,
+    Json(body): Json<UpsertAppBackupPolicyRequest>,
+) -> Response {
+    let (app_name, _ns, _ver, default_fs, _paths) =
+        match resolve_backup_app_meta(&state, &module_id).await {
+            Ok(m) => m,
+            Err(e) => return backup_engine_err_response(e),
+        };
+    match state
+        .backups
+        .upsert_policy(module_id, app_name, default_fs, body)
+        .await
+    {
+        Ok(p) => (StatusCode::OK, Json(json!({ "policy": p }))).into_response(),
+        Err(e) => backup_engine_err_response(e),
+    }
+}
+
+async fn handle_run_app_backup(
+    State(state): State<ControllerAppState>,
+    Path(module_id): Path<String>,
+    Json(body): Json<BackupPassBody>,
+) -> Response {
+    match run_module_backup_internal(&state, &module_id, &body.passphrase).await {
+        Ok(rec) => (StatusCode::CREATED, Json(json!({ "backup": rec }))).into_response(),
+        Err(e) => backup_engine_err_response(e),
+    }
+}
+
+async fn handle_list_backup_history(State(state): State<ControllerAppState>) -> Json<Value> {
+    Json(json!({ "history": state.backups.list_history().await }))
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct ManagedPlansQuery {
+    #[serde(default)]
+    target_id: Option<String>,
+    #[serde(default)]
+    service_url: Option<String>,
+}
+
+async fn handle_list_managed_plans(
+    State(state): State<ControllerAppState>,
+    Query(q): Query<ManagedPlansQuery>,
+) -> Response {
+    match state
+        .backups
+        .fetch_managed_plans(q.target_id.as_deref(), q.service_url.as_deref(), &state.http_client)
+        .await
+    {
+        Ok(v) => (StatusCode::OK, Json(v)).into_response(),
+        Err(e) => backup_engine_err_response(e),
+    }
+}
+
+#[derive(Debug, Deserialize)]
+struct ManagedCheckoutBody {
+    target_id: String,
+    plan_id: String,
+}
+
+async fn handle_create_managed_checkout(
+    State(state): State<ControllerAppState>,
+    Json(body): Json<ManagedCheckoutBody>,
+) -> Response {
+    match state
+        .backups
+        .create_managed_checkout(&body.target_id, &body.plan_id, &state.http_client)
+        .await
+    {
+        Ok(v) => (StatusCode::CREATED, Json(v)).into_response(),
+        Err(e) => backup_engine_err_response(e),
+    }
+}
+
+fn is_mesh_token_allowed_path(path: &str) -> bool {
+    matches!(
+        path,
+        "/api/mesh/backups/receive"
+            | "/api/mesh/backups/list"
+            | "/api/backups/systems"
+            | "/api/backups/targets"
+            | "/api/cluster/status"
+            | "/api/cluster/health"
+            | "/api/cluster/metrics"
+            | "/api/agent/mcp/announce"
+            | "/mcp"
+    )
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct SyncRackDisksBody {
+    #[serde(default)]
+    endpoint: Option<String>,
+}
+
+async fn handle_sync_rack_s3_disks(
+    State(state): State<ControllerAppState>,
+    body: Bytes,
+) -> Response {
+    let req_ep = serde_json::from_slice::<SyncRackDisksBody>(&body)
+        .ok()
+        .and_then(|b| b.endpoint)
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    let ep = match req_ep {
+        Some(u) => u,
+        None => {
+            let from_target = state
+                .backups
+                .list_targets()
+                .await
+                .into_iter()
+                .find(|t| t.id == "rack-s3")
+                .and_then(|t| t.endpoint);
+            if let Some(u) = from_target {
+                u
+            } else {
+                let guard = state.inner.read().await;
+                guard
+                    .modules
+                    .get("s3")
+                    .and_then(|m| m.manifest.dns_routes.first())
+                    .map(|r| {
+                        let scheme = if r.tls { "https" } else { "http" };
+                        format!("{scheme}://{}.{}", r.subdomain, state.dns_domain)
+                    })
+                    .unwrap_or_default()
+            }
+        }
+    };
+    if ep.is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "validation", "message": "El mòdul plugable Rack S3 no té cap endpoint actiu configurat" })),
+        )
+            .into_response();
+    }
+    match state.backups.sync_rack_s3_disks(&ep, &state.http_client).await {
+        Ok(disks) => {
+            let targets = state.backups.list_targets().await;
+            (
+                StatusCode::OK,
+                Json(json!({ "synced": disks, "targets": targets, "systems": targets })),
+            )
+                .into_response()
+        }
+        Err(e) => backup_engine_err_response(e),
+    }
+}
+
+async fn handle_mesh_status(State(state): State<ControllerAppState>) -> Json<Value> {
+    let guard = state.inner.read().await;
+    let peers = state.backups.list_mesh_clusters().await;
+    let received = state.backups.list_received_mesh_backups().await;
+    let wg_installed = guard.modules.contains_key("wireguard-mesh");
+    Json(json!({
+        "local_cluster_id": guard.controller_fsm.controller_id,
+        "server_name": guard.server_name,
+        "local_domain": guard.local_domain,
+        "no_public_router_ports_required": true,
+        "wireguard_mesh_module_installed": wg_installed,
+        "outbound_relay_default": "relay.is.bitxu.com:51820",
+        "peers": peers,
+        "received_replicas_count": received.len(),
+    }))
+}
+
+async fn handle_list_mesh_clusters(State(state): State<ControllerAppState>) -> Json<Value> {
+    Json(json!({ "clusters": state.backups.list_mesh_clusters().await }))
+}
+
+async fn handle_upsert_mesh_cluster(
+    State(state): State<ControllerAppState>,
+    Json(body): Json<CreateMeshClusterRequest>,
+) -> Response {
+    let local_id = state.inner.read().await.controller_fsm.controller_id.clone();
+    let mesh_token = body.mesh_token.clone();
+    match state
+        .backups
+        .upsert_mesh_cluster(&local_id, body, &state.http_client)
+        .await
+    {
+        Ok(peer) => {
+            let srv_id = format!("peer-{}", peer.peer_id);
+            let mcp_ep = format!("{}/mcp", peer.endpoint.trim_end_matches('/'));
+            let srv = RegisteredMcpServer {
+                server_id: srv_id.clone(),
+                module_id: None,
+                name: format!("{} ({}) MCP", peer.label, peer.location),
+                namespace: "mesh-peer".into(),
+                kind: "mesh_peer".into(),
+                endpoint: mcp_ep,
+                auth_header: Some("X-Bitxu-Mesh-Token".into()),
+                auth_token: mesh_token,
+                capabilities: vec!["mesh".into(), "backups".into(), "cluster".into()],
+                health_tool: Some("cluster_health".into()),
+                tools: vec![RegisteredMcpTool {
+                    name: "cluster_health".into(),
+                    description: format!("Comprova la salut remota de {}", peer.label),
+                    input_schema: json!({ "type": "object", "properties": {}, "additionalProperties": true }),
+                    mutating: false,
+                    risk_level: "read".into(),
+                }],
+                status: peer.status.clone(),
+                source: "mesh_peer".into(),
+                registered_at: Utc::now(),
+                last_seen_at: Some(Utc::now()),
+                last_error: None,
+            };
+            state
+                .ai
+                .registry
+                .register_server(srv, "mesh_peer_paired")
+                .await;
+            let reg_bg = state.ai.registry.clone();
+            let http_bg = state.http_client.clone();
+            tokio::spawn(async move {
+                let _ = reg_bg.discover_live_tools(&srv_id, &http_bg).await;
+            });
+            (StatusCode::CREATED, Json(json!({ "cluster": peer }))).into_response()
+        }
+        Err(e) => backup_engine_err_response(e),
+    }
+}
+
+async fn handle_delete_mesh_cluster(
+    State(state): State<ControllerAppState>,
+    Path(peer_id): Path<String>,
+) -> Response {
+    match state.backups.delete_mesh_cluster(&peer_id).await {
+        Ok(()) => {
+            state
+                .ai
+                .registry
+                .unregister_server(&format!("peer-{peer_id}"))
+                .await;
+            (StatusCode::OK, Json(json!({ "deleted": true, "peer_id": peer_id }))).into_response()
+        }
+        Err(e) => backup_engine_err_response(e),
+    }
+}
+
+async fn handle_discover_peer_backups(
+    State(state): State<ControllerAppState>,
+    Path(peer_id): Path<String>,
+) -> Response {
+    match state
+        .backups
+        .discover_peer_backups(&peer_id, &state.http_client)
+        .await
+    {
+        Ok(peer) => (StatusCode::OK, Json(json!({ "cluster": peer }))).into_response(),
+        Err(e) => backup_engine_err_response(e),
+    }
+}
+
+async fn handle_set_mesh_replication(
+    State(state): State<ControllerAppState>,
+    Path(peer_id): Path<String>,
+    Json(body): Json<MeshReplicationUpdateRequest>,
+) -> Response {
+    match state.backups.set_mesh_replication(&peer_id, body).await {
+        Ok(peer) => (StatusCode::OK, Json(json!({ "cluster": peer }))).into_response(),
+        Err(e) => backup_engine_err_response(e),
+    }
+}
+
+#[derive(Debug, Deserialize)]
+struct ReplicateMeshNowBody {
+    #[serde(default)]
+    peer_id: Option<String>,
+    passphrase: String,
+    #[serde(default)]
+    apps: Option<Vec<String>>,
+}
+
+async fn handle_replicate_mesh_now(
+    State(state): State<ControllerAppState>,
+    Json(body): Json<ReplicateMeshNowBody>,
+) -> Response {
+    let peers = state.backups.list_mesh_clusters().await;
+    let mut target_apps: Vec<String> = Vec::new();
+    for p in peers {
+        if body
+            .peer_id
+            .as_deref()
+            .is_some_and(|want| want != p.peer_id)
+        {
+            continue;
+        }
+        if let Some(ref forced) = body.apps {
+            for a in forced {
+                if !target_apps.contains(a) {
+                    target_apps.push(a.clone());
+                }
+            }
+        } else if p.auto_replicate_enabled {
+            for a in p.auto_replicate_apps {
+                if !target_apps.contains(&a) {
+                    target_apps.push(a);
+                }
+            }
+        }
+    }
+    if target_apps.is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "validation", "message": "Cap app seleccionada per a replicació automàtica al clúster parell" })),
+        )
+            .into_response();
+    }
+    let mut records = Vec::new();
+    for mod_id in target_apps {
+        match run_module_backup_internal(&state, &mod_id, &body.passphrase).await {
+            Ok(rec) => records.push(rec),
+            Err(e) => return backup_engine_err_response(e),
+        }
+    }
+    (
+        StatusCode::CREATED,
+        Json(json!({ "replicated_runs": records })),
+    )
+        .into_response()
+}
+
+async fn handle_receive_mesh_backup(
+    State(state): State<ControllerAppState>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    let source = headers
+        .get("X-Bitxu-Source-Cluster")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("peer");
+    let app_id = headers
+        .get("X-Bitxu-App-Id")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    let fs_name = headers
+        .get("X-Bitxu-Filesystem")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    let filename = headers
+        .get("X-Bitxu-Filename")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("replica.bitxubak");
+
+    match state
+        .backups
+        .store_received_mesh_backup(
+            source,
+            app_id,
+            fs_name,
+            filename,
+            &body,
+            &state.http_client,
+        )
+        .await
+    {
+        Ok(rec) => (StatusCode::CREATED, Json(json!({ "received": rec }))).into_response(),
+        Err(msg) => (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "validation", "message": msg })),
+        )
+            .into_response(),
+    }
+}
+
+async fn handle_list_mesh_received_backups(
+    State(state): State<ControllerAppState>,
+) -> Json<Value> {
+    let replicas = state.backups.list_received_mesh_backups().await;
+    Json(json!({ "replicas": replicas }))
+}
+
+async fn handle_multi_cluster_blueprint(
+    State(state): State<ControllerAppState>,
+) -> Json<Value> {
+    let (ctrl_id, srv_name, local_domain) = {
+        let guard = state.inner.read().await;
+        (
+            guard.controller_fsm.controller_id.clone(),
+            guard.server_name.clone(),
+            guard.local_domain.clone(),
+        )
+    };
+    let providers = state.ai.gateway.list_providers().await;
+    let bolt = providers.iter().find(|p| p.id == "nvidia-bolt");
+    let peers = state.backups.list_mesh_clusters().await;
+    let reg_mcps = state.ai.registry.list_servers().await;
+
+    let mut mcp_servers = vec![json!({
+        "cluster_id": ctrl_id,
+        "server_name": srv_name,
+        "role": "local_controller",
+        "mcp_url": "http://127.0.0.1:8080/mcp",
+        "dns_mcp_url": format!("https://{local_domain}/mcp"),
+        "auth": "Authorization: Bearer <jwt>",
+        "no_public_ports": true,
+    })];
+    for p in &peers {
+        mcp_servers.push(json!({
+            "cluster_id": p.peer_id,
+            "label": p.label,
+            "location": p.location,
+            "role": "mesh_peer",
+            "tunnel_mode": p.tunnel_mode,
+            "mcp_url": format!("{}/mcp", p.endpoint.trim_end_matches('/')),
+            "auth": "X-Bitxu-Mesh-Token: <peer_mesh_token>",
+            "no_public_ports": p.no_public_ports,
+        }));
+    }
+
+    let bolt_model = bolt
+        .map(|b| b.model.clone())
+        .unwrap_or_else(|| "nemotron-3.5-bolt:e4b".into());
+    let bolt_ctx: u32 = std::env::var("BITXU_BOLT_CONTEXT_LENGTH")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(65536);
+    let bolt_max_mb: u32 = std::env::var("BITXU_BOLT_MAX_MEMORY_MB")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(6144);
+    let bolt_kv = std::env::var("BITXU_BOLT_KV_CACHE_TYPE")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| "q8_0".into());
+    Json(json!({
+        "architecture": "patron_agent -> embedded_bolt_openai_api + federated_mesh_mcp",
+        "controller_llm": {
+            "provider_id": "nvidia-bolt",
+            "bolt_active": bolt.is_some(),
+            "model": bolt_model,
+            "context_window": bolt_ctx,
+            "max_experimental_context_window": 131072,
+            "kv_cache_type": bolt_kv,
+            "flash_attention": true,
+            "quantization": "UD-Q3_K_XL",
+            "memory_limit_mb": bolt_max_mb,
+            "controller_ram_target_mb": 12288,
+            "openai_base_url": "/v1",
+            "chat_completions_endpoint": "/v1/chat/completions",
+            "models_endpoint": "/v1/models",
+            "embedded_k8s_service": "http://bitxu-bolt.bitxu-system.svc.cluster.local:11434/v1",
+            "zero_retention": true,
+            "supports_tool_calling": true
+        },
+        "mcp_federation": mcp_servers,
+        "registered_mcps": reg_mcps,
+        "patron_agent_blueprint": {
+            "agent_name": "bitxu-multicluster-ops",
+            "framework": "patron",
+            "llm": {
+                "api_standard": "openai",
+                "base_url": format!("https://{local_domain}/v1"),
+                "model": bolt_model,
+                "fallback_priority": ["nvidia-bolt", "zero-retention-cloud"]
+            },
+            "mcp_tools": [
+                "cluster_status",
+                "list_nodes",
+                "list_backup_targets",
+                "list_mesh_clusters",
+                "replicate_app_backups_to_peer",
+                "list_registered_mcps",
+                "run_agent_diagnosis"
+            ],
+            "transport": "wireguard_mesh (PersistentKeepalive=25, zero exposed router ports)"
+        }
+    }))
+}
+
 async fn handle_persist_snapshot(State(state): State<ControllerAppState>) -> Json<Value> {
     state.persist_to_store().await;
     Json(json!({ "persisted": state.store.is_some() }))
@@ -821,6 +1974,24 @@ async fn handle_setup_complete(
     State(state): State<ControllerAppState>,
     Json(body): Json<CompleteSetupBody>,
 ) -> Response {
+    {
+        let guard = state.inner.read().await;
+        if guard.setup_completed
+            || state
+                .effective_state_dir()
+                .is_some_and(has_server_bootstrap_sentinel)
+        {
+            return (
+                StatusCode::CONFLICT,
+                Json(json!({
+                    "error": "server_setup_already_completed",
+                    "message": "La configuració inicial del servidor ja s'ha completat i està bloquejada al sistema de fitxers."
+                })),
+            )
+                .into_response();
+        }
+    }
+
     let server_name = body.server_name.trim().to_string();
     let admin_username = body.admin_username.trim().to_lowercase();
     if server_name.is_empty() || admin_username.is_empty() || body.admin_password.len() < 6 {
@@ -904,7 +2075,7 @@ async fn handle_setup_complete(
         Err(err) => return identity_err_response(err),
     };
 
-    let (tz, loc) = {
+    let (tz, loc, controller_id, wifi_ssid) = {
         let mut guard = state.inner.write().await;
         guard.server_name = server_name.clone();
         guard.local_domain = domain.clone();
@@ -916,8 +2087,29 @@ async fn handle_setup_complete(
         }
         guard.claim_token = None;
         guard.setup_completed = true;
-        (guard.timezone.clone(), guard.locale.clone())
+        (
+            guard.timezone.clone(),
+            guard.locale.clone(),
+            guard.controller_fsm.controller_id.clone(),
+            guard.controller_fsm.wifi_ssid.clone(),
+        )
     };
+    let bootstrap_sentinel_path = state.effective_state_dir().and_then(|dir| {
+        write_server_bootstrap_sentinel(
+            dir,
+            &ServerBootstrapSentinel {
+                controller_id,
+                server_name: server_name.clone(),
+                local_domain: domain.clone(),
+                wifi_ssid,
+                admin_username: admin_user.username.clone(),
+                completed_at: Utc::now(),
+            },
+        )
+        .ok()
+        .map(|p| p.display().to_string())
+    });
+    state.persist_to_store().await;
     let issued_token = issue_jwt(&state.jwt_secret, &admin_user, 60 * 60 * 24 * 7)
         .ok()
         .map(|(t, _)| t);
@@ -930,6 +2122,7 @@ async fn handle_setup_complete(
             "local_domain": domain,
             "timezone": tz,
             "locale": loc,
+            "bootstrap_sentinel_path": bootstrap_sentinel_path,
             "admin_user": admin_user,
             "token": issued_token,
         })),
@@ -987,9 +2180,15 @@ async fn handle_install_pack(
         let Some(manifest) = mod_map.get(&placement.module_id).cloned() else {
             continue;
         };
+        let ob = state.prepare_module_onboarding(&manifest).await;
         let workload = match state
             .deployer
-            .deploy_module(&manifest, &placement.target_node_id, &state.dns_domain)
+            .deploy_module_with_options(
+                &manifest,
+                &placement.target_node_id,
+                &state.dns_domain,
+                &ob.deploy_opts,
+            )
             .await
         {
             Ok(w) => w,
@@ -1014,24 +2213,28 @@ async fn handle_install_pack(
                 tls: r.tls,
             });
         }
-        let wizard_url = manifest.dns_routes.first().and_then(|r| {
-            if manifest.setup_wizard.enabled {
-                let scheme = if r.tls { "https" } else { "http" };
-                Some(format!(
-                    "{scheme}://{}.{}{}",
-                    r.subdomain, state.dns_domain, manifest.setup_wizard.path
-                ))
-            } else {
-                None
-            }
-        });
+        if let Some(ob_dns) = ob.onboarding_dns {
+            new_dns.push(ob_dns);
+        }
         let rec = InstalledModuleRecord {
             manifest,
             target_node_id: placement.target_node_id.clone(),
-            setup_wizard_url: wizard_url,
+            setup_wizard_url: ob.setup_wizard_url,
+            onboarding_completed: ob.onboarding_completed,
+            onboarding_pod_active: ob.onboarding_pod_active,
+            onboarding_token: ob.onboarding_token,
+            onboarding_sentinel_path: ob.sentinel_path,
         };
         installed.push(rec);
         workloads.push(workload);
+    }
+
+    for rec in &installed {
+        state.sync_connector_for_module(&rec.manifest, true).await;
+        state
+            .logs
+            .emit_module_lifecycle(&rec.manifest, &rec.target_node_id, "desplegat")
+            .await;
     }
 
     let snapshot_dns = {
@@ -1056,6 +2259,1161 @@ async fn handle_install_pack(
             "total_min_ram_mb": total_min_ram_mb,
             "total_min_disk_gb": total_min_disk_gb,
             "installed_modules": installed,
+        })),
+    )
+        .into_response()
+}
+
+#[derive(Debug, Serialize)]
+struct NamespaceMetricsSummary {
+    namespace: String,
+    layer: String,
+    module_id: Option<String>,
+    module_name: String,
+    pods_total: usize,
+    pods_running: usize,
+    cpu_millicores: u64,
+    memory_mb: u64,
+    disk_gb_requested: f64,
+    pods: Vec<PodStatusInfo>,
+}
+
+async fn collect_cluster_metrics(state: &ControllerAppState) -> Value {
+    let pods = state.deployer.list_pods().await.unwrap_or_default();
+    let (nodes_snapshot, modules_snapshot, ctrl_state, ctrl_id) = {
+        let guard = state.inner.read().await;
+        (
+            guard.nodes.values().cloned().collect::<Vec<_>>(),
+            guard.modules.clone(),
+            guard.controller_fsm.state,
+            guard.controller_fsm.controller_id.clone(),
+        )
+    };
+
+    let mut node_metrics = Vec::new();
+    let mut active_nodes = 0usize;
+    let mut healthy_nodes = 0usize;
+    let mut total_cpu_cores = 0.0f64;
+    let mut cpu_pct_weighted_sum = 0.0f64;
+    let mut total_ram_mb = 0u64;
+    let mut used_ram_mb = 0u64;
+    let mut total_disk_gb = 0.0f64;
+    let mut used_disk_gb = 0.0f64;
+
+    for n in &nodes_snapshot {
+        let is_shutdown = n.state == NodeState::Shutdown;
+        let is_active = n.state == NodeState::JoinedActive;
+        let matched_pods: Vec<&PodStatusInfo> = pods
+            .iter()
+            .filter(|p| {
+                p.node_id == n.inventory.node_id
+                    || (n.inventory.role == NodeRole::Controller && p.node_id == "controller")
+            })
+            .collect();
+        let pod_cpu_m: u64 = matched_pods.iter().map(|p| p.cpu_millicores).sum();
+        let pod_mem_mb: u64 = matched_pods.iter().map(|p| p.memory_mb).sum();
+        let node_disk_mods: f64 = modules_snapshot
+            .values()
+            .filter(|m| m.target_node_id == n.inventory.node_id)
+            .filter_map(|m| m.manifest.storage.as_ref())
+            .flat_map(|s| s.volumes.iter())
+            .map(|v| v.size_gb)
+            .sum();
+
+        let live_agent: Option<Value> = if !is_shutdown {
+            if let Some(ref url) = n.health_url {
+                let ep = format!("{}/metrics/inventory", url.trim_end_matches('/'));
+                match state
+                    .http_client
+                    .get(&ep)
+                    .timeout(Duration::from_millis(900))
+                    .send()
+                    .await
+                {
+                    Ok(r) if r.status().is_success() => r.json::<Value>().await.ok(),
+                    _ => None,
+                }
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+
+        let (cpu_usage_pct, node_ram_used_mb, node_disk_used_gb, cpu_temp_c, telemetry_source) =
+            if let Some(ref live) = live_agent {
+                let cpu_pct = live["cpu_usage_percent"]
+                    .as_f64()
+                    .unwrap_or(5.0)
+                    .clamp(0.0, 100.0);
+                let raw_ram_used = live["ram_used_mb"]
+                    .as_u64()
+                    .unwrap_or_else(|| pod_mem_mb + 280);
+                // Escala coherentment amb la RAM inventariada del node
+                let capped_ram = raw_ram_used.min(n.inventory.ram_mb);
+                let disk_used = live["disk_used_gb"]
+                    .as_f64()
+                    .unwrap_or(6.5 + node_disk_mods)
+                    .min(n.inventory.disk_gb);
+                let temp = live["cpu_temp_celsius"].as_f64();
+                (cpu_pct, capped_ram, disk_used, temp, "node_agent_live")
+            } else if is_shutdown {
+                (0.0, 0, 0.0, None, "node_shutdown")
+            } else {
+                let est_cpu = ((pod_cpu_m as f64 / (n.inventory.cpu_cores.max(1.0) * 1000.0))
+                    * 100.0)
+                    .clamp(1.0, 99.0);
+                let est_cpu_round = (est_cpu * 10.0).round() / 10.0;
+                let base_os_ram = if is_active { 280 } else { 128 };
+                let est_ram = (base_os_ram + pod_mem_mb).min(n.inventory.ram_mb);
+                let base_os_disk = 6.2;
+                let est_disk = (((base_os_disk + node_disk_mods) * 10.0).round() / 10.0)
+                    .min(n.inventory.disk_gb);
+                (est_cpu_round, est_ram, est_disk, None, "pod_aggregate_estimate")
+            };
+
+        if is_active {
+            active_nodes += 1;
+            if n.health_status == NodeHealthStatus::Healthy {
+                healthy_nodes += 1;
+            }
+            total_cpu_cores += n.inventory.cpu_cores;
+            cpu_pct_weighted_sum += cpu_usage_pct * n.inventory.cpu_cores;
+            total_ram_mb += n.inventory.ram_mb;
+            used_ram_mb += node_ram_used_mb;
+            total_disk_gb += n.inventory.disk_gb;
+            used_disk_gb += node_disk_used_gb;
+        }
+
+        node_metrics.push(json!({
+            "node_id": n.inventory.node_id,
+            "hostname": n.inventory.hostname,
+            "role": n.inventory.role,
+            "arch": n.inventory.arch,
+            "state": n.state,
+            "health_status": n.health_status,
+            "cpu_cores": n.inventory.cpu_cores,
+            "cpu_usage_percent": cpu_usage_pct,
+            "ram_total_mb": n.inventory.ram_mb,
+            "ram_used_mb": node_ram_used_mb,
+            "disk_total_gb": n.inventory.disk_gb,
+            "disk_used_gb": node_disk_used_gb,
+            "disk_available_gb": ((n.inventory.disk_gb - node_disk_used_gb).max(0.0) * 10.0).round() / 10.0,
+            "cpu_temp_celsius": cpu_temp_c,
+            "pods_count": matched_pods.len(),
+            "telemetry_source": telemetry_source,
+        }));
+    }
+
+    let mut ns_map: BTreeMap<String, NamespaceMetricsSummary> = BTreeMap::new();
+    for p in &pods {
+        let entry = ns_map
+            .entry(p.namespace.clone())
+            .or_insert_with(|| {
+                let (mod_id, mod_name, disk_req) = match p.namespace.as_str() {
+                    "bitxu-system" => (
+                        None,
+                        "Servidor Base i Observabilitat".to_string(),
+                        5.0,
+                    ),
+                    "longhorn-system" => (
+                        None,
+                        "Emmagatzematge Distribuït (Longhorn)".to_string(),
+                        0.0,
+                    ),
+                    "kube-system" => (None, "Nucli Kubernetes (K3s)".to_string(), 0.0),
+                    _ => {
+                        let mid = p
+                            .module_id
+                            .clone()
+                            .or_else(|| p.namespace.strip_prefix("mod-").map(ToOwned::to_owned));
+                        let (mname, dreq) = mid
+                            .as_deref()
+                            .and_then(|id| modules_snapshot.get(id))
+                            .map(|rec| {
+                                let d = rec
+                                    .manifest
+                                    .storage
+                                    .as_ref()
+                                    .map(|s| s.volumes.iter().map(|v| v.size_gb).sum())
+                                    .unwrap_or(0.0);
+                                (rec.manifest.name.clone(), d)
+                            })
+                            .unwrap_or_else(|| (p.namespace.clone(), 0.0));
+                        (mid, mname, dreq)
+                    }
+                };
+                NamespaceMetricsSummary {
+                    namespace: p.namespace.clone(),
+                    layer: if p.layer.is_empty() {
+                        classify_namespace_layer(&p.namespace).to_string()
+                    } else {
+                        p.layer.clone()
+                    },
+                    module_id: mod_id,
+                    module_name: mod_name,
+                    pods_total: 0,
+                    pods_running: 0,
+                    cpu_millicores: 0,
+                    memory_mb: 0,
+                    disk_gb_requested: disk_req,
+                    pods: Vec::new(),
+                }
+            });
+        entry.pods_total += 1;
+        if p.phase == "Running" || p.ready {
+            entry.pods_running += 1;
+        }
+        entry.cpu_millicores += p.cpu_millicores;
+        entry.memory_mb += p.memory_mb;
+        entry.pods.push(p.clone());
+    }
+
+    for rec in modules_snapshot.values() {
+        ns_map.entry(rec.manifest.namespace.clone()).or_insert_with(|| {
+            let disk_req = rec
+                .manifest
+                .storage
+                .as_ref()
+                .map(|s| s.volumes.iter().map(|v| v.size_gb).sum())
+                .unwrap_or(0.0);
+            NamespaceMetricsSummary {
+                namespace: rec.manifest.namespace.clone(),
+                layer: "module".into(),
+                module_id: Some(rec.manifest.id.clone()),
+                module_name: rec.manifest.name.clone(),
+                pods_total: 0,
+                pods_running: 0,
+                cpu_millicores: 0,
+                memory_mb: 0,
+                disk_gb_requested: disk_req,
+                pods: Vec::new(),
+            }
+        });
+    }
+
+    let namespaces: Vec<NamespaceMetricsSummary> = ns_map.into_values().collect();
+    let pods_running = pods
+        .iter()
+        .filter(|p| p.phase == "Running" || p.ready)
+        .count();
+    let cluster_cpu_pct = if total_cpu_cores > 0.0 {
+        ((cpu_pct_weighted_sum / total_cpu_cores) * 10.0).round() / 10.0
+    } else {
+        0.0
+    };
+    let ram_usage_pct = if total_ram_mb > 0 {
+        ((used_ram_mb as f64 / total_ram_mb as f64) * 1000.0).round() / 10.0
+    } else {
+        0.0
+    };
+    let disk_usage_pct = if total_disk_gb > 0.0 {
+        ((used_disk_gb / total_disk_gb) * 1000.0).round() / 10.0
+    } else {
+        0.0
+    };
+
+    json!({
+        "collected_at": Utc::now(),
+        "controller_id": ctrl_id,
+        "controller_state": ctrl_state,
+        "logging": {
+            "engine": "VictoriaLogs + Fluent Bit",
+            "victorialogs_url": state.logs.victorialogs_url(),
+        },
+        "cluster": {
+            "nodes_total": active_nodes,
+            "nodes_healthy": healthy_nodes,
+            "cpu_cores_total": total_cpu_cores,
+            "cpu_usage_percent": cluster_cpu_pct,
+            "ram_total_mb": total_ram_mb,
+            "ram_used_mb": used_ram_mb,
+            "ram_usage_percent": ram_usage_pct,
+            "disk_total_gb": (total_disk_gb * 10.0).round() / 10.0,
+            "disk_used_gb": (used_disk_gb * 10.0).round() / 10.0,
+            "disk_usage_percent": disk_usage_pct,
+            "pods_total": pods.len(),
+            "pods_running": pods_running,
+            "namespaces_total": namespaces.len(),
+            "modules_installed": modules_snapshot.len(),
+        },
+        "nodes": node_metrics,
+        "namespaces": namespaces,
+        "pods": pods,
+    })
+}
+
+async fn handle_cluster_metrics(State(state): State<ControllerAppState>) -> Json<Value> {
+    Json(collect_cluster_metrics(&state).await)
+}
+
+async fn handle_query_cluster_logs(
+    State(state): State<ControllerAppState>,
+    Query(q): Query<LogQuery>,
+) -> Json<Value> {
+    let res = state.logs.query(&state.http_client, &q).await;
+    Json(json!(res))
+}
+
+#[derive(Debug, Deserialize)]
+struct IngestLogBody {
+    #[serde(default = "default_log_ns")]
+    namespace: String,
+    #[serde(default = "default_log_pod")]
+    pod: String,
+    #[serde(default = "default_log_container")]
+    container: String,
+    #[serde(default = "default_log_node")]
+    node: String,
+    #[serde(default = "default_log_level")]
+    level: String,
+    message: String,
+}
+
+fn default_log_ns() -> String {
+    "bitxu-system".into()
+}
+fn default_log_pod() -> String {
+    "bitxu-ctl-0".into()
+}
+fn default_log_container() -> String {
+    "bitxu-ctl".into()
+}
+fn default_log_node() -> String {
+    "controller".into()
+}
+fn default_log_level() -> String {
+    "INFO".into()
+}
+
+async fn handle_ingest_cluster_log(
+    State(state): State<ControllerAppState>,
+    Json(body): Json<IngestLogBody>,
+) -> Response {
+    if body.message.trim().is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "El camp 'message' no pot ser buit" })),
+        )
+            .into_response();
+    }
+    let entry = ClusterLogEntry {
+        timestamp: Utc::now(),
+        namespace: body.namespace,
+        pod: body.pod,
+        container: body.container,
+        node: body.node,
+        level: body.level.to_uppercase(),
+        message: body.message,
+        source: "api".into(),
+    };
+    state.logs.push(entry.clone()).await;
+    (StatusCode::CREATED, Json(json!({ "logged": true, "entry": entry }))).into_response()
+}
+
+async fn build_installed_apps_response(state: &ControllerAppState) -> Value {
+    let pods = state.deployer.list_pods().await.unwrap_or_default();
+    let guard = state.inner.read().await;
+    let apps: Vec<Value> = guard
+        .modules
+        .values()
+        .map(|rec| {
+            let ns_pods: Vec<&PodStatusInfo> = pods
+                .iter()
+                .filter(|p| p.namespace == rec.manifest.namespace)
+                .collect();
+            let pods_running = ns_pods
+                .iter()
+                .filter(|p| p.phase == "Running" || p.ready)
+                .count();
+            let cpu_m: u64 = ns_pods.iter().map(|p| p.cpu_millicores).sum();
+            let mem_mb: u64 = ns_pods.iter().map(|p| p.memory_mb).sum();
+            let disk_gb: f64 = rec
+                .manifest
+                .storage
+                .as_ref()
+                .map(|s| s.volumes.iter().map(|v| v.size_gb).sum())
+                .unwrap_or(0.0);
+            let app_url = rec.manifest.dns_routes.first().map(|r| {
+                let scheme = if r.tls { "https" } else { "http" };
+                format!("{scheme}://{}.{}", r.subdomain, state.dns_domain)
+            });
+            json!({
+                "id": rec.manifest.id,
+                "name": rec.manifest.name,
+                "description": rec.manifest.description,
+                "version": rec.manifest.version,
+                "vendor": rec.manifest.vendor,
+                "category": rec.manifest.category,
+                "namespace": rec.manifest.namespace,
+                "target_node_id": rec.target_node_id,
+                "app_url": app_url,
+                "setup_wizard_url": rec.setup_wizard_url,
+                "onboarding_completed": rec.onboarding_completed,
+                "onboarding_pod_active": rec.onboarding_pod_active,
+                "onboarding_sentinel_path": rec.onboarding_sentinel_path,
+                "ephemeral_onboarding_pod": rec.manifest.setup_wizard.ephemeral_pod,
+                "pods_total": ns_pods.len(),
+                "pods_running": pods_running,
+                "cpu_millicores": cpu_m,
+                "memory_mb": mem_mb,
+                "disk_gb": disk_gb,
+                "filesystem_name": rec.manifest.declared_filesystem_name(),
+                "backup_filesystems": rec.manifest.declared_filesystems(),
+                "provides_mcp": rec.manifest.provides_mcp,
+                "pods": ns_pods,
+            })
+        })
+        .collect();
+    json!({
+        "total": apps.len(),
+        "apps": apps,
+    })
+}
+
+async fn handle_list_installed_apps(State(state): State<ControllerAppState>) -> Json<Value> {
+    Json(build_installed_apps_response(&state).await)
+}
+
+async fn handle_list_catalog(State(state): State<ControllerAppState>) -> Json<Value> {
+    let raw_modules = load_catalog_modules();
+    let raw_packs = load_catalog_packs();
+    let guard = state.inner.read().await;
+    let mod_map: BTreeMap<String, BitxuModuleManifest> =
+        raw_modules.iter().map(|m| (m.id.clone(), m.clone())).collect();
+
+    let modules: Vec<Value> = raw_modules
+        .into_iter()
+        .map(|m| {
+            let installed = guard.modules.contains_key(&m.id);
+            let gate = evaluate_hardware_gate(&m, &guard.cluster, None);
+            let (can_install, target_node_id, blocked_reasons) = match gate {
+                HardwareGateDecision::Allowed { target_node_id } => (true, Some(target_node_id), Vec::new()),
+                HardwareGateDecision::Blocked { reasons } => (false, None, reasons),
+            };
+            json!({
+                "id": m.id,
+                "name": m.name,
+                "description": m.description,
+                "version": m.version,
+                "namespace": m.namespace,
+                "category": m.category,
+                "replaces": m.replaces,
+                "provides_mcp": m.provides_mcp,
+                "hardware_requirements": m.hardware_requirements,
+                "installed": installed,
+                "can_install": can_install,
+                "target_node_id": target_node_id,
+                "blocked_reasons": blocked_reasons,
+            })
+        })
+        .collect();
+
+    let packs: Vec<Value> = raw_packs
+        .into_iter()
+        .map(|p| {
+            let gate = evaluate_pack_hardware_gate(&p, &mod_map, &guard.cluster, state.profile);
+            let (can_install, blocked_reasons) = match gate {
+                PackGateDecision::Allowed { .. } => (true, Vec::new()),
+                PackGateDecision::Blocked { reasons } => (false, reasons),
+            };
+            json!({
+                "id": p.id,
+                "name": p.name,
+                "tagline": p.tagline,
+                "description": p.description,
+                "target_audience": p.target_audience,
+                "replaces": p.replaces,
+                "modules": p.modules,
+                "aggregate_hardware_requirements": p.aggregate_hardware_requirements,
+                "can_install": can_install,
+                "blocked_reasons": blocked_reasons,
+            })
+        })
+        .collect();
+
+    Json(json!({
+        "modules": modules,
+        "packs": packs,
+    }))
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct MarketplaceQuery {
+    #[serde(default)]
+    q: Option<String>,
+    #[serde(default)]
+    category: Option<String>,
+    #[serde(default)]
+    source: Option<String>,
+}
+
+async fn build_marketplace_payload(
+    state: &ControllerAppState,
+    q: &MarketplaceQuery,
+) -> Value {
+    let official = load_catalog_modules();
+    let discovered = state.marketplace.list_discovered().await;
+    let last_sync = state.marketplace.last_sync_at().await;
+    let guard = state.inner.read().await;
+
+    struct EntryMeta {
+        source: &'static str,
+        github_repo: Option<String>,
+        stars: u64,
+        html_url: Option<String>,
+        manifest: BitxuModuleManifest,
+    }
+
+    let mut combined: BTreeMap<String, EntryMeta> = BTreeMap::new();
+    for m in official {
+        let html_url = m
+            .marketplace
+            .as_ref()
+            .and_then(|mp| mp.source_repo.clone().or_else(|| mp.homepage_url.clone()));
+        combined.insert(
+            m.id.clone(),
+            EntryMeta {
+                source: "official",
+                github_repo: m.github_repo.clone(),
+                stars: 0,
+                html_url,
+                manifest: m,
+            },
+        );
+    }
+    for d in discovered {
+        combined.insert(
+            d.manifest.id.clone(),
+            EntryMeta {
+                source: "github",
+                github_repo: Some(d.repo_full_name),
+                stars: d.stars,
+                html_url: Some(d.html_url),
+                manifest: d.manifest,
+            },
+        );
+    }
+
+    let needle = q.q.as_deref().map(|s| s.trim().to_lowercase()).filter(|s| !s.is_empty());
+    let cat_filter = q
+        .category
+        .as_deref()
+        .map(|s| s.trim().to_lowercase())
+        .filter(|s| !s.is_empty() && s != "all");
+    let src_filter = q
+        .source
+        .as_deref()
+        .map(|s| s.trim().to_lowercase())
+        .filter(|s| !s.is_empty() && s != "all");
+
+    let items: Vec<Value> = combined
+        .into_values()
+        .filter(|e| src_filter.as_deref().is_none_or(|sf| e.source == sf))
+        .filter(|e| {
+            let cat_str = e
+                .manifest
+                .category
+                .and_then(|c| serde_json::to_value(c).ok())
+                .and_then(|v| v.as_str().map(ToOwned::to_owned))
+                .unwrap_or_else(|| "other".into());
+            cat_filter.as_deref().is_none_or(|cf| cat_str == cf)
+        })
+        .filter(|e| {
+            let Some(ref n) = needle else {
+                return true;
+            };
+            let tags_hit = e
+                .manifest
+                .marketplace
+                .as_ref()
+                .map(|mp| mp.tags.iter().any(|t| t.to_lowercase().contains(n)))
+                .unwrap_or(false);
+            let replaces_hit = e.manifest.replaces.iter().any(|r| r.to_lowercase().contains(n));
+            e.manifest.id.to_lowercase().contains(n)
+                || e.manifest.name.to_lowercase().contains(n)
+                || e.manifest
+                    .description
+                    .as_deref()
+                    .unwrap_or("")
+                    .to_lowercase()
+                    .contains(n)
+                || tags_hit
+                || replaces_hit
+        })
+        .map(|e| {
+            let m = e.manifest;
+            let installed = guard.modules.contains_key(&m.id);
+            let gate = evaluate_hardware_gate(&m, &guard.cluster, None);
+            let (can_install, target_node_id, blocked_reasons) = match gate {
+                HardwareGateDecision::Allowed { target_node_id } => {
+                    (true, Some(target_node_id), Vec::new())
+                }
+                HardwareGateDecision::Blocked { reasons } => (false, None, reasons),
+            };
+            let summary = m
+                .marketplace
+                .as_ref()
+                .map(|mp| mp.summary.clone())
+                .or_else(|| m.description.clone())
+                .unwrap_or_default();
+            json!({
+                "id": m.id,
+                "name": m.name,
+                "summary": summary,
+                "description": m.description,
+                "version": m.version,
+                "vendor": m.vendor,
+                "namespace": m.namespace,
+                "source": e.source,
+                "github_repo": e.github_repo,
+                "stars": e.stars,
+                "html_url": e.html_url,
+                "repo_url": m.repo_url,
+                "changelog_url": m.changelog_url,
+                "category": m.category,
+                "placement": m.hardware_requirements.placement,
+                "hardware_requirements": m.hardware_requirements,
+                "pods": m.pods,
+                "setup_wizard": m.setup_wizard,
+                "marketplace": m.marketplace,
+                "replaces": m.replaces,
+                "provides_mcp": m.provides_mcp,
+                "installed": installed,
+                "can_install": can_install,
+                "target_node_id": target_node_id,
+                "blocked_reasons": blocked_reasons,
+            })
+        })
+        .collect();
+
+    json!({
+        "convention": {
+            "repo_prefix": "bitxu-mod-<id>",
+            "github_topic": "bitxu-module",
+            "manifest_file": "bitxu-module.json",
+            "namespace_pattern": "mod-<id>",
+        },
+        "last_github_sync": last_sync,
+        "total": items.len(),
+        "items": items,
+    })
+}
+
+async fn handle_list_marketplace(
+    State(state): State<ControllerAppState>,
+    Query(q): Query<MarketplaceQuery>,
+) -> Json<Value> {
+    Json(build_marketplace_payload(&state, &q).await)
+}
+
+async fn handle_sync_github_marketplace(State(state): State<ControllerAppState>) -> Response {
+    match state.marketplace.sync_github(&state.http_client).await {
+        Ok(report) => {
+            state
+                .logs
+                .log_system(
+                    "bitxu-system",
+                    "bitxu-ctl-0",
+                    "bitxu-ctl",
+                    "controller",
+                    "INFO",
+                    format!(
+                        "Autodescobriment GitHub (bitxu-mod-*): {} mòduls vàlids, {} rebutjats",
+                        report.discovered_count,
+                        report.rejected.len()
+                    ),
+                )
+                .await;
+            (StatusCode::OK, Json(json!(report))).into_response()
+        }
+        Err(err) => (
+            StatusCode::BAD_GATEWAY,
+            Json(json!({ "error": "github_sync_failed", "detail": err })),
+        )
+            .into_response(),
+    }
+}
+
+#[derive(Debug, Deserialize)]
+struct ImportGithubRepoBody {
+    repo: String,
+    #[serde(default)]
+    branch: Option<String>,
+}
+
+async fn handle_import_github_repo(
+    State(state): State<ControllerAppState>,
+    Json(body): Json<ImportGithubRepoBody>,
+) -> Response {
+    match state
+        .marketplace
+        .import_repo(&state.http_client, &body.repo, body.branch.as_deref())
+        .await
+    {
+        Ok(rec) => {
+            state
+                .logs
+                .log_system(
+                    "bitxu-system",
+                    "bitxu-ctl-0",
+                    "bitxu-ctl",
+                    "controller",
+                    "INFO",
+                    format!(
+                        "Repositori GitHub '{}' importat al Marketplace com a '{}' v{}",
+                        rec.repo_full_name, rec.manifest.id, rec.manifest.version
+                    ),
+                )
+                .await;
+            (StatusCode::CREATED, Json(json!({ "imported": rec }))).into_response()
+        }
+        Err(err) => (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(json!({ "error": "github_import_invalid", "detail": err })),
+        )
+            .into_response(),
+    }
+}
+
+async fn build_updates_report(state: &ControllerAppState) -> Value {
+    let raw_base = state.marketplace.raw_base().await;
+    let (modules_snap, cluster_snap) = {
+        let guard = state.inner.read().await;
+        (
+            guard.modules.values().cloned().collect::<Vec<_>>(),
+            guard.cluster.clone(),
+        )
+    };
+    let mut reports = Vec::with_capacity(modules_snap.len());
+    for rec in &modules_snap {
+        reports.push(
+            check_single_module_update(&state.http_client, &raw_base, rec, &cluster_snap).await,
+        );
+    }
+    let updates_available = reports.iter().filter(|r| r.update_available).count();
+    let compatible_updates = reports.iter().filter(|r| r.can_apply_update).count();
+    let blocked_updates = reports
+        .iter()
+        .filter(|r| r.update_available && !r.hardware_gate_allowed)
+        .count();
+
+    json!({
+        "checked_at": Utc::now(),
+        "total_installed": reports.len(),
+        "updates_available": updates_available,
+        "compatible_updates": compatible_updates,
+        "blocked_updates": blocked_updates,
+        "modules": reports,
+    })
+}
+
+async fn handle_check_updates(State(state): State<ControllerAppState>) -> Json<Value> {
+    Json(build_updates_report(&state).await)
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct ApplyUpdateBody {
+    #[serde(default)]
+    target_version: Option<String>,
+    #[serde(default)]
+    preferred_node_id: Option<String>,
+}
+
+async fn handle_apply_module_update(
+    State(state): State<ControllerAppState>,
+    Path(id): Path<String>,
+    body: Option<Json<ApplyUpdateBody>>,
+) -> Response {
+    let existing = {
+        let guard = state.inner.read().await;
+        guard.modules.get(&id).cloned()
+    };
+    let Some(current) = existing else {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": format!("El mòdul '{id}' no està instal·lat") })),
+        )
+            .into_response();
+    };
+    let req = body.map(|b| b.0).unwrap_or_default();
+    let cluster_snap = state.inner.read().await.cluster.clone();
+    let raw_base = state.marketplace.raw_base().await;
+
+    let candidate = match resolve_update_candidate_manifest(
+        &state.http_client,
+        &raw_base,
+        &current,
+        &cluster_snap,
+        req.target_version.as_deref(),
+    )
+    .await
+    {
+        Ok(m) => m,
+        Err((st, err)) => return (st, Json(err)).into_response(),
+    };
+
+    execute_module_upgrade(&state, &id, &current, candidate, req.preferred_node_id.as_deref()).await
+}
+
+#[derive(Debug, Deserialize)]
+struct InstallModuleBody {
+    #[serde(default)]
+    module_id: Option<String>,
+    #[serde(default)]
+    manifest: Option<BitxuModuleManifest>,
+    #[serde(default)]
+    preferred_node_id: Option<String>,
+}
+
+async fn handle_install_module(
+    State(state): State<ControllerAppState>,
+    Json(body): Json<InstallModuleBody>,
+) -> Response {
+    let manifest = if let Some(m) = body.manifest {
+        if let Err(reasons) = m.validate() {
+            return (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                Json(json!({ "error": "invalid_module_manifest", "reasons": reasons })),
+            )
+                .into_response();
+        }
+        m
+    } else if let Some(ref id) = body.module_id {
+        let Some(found) = state.marketplace.find_module(id.trim()).await else {
+            return (
+                StatusCode::NOT_FOUND,
+                Json(json!({ "error": format!("Mòdul '{id}' no trobat al Marketplace") })),
+            )
+                .into_response();
+        };
+        found
+    } else {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "Cal indicar 'module_id' o 'manifest'" })),
+        )
+            .into_response();
+    };
+
+    let target_node_id = {
+        let guard = state.inner.read().await;
+        match evaluate_hardware_gate(&manifest, &guard.cluster, body.preferred_node_id.as_deref()) {
+            HardwareGateDecision::Allowed { target_node_id } => target_node_id,
+            HardwareGateDecision::Blocked { reasons } => {
+                return (
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    Json(json!({ "error": "hardware_gate_blocked", "reasons": reasons })),
+                )
+                    .into_response();
+            }
+        }
+    };
+
+    let ob = state.prepare_module_onboarding(&manifest).await;
+    let workload = match state
+        .deployer
+        .deploy_module_with_options(&manifest, &target_node_id, &state.dns_domain, &ob.deploy_opts)
+        .await
+    {
+        Ok(w) => w,
+        Err(err) => {
+            return (
+                StatusCode::BAD_GATEWAY,
+                Json(json!({ "error": "deployer_apply_failed", "detail": err })),
+            )
+                .into_response();
+        }
+    };
+
+    let mut new_dns = Vec::new();
+    for r in &manifest.dns_routes {
+        new_dns.push(DnsRecordEntry {
+            fqdn: format!("{}.{}", r.subdomain, state.dns_domain),
+            ip: "127.0.0.1".into(),
+            module_id: manifest.id.clone(),
+            service_name: r.service_name.clone(),
+            port: r.port,
+            tls: r.tls,
+        });
+    }
+    if let Some(ob_dns) = ob.onboarding_dns {
+        new_dns.push(ob_dns);
+    }
+    let installed_rec = InstalledModuleRecord {
+        manifest: manifest.clone(),
+        target_node_id: target_node_id.clone(),
+        setup_wizard_url: ob.setup_wizard_url,
+        onboarding_completed: ob.onboarding_completed,
+        onboarding_pod_active: ob.onboarding_pod_active,
+        onboarding_token: ob.onboarding_token,
+        onboarding_sentinel_path: ob.sentinel_path,
+    };
+
+    let snapshot_dns = {
+        let mut guard = state.inner.write().await;
+        guard.modules.insert(manifest.id.clone(), installed_rec.clone());
+        guard.workloads.insert(manifest.id.clone(), workload.clone());
+        guard.dns_records.retain(|d| d.module_id != manifest.id);
+        guard.dns_records.extend(new_dns);
+        guard.dns_records.clone()
+    };
+    state.sync_hosts_file(&snapshot_dns).await;
+    state.sync_connector_for_module(&manifest, true).await;
+    state
+        .logs
+        .emit_module_lifecycle(&manifest, &target_node_id, "instal·lat")
+        .await;
+
+    (
+        StatusCode::CREATED,
+        Json(json!({
+            "installed": installed_rec,
+            "workload": workload,
+        })),
+    )
+        .into_response()
+}
+
+async fn handle_uninstall_module(
+    State(state): State<ControllerAppState>,
+    Path(id): Path<String>,
+) -> Response {
+    let existing = {
+        let guard = state.inner.read().await;
+        guard.modules.get(&id).cloned()
+    };
+    let Some(rec) = existing else {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": format!("El mòdul '{id}' no està instal·lat") })),
+        )
+            .into_response();
+    };
+
+    let removed_resources = match state.deployer.unmount_module(&rec.manifest).await {
+        Ok(r) => r,
+        Err(e) => {
+            return (
+                StatusCode::BAD_GATEWAY,
+                Json(json!({ "error": "deployer_unmount_failed", "detail": e })),
+            )
+                .into_response();
+        }
+    };
+
+    let (removed_dns, snapshot_dns) = {
+        let mut guard = state.inner.write().await;
+        guard.modules.remove(&id);
+        guard.workloads.remove(&id);
+        let mut removed = Vec::new();
+        guard.dns_records.retain(|d| {
+            let keep = d.module_id != id;
+            if !keep {
+                removed.push(d.fqdn.clone());
+            }
+            keep
+        });
+        (removed, guard.dns_records.clone())
+    };
+    state.sync_hosts_file(&snapshot_dns).await;
+    state.sync_connector_for_module(&rec.manifest, false).await;
+    state
+        .logs
+        .log_system(
+            "bitxu-system",
+            "bitxu-ctl-0",
+            "bitxu-ctl",
+            &rec.target_node_id,
+            "INFO",
+            format!(
+                "Mòdul '{}' desinstal·lat i namespace '{}' eliminat",
+                rec.manifest.id, rec.manifest.namespace
+            ),
+        )
+        .await;
+
+    (
+        StatusCode::OK,
+        Json(json!({
+            "uninstalled": true,
+            "module_id": id,
+            "namespace": rec.manifest.namespace,
+            "resources_removed": removed_resources,
+            "removed_dns_records": removed_dns,
+        })),
+    )
+        .into_response()
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct CompleteModuleOnboardingBody {
+    #[serde(default)]
+    onboarding_token: Option<String>,
+    #[serde(default)]
+    config_summary: Option<Value>,
+}
+
+async fn handle_complete_module_onboarding(
+    State(state): State<ControllerAppState>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    body: Option<Json<CompleteModuleOnboardingBody>>,
+) -> Response {
+    let existing = {
+        let guard = state.inner.read().await;
+        guard.modules.get(&id).cloned()
+    };
+    let Some(mut rec) = existing else {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": format!("El mòdul '{id}' no està instal·lat") })),
+        )
+            .into_response();
+    };
+
+    let req = body.map(|b| b.0).unwrap_or_default();
+    let supplied_tok = headers
+        .get("X-Bitxu-Onboarding-Token")
+        .and_then(|v| v.to_str().ok())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .or_else(|| {
+            req.onboarding_token
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+        });
+    if let (Some(got), Some(ref exp)) = (supplied_tok, &rec.onboarding_token) {
+        if got != exp {
+            return (
+                StatusCode::FORBIDDEN,
+                Json(json!({ "error": "invalid_onboarding_token" })),
+            )
+                .into_response();
+        }
+    }
+
+    if rec.onboarding_completed && !rec.onboarding_pod_active {
+        return (
+            StatusCode::OK,
+            Json(json!({
+                "module_id": id,
+                "namespace": rec.manifest.namespace,
+                "onboarding_completed": true,
+                "onboarding_pod_active": false,
+                "already_completed": true,
+                "sentinel_path": rec.onboarding_sentinel_path,
+            })),
+        )
+            .into_response();
+    }
+
+    let stopped_resources = if rec.manifest.setup_wizard.ephemeral_pod || rec.onboarding_pod_active {
+        match state.deployer.stop_onboarding_pod(&rec.manifest).await {
+            Ok(r) => r,
+            Err(err) => {
+                return (
+                    StatusCode::BAD_GATEWAY,
+                    Json(json!({ "error": "stop_onboarding_pod_failed", "detail": err })),
+                )
+                    .into_response();
+            }
+        }
+    } else {
+        Vec::new()
+    };
+
+    let config_summary = req.config_summary.unwrap_or_else(|| json!({ "configured": true }));
+    let sentinel_path = state.effective_state_dir().and_then(|dir| {
+        write_module_onboarding_sentinel(
+            dir,
+            &ModuleOnboardingSentinel {
+                module_id: rec.manifest.id.clone(),
+                namespace: rec.manifest.namespace.clone(),
+                version: rec.manifest.version.clone(),
+                completed_at: Utc::now(),
+                onboarding_pod_stopped: true,
+                config_summary: config_summary.clone(),
+            },
+        )
+        .ok()
+        .map(|p| p.display().to_string())
+    });
+
+    if let Some(ref st) = state.store {
+        let _ = st
+            .set_module_onboarding(
+                &rec.manifest.id,
+                &rec.manifest.namespace,
+                &rec.manifest.version,
+                &config_summary,
+            )
+            .await;
+    }
+
+    let ephemeral_ob_fqdn = if rec.manifest.setup_wizard.ephemeral_pod {
+        rec.manifest
+            .resolved_onboarding_subdomain()
+            .map(|sub| format!("{sub}.{}", state.dns_domain))
+    } else {
+        None
+    };
+
+    rec.onboarding_completed = true;
+    rec.onboarding_pod_active = false;
+    rec.setup_wizard_url = None;
+    rec.onboarding_token = None;
+    rec.onboarding_sentinel_path = sentinel_path.clone();
+
+    let (removed_dns, snapshot_dns) = {
+        let mut guard = state.inner.write().await;
+        guard.modules.insert(id.clone(), rec.clone());
+        if let Some(w) = guard.workloads.get_mut(&id) {
+            w.onboarding_pod_active = false;
+            w.onboarding_pod_name = None;
+            w.updated_at = Utc::now();
+        }
+        let mut removed = Vec::new();
+        if let Some(ref ob_fqdn) = ephemeral_ob_fqdn {
+            guard.dns_records.retain(|d| {
+                let remove = d.module_id == id && &d.fqdn == ob_fqdn;
+                if remove {
+                    removed.push(d.fqdn.clone());
+                }
+                !remove
+            });
+        }
+        (removed, guard.dns_records.clone())
+    };
+    state.sync_hosts_file(&snapshot_dns).await;
+    state.persist_to_store().await;
+
+    state
+        .logs
+        .log_system(
+            &rec.manifest.namespace,
+            &format!("{}-onboarding-0", rec.manifest.id),
+            "onboarding",
+            &rec.target_node_id,
+            "INFO",
+            format!(
+                "Onboarding de '{}' completat; pod temporal aturat i sentinella persistent desat",
+                rec.manifest.id
+            ),
+        )
+        .await;
+
+    (
+        StatusCode::OK,
+        Json(json!({
+            "module_id": id,
+            "namespace": rec.manifest.namespace,
+            "onboarding_completed": true,
+            "onboarding_pod_active": false,
+            "stopped_resources": stopped_resources,
+            "removed_dns_records": removed_dns,
+            "sentinel_path": sentinel_path,
         })),
     )
         .into_response()
@@ -1305,7 +3663,7 @@ async fn approve_node_internal(
     node_id: &str,
 ) -> Result<(ApprovalGrant, Option<InstalledModuleRecord>), (StatusCode, Value)> {
     // Phase 1: Validate controller state, pending node, and Hardware Gate before external K8s calls
-    let (node_rec, planned_install, new_dns) = {
+    let (node_rec, planned_manifest_target) = {
         let guard = state.inner.read().await;
         if guard.controller_fsm.state != ControllerState::Ready {
             return Err((
@@ -1329,35 +3687,11 @@ async fn approve_node_internal(
         let mut simulated_cluster = guard.cluster.clone();
         simulated_cluster.add_node(node_rec.inventory.clone());
 
-        let mut installed_rec: Option<InstalledModuleRecord> = None;
-        let mut new_dns: Vec<DnsRecordEntry> = Vec::new();
+        let mut planned_manifest_target: Option<(BitxuModuleManifest, String)> = None;
         if let Some(manifest) = node_rec.bundled_module.clone() {
             match evaluate_hardware_gate(&manifest, &simulated_cluster, Some(node_id)) {
                 HardwareGateDecision::Allowed { target_node_id } => {
-                    let mut wizard_url = None;
-                    for route in &manifest.dns_routes {
-                        let fqdn = format!("{}.{}", route.subdomain, state.dns_domain);
-                        if wizard_url.is_none() && manifest.setup_wizard.enabled {
-                            let scheme = if route.tls { "https" } else { "http" };
-                            wizard_url = Some(format!(
-                                "{scheme}://{fqdn}{}",
-                                manifest.setup_wizard.path
-                            ));
-                        }
-                        new_dns.push(DnsRecordEntry {
-                            fqdn,
-                            ip: "127.0.0.1".into(),
-                            module_id: manifest.id.clone(),
-                            service_name: route.service_name.clone(),
-                            port: route.port,
-                            tls: route.tls,
-                        });
-                    }
-                    installed_rec = Some(InstalledModuleRecord {
-                        manifest,
-                        target_node_id,
-                        setup_wizard_url: wizard_url,
-                    });
+                    planned_manifest_target = Some((manifest, target_node_id));
                 }
                 HardwareGateDecision::Blocked { reasons } => {
                     let _ = state.audit_log.append(NewAuditEvent {
@@ -1380,8 +3714,39 @@ async fn approve_node_internal(
                 }
             }
         }
-        (node_rec, installed_rec, new_dns)
+        (node_rec, planned_manifest_target)
     };
+
+    let (planned_install, planned_deploy_opts, new_dns) =
+        if let Some((manifest, target_node_id)) = planned_manifest_target {
+            let ob = state.prepare_module_onboarding(&manifest).await;
+            let mut dns = Vec::new();
+            for route in &manifest.dns_routes {
+                dns.push(DnsRecordEntry {
+                    fqdn: format!("{}.{}", route.subdomain, state.dns_domain),
+                    ip: "127.0.0.1".into(),
+                    module_id: manifest.id.clone(),
+                    service_name: route.service_name.clone(),
+                    port: route.port,
+                    tls: route.tls,
+                });
+            }
+            if let Some(ob_dns) = ob.onboarding_dns {
+                dns.push(ob_dns);
+            }
+            let rec = InstalledModuleRecord {
+                manifest,
+                target_node_id,
+                setup_wizard_url: ob.setup_wizard_url,
+                onboarding_completed: ob.onboarding_completed,
+                onboarding_pod_active: ob.onboarding_pod_active,
+                onboarding_token: ob.onboarding_token,
+                onboarding_sentinel_path: ob.sentinel_path,
+            };
+            (Some(rec), Some(ob.deploy_opts), dns)
+        } else {
+            (None, None, Vec::new())
+        };
 
     // Phase 2: Perform async deployer calls without holding the state lock
     let _ = state.audit_log.append(NewAuditEvent {
@@ -1407,10 +3772,17 @@ async fn approve_node_internal(
             )
         })?;
 
-    let deployed_workload = if let Some(ref inst) = planned_install {
+    let deployed_workload = if let (Some(ref inst), Some(ref deploy_opts)) =
+        (&planned_install, &planned_deploy_opts)
+    {
         let w = state
             .deployer
-            .deploy_module(&inst.manifest, &inst.target_node_id, &state.dns_domain)
+            .deploy_module_with_options(
+                &inst.manifest,
+                &inst.target_node_id,
+                &state.dns_domain,
+                deploy_opts,
+            )
             .await
             .map_err(|e| {
                 (
@@ -1461,6 +3833,11 @@ async fn approve_node_internal(
         details: json!({ "endpoint": grant.controller_endpoint }),
     });
     if let Some(ref inst) = planned_install {
+        state.sync_connector_for_module(&inst.manifest, true).await;
+        state
+            .logs
+            .emit_module_lifecycle(&inst.manifest, &inst.target_node_id, "desplegat")
+            .await;
         let _ = state.audit_log.append(NewAuditEvent {
             trace_id: format!("pairing-{node_id}"),
             component: "controller".into(),
@@ -1603,28 +3980,13 @@ async fn resolve_upgrade_manifest(
         })
 }
 
-async fn handle_upgrade_module(
-    State(state): State<ControllerAppState>,
-    Path(id): Path<String>,
-    Json(body): Json<UpgradeModuleBody>,
+async fn execute_module_upgrade(
+    state: &ControllerAppState,
+    id: &str,
+    current: &InstalledModuleRecord,
+    candidate: BitxuModuleManifest,
+    preferred_node_id: Option<&str>,
 ) -> Response {
-    let existing = {
-        let guard = state.inner.read().await;
-        guard.modules.get(&id).cloned()
-    };
-    let Some(current) = existing else {
-        return (
-            StatusCode::NOT_FOUND,
-            Json(json!({ "error": format!("El mòdul '{id}' no està instal·lat") })),
-        )
-            .into_response();
-    };
-
-    let candidate = match resolve_upgrade_manifest(&state, &current.manifest.repo_url, &body).await {
-        Ok(m) => m,
-        Err((st, err)) => return (st, Json(err)).into_response(),
-    };
-
     if candidate.id != id {
         return (
             StatusCode::BAD_REQUEST,
@@ -1660,10 +4022,7 @@ async fn handle_upgrade_module(
 
     let target_node_id = {
         let guard = state.inner.read().await;
-        let pref = body
-            .preferred_node_id
-            .as_deref()
-            .or(Some(current.target_node_id.as_str()));
+        let pref = preferred_node_id.or(Some(current.target_node_id.as_str()));
         match evaluate_hardware_gate(&candidate, &guard.cluster, pref) {
             HardwareGateDecision::Allowed { target_node_id } => target_node_id,
             HardwareGateDecision::Blocked { reasons } => {
@@ -1681,9 +4040,10 @@ async fn handle_upgrade_module(
         }
     };
 
+    let ob = state.prepare_module_onboarding(&candidate).await;
     let workload = match state
         .deployer
-        .upgrade_module(&candidate, &target_node_id, &state.dns_domain)
+        .upgrade_module_with_options(&candidate, &target_node_id, &state.dns_domain, &ob.deploy_opts)
         .await
     {
         Ok(w) => w,
@@ -1696,31 +4056,64 @@ async fn handle_upgrade_module(
         }
     };
 
-    let wizard_url = candidate.dns_routes.first().and_then(|r| {
-        if candidate.setup_wizard.enabled {
-            let scheme = if r.tls { "https" } else { "http" };
-            Some(format!(
-                "{scheme}://{}.{}{}",
-                r.subdomain, state.dns_domain, candidate.setup_wizard.path
-            ))
-        } else {
-            None
-        }
-    });
     let updated = InstalledModuleRecord {
         manifest: candidate,
         target_node_id,
-        setup_wizard_url: wizard_url,
+        setup_wizard_url: ob.setup_wizard_url,
+        onboarding_completed: ob.onboarding_completed,
+        onboarding_pod_active: ob.onboarding_pod_active,
+        onboarding_token: ob.onboarding_token,
+        onboarding_sentinel_path: ob.sentinel_path,
     };
 
-    let mut guard = state.inner.write().await;
-    guard.modules.insert(id.clone(), updated.clone());
-    guard.workloads.insert(id, workload.clone());
+    state.sync_connector_for_module(&updated.manifest, true).await;
+    state
+        .logs
+        .emit_module_lifecycle(&updated.manifest, &updated.target_node_id, "actualitzat")
+        .await;
+
+    let snapshot_dns = {
+        let mut guard = state.inner.write().await;
+        guard.modules.insert(id.to_string(), updated.clone());
+        guard.workloads.insert(id.to_string(), workload.clone());
+        if let Some(ob_dns) = ob.onboarding_dns {
+            if !guard.dns_records.iter().any(|d| d.fqdn == ob_dns.fqdn) {
+                guard.dns_records.push(ob_dns);
+            }
+        }
+        guard.dns_records.clone()
+    };
+    state.sync_hosts_file(&snapshot_dns).await;
     (
         StatusCode::OK,
         Json(json!({ "upgraded": updated, "workload": workload })),
     )
         .into_response()
+}
+
+async fn handle_upgrade_module(
+    State(state): State<ControllerAppState>,
+    Path(id): Path<String>,
+    Json(body): Json<UpgradeModuleBody>,
+) -> Response {
+    let existing = {
+        let guard = state.inner.read().await;
+        guard.modules.get(&id).cloned()
+    };
+    let Some(current) = existing else {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": format!("El mòdul '{id}' no està instal·lat") })),
+        )
+            .into_response();
+    };
+
+    let candidate = match resolve_upgrade_manifest(&state, &current.manifest.repo_url, &body).await {
+        Ok(m) => m,
+        Err((st, err)) => return (st, Json(err)).into_response(),
+    };
+
+    execute_module_upgrade(&state, &id, &current, candidate, body.preferred_node_id.as_deref()).await
 }
 
 async fn handle_list_dns(State(state): State<ControllerAppState>) -> Json<Value> {
@@ -1922,6 +4315,21 @@ async fn shutdown_node_internal(
                     json!({ "error": "deployer_unmount_failed", "detail": e }),
                 )
             })?;
+        state.sync_connector_for_module(&m.manifest, false).await;
+        state
+            .logs
+            .log_system(
+                "bitxu-system",
+                "bitxu-ctl-0",
+                "bitxu-ctl",
+                node_id,
+                "WARN",
+                format!(
+                    "Mòdul '{}' desmuntat del namespace '{}' per shutdown del node '{}'",
+                    m.manifest.id, m.manifest.namespace, node_id
+                ),
+            )
+            .await;
         unmounted_modules.push(json!({
             "module_id": m.manifest.id,
             "namespace": m.manifest.namespace,
@@ -2165,120 +4573,7 @@ async fn handle_mcp(
             "serverInfo": { "name": "bitxu-ctl-mcp", "version": "0.1.0" },
         })),
         "tools/list" => Ok(json!({
-            "tools": [
-                {
-                    "name": "cluster_status",
-                    "description": "Estat actual del Controlador, nodes, recursos del clúster i mòduls instal·lats.",
-                    "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
-                },
-                {
-                    "name": "list_nodes",
-                    "description": "Llista els nodes del clúster (pendents d'aprovació i actius) amb el seu inventari.",
-                    "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
-                },
-                {
-                    "name": "approve_node",
-                    "description": "Aprova un Node Apilable pendent validant el Control de Requisits.",
-                    "inputSchema": {
-                        "type": "object",
-                        "properties": { "node_id": { "type": "string" } },
-                        "required": ["node_id"],
-                        "additionalProperties": false
-                    }
-                },
-                {
-                    "name": "check_module_upgrade",
-                    "description": "Comprova si una nova versió d'un Bitxu Module compleix els requisits de maquinari.",
-                    "inputSchema": {
-                        "type": "object",
-                        "properties": {
-                            "module_id": { "type": "string" },
-                            "target_version": { "type": "string" }
-                        },
-                        "required": ["module_id", "target_version"],
-                        "additionalProperties": false
-                    }
-                },
-                {
-                    "name": "list_workloads",
-                    "description": "Llista els workloads desplegats al clúster i el backend d'orquestració actiu.",
-                    "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
-                },
-                {
-                    "name": "list_users",
-                    "description": "Llista els usuaris del directori d'identitat del sistema Bitxu.",
-                    "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
-                },
-                {
-                    "name": "create_user",
-                    "description": "Dona d'alta un nou usuari al directori d'identitat local.",
-                    "inputSchema": {
-                        "type": "object",
-                        "properties": {
-                            "username": { "type": "string" },
-                            "email": { "type": "string" },
-                            "display_name": { "type": "string" },
-                            "role": { "type": "string", "enum": ["admin", "member"] }
-                        },
-                        "required": ["username", "email", "display_name"],
-                        "additionalProperties": false
-                    }
-                },
-                {
-                    "name": "check_nodes_health",
-                    "description": "Comprova en directe l'estat /healthz de tots els nodes del clúster per detectar nodes desmuntats.",
-                    "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
-                },
-                {
-                    "name": "shutdown_node",
-                    "description": "Desmunta mòduls, DNS i recursos del clúster d'un node i en demana l'apagada de sistema operatiu.",
-                    "inputSchema": {
-                        "type": "object",
-                        "properties": { "node_id": { "type": "string" } },
-                        "required": ["node_id"],
-                        "additionalProperties": false
-                    }
-                },
-                {
-                    "name": "instance_info",
-                    "description": "Retorna el perfil d'aquesta Instància Bitxu (home, vps, managed), el seu instance_id i estat autònom o federat.",
-                    "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
-                },
-                {
-                    "name": "list_peers",
-                    "description": "Llista les Instàncies Bitxu federades amb aquesta instància i les rutes TunnelProxy exposades.",
-                    "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
-                },
-                {
-                    "name": "add_peer",
-                    "description": "Federa opcionalment una altra Instància Bitxu (Casa, VPS propi o *.is.bitxu.com).",
-                    "inputSchema": {
-                        "type": "object",
-                        "properties": {
-                            "instance_id": { "type": "string" },
-                            "label": { "type": "string" },
-                            "profile": { "type": "string", "enum": ["home", "vps", "managed"] },
-                            "endpoint": { "type": "string" },
-                            "tunnel": { "type": "string", "enum": ["direct_https", "wire_guard", "local_loopback"] }
-                        },
-                        "required": ["instance_id", "label", "profile", "endpoint", "tunnel"],
-                        "additionalProperties": false
-                    }
-                },
-                {
-                    "name": "evaluate_pack",
-                    "description": "Avalua amb el Control de Requisits si un Pack Bitxu cap dins del clúster actual.",
-                    "inputSchema": {
-                        "type": "object",
-                        "properties": {
-                            "pack": { "type": "object" },
-                            "modules": { "type": "array" }
-                        },
-                        "required": ["pack", "modules"],
-                        "additionalProperties": false
-                    }
-                }
-            ]
+            "tools": agent_orchestrator::os_core_mcp_tool_defs()
         })),
         "tools/call" => {
             let name = req
@@ -2287,19 +4582,40 @@ async fn handle_mcp(
                 .and_then(Value::as_str)
                 .unwrap_or_default();
             let args = req.params.get("arguments").cloned().unwrap_or_else(|| json!({}));
-            match name {
-                "cluster_status" => {
-                    let guard = state.inner.read().await;
-                    let payload = json!({
-                        "controller_state": guard.controller_fsm.state,
-                        "nodes_total": guard.cluster.nodes.len(),
-                        "total_cpu_cores": guard.cluster.total_cpu_cores(),
-                        "total_ram_mb": guard.cluster.total_ram_mb(),
-                        "total_disk_gb": guard.cluster.total_disk_gb(),
-                        "modules": guard.modules.keys().collect::<Vec<_>>(),
-                    });
-                    Ok(json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&payload).unwrap() }] }))
-                }
+            execute_os_mcp_tool(&state, name, args).await
+        }
+        other => Err((-32601, format!("Mètode MCP no suportat: {other}"))),
+    };
+
+    let body = match result {
+        Ok(res) => json!({ "jsonrpc": "2.0", "id": rpc_id, "result": res }),
+        Err((code, msg)) => json!({
+            "jsonrpc": "2.0",
+            "id": rpc_id,
+            "error": { "code": code, "message": msg }
+        }),
+    };
+    (StatusCode::OK, Json(body)).into_response()
+}
+
+pub(crate) async fn execute_os_mcp_tool(
+    state: &ControllerAppState,
+    name: &str,
+    args: Value,
+) -> Result<Value, (i32, String)> {
+    match name {
+        "cluster_status" => {
+            let guard = state.inner.read().await;
+            let payload = json!({
+                "controller_state": guard.controller_fsm.state,
+                "nodes_total": guard.cluster.nodes.len(),
+                "total_cpu_cores": guard.cluster.total_cpu_cores(),
+                "total_ram_mb": guard.cluster.total_ram_mb(),
+                "total_disk_gb": guard.cluster.total_disk_gb(),
+                "modules": guard.modules.keys().collect::<Vec<_>>(),
+            });
+            Ok(json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&payload).unwrap() }] }))
+        }
                 "list_nodes" => {
                     let guard = state.inner.read().await;
                     let list: Vec<&ManagedNodeRecord> = guard.nodes.values().collect();
@@ -2454,19 +4770,181 @@ async fn handle_mcp(
                         "content": [{ "type": "text", "text": format!("Arguments invàlids: {e}") }]
                     })),
                 },
+                "cluster_metrics" => {
+                    let metrics = collect_cluster_metrics(&state).await;
+                    Ok(json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&metrics).unwrap() }] }))
+                }
+                "query_cluster_logs" => {
+                    let q: LogQuery = serde_json::from_value(args).unwrap_or_default();
+                    let res = state.logs.query(&state.http_client, &q).await;
+                    Ok(json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&res).unwrap() }] }))
+                }
+                "list_installed_apps" => {
+                    let apps = build_installed_apps_response(&state).await;
+                    Ok(json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&apps).unwrap() }] }))
+                }
+                "list_marketplace" => {
+                    let mq: MarketplaceQuery = serde_json::from_value(args).unwrap_or_default();
+                    let payload = build_marketplace_payload(&state, &mq).await;
+                    Ok(json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&payload).unwrap() }] }))
+                }
+                "sync_github_marketplace" => match state.marketplace.sync_github(&state.http_client).await {
+                    Ok(rep) => Ok(json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&rep).unwrap() }] })),
+                    Err(e) => Ok(json!({
+                        "isError": true,
+                        "content": [{ "type": "text", "text": e }]
+                    })),
+                },
+                "check_module_updates" => {
+                    let payload = build_updates_report(&state).await;
+                    Ok(json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&payload).unwrap() }] }))
+                }
+                "list_backup_targets" => {
+                    let payload = json!({
+                        "targets": state.backups.list_targets().await,
+                        "policies": state.backups.list_policies().await,
+                    });
+                    Ok(json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&payload).unwrap() }] }))
+                }
+                "configure_app_backup" => {
+                    let mod_id = args.get("module_id").and_then(Value::as_str).unwrap_or("");
+                    let target_id = args.get("target_id").and_then(Value::as_str).unwrap_or("local-default").to_string();
+                    let enabled = args.get("enabled").and_then(Value::as_bool).unwrap_or(true);
+                    let periodicity: Option<crate::backup::BackupPeriodicity> = args
+                        .get("periodicity")
+                        .cloned()
+                        .and_then(|v| serde_json::from_value(v).ok());
+                    let replica_target_ids: Vec<String> = args
+                        .get("replica_target_ids")
+                        .and_then(Value::as_array)
+                        .map(|arr| arr.iter().filter_map(Value::as_str).map(str::to_string).collect())
+                        .unwrap_or_default();
+                    let auto_replicate = args
+                        .get("auto_replicate")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(!replica_target_ids.is_empty());
+                    let req = UpsertAppBackupPolicyRequest {
+                        enabled,
+                        target_id,
+                        replica_target_ids: Some(replica_target_ids),
+                        auto_replicate: Some(auto_replicate),
+                        filesystem_name: args.get("filesystem_name").and_then(Value::as_str).map(str::to_string),
+                        periodicity,
+                        schedule_hours: None,
+                        retention: Some(crate::backup::RetentionPolicy {
+                            keep_daily: args.get("keep_daily").and_then(Value::as_u64).unwrap_or(7) as usize,
+                            keep_weekly: args.get("keep_weekly").and_then(Value::as_u64).unwrap_or(4) as usize,
+                            keep_monthly: args.get("keep_monthly").and_then(Value::as_u64).unwrap_or(12) as usize,
+                        }),
+                    };
+                    match resolve_backup_app_meta(&state, mod_id).await {
+                        Ok((app_name, _, _, default_fs, _)) => {
+                            match state.backups.upsert_policy(mod_id.to_string(), app_name, default_fs, req).await {
+                                Ok(p) => Ok(json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&p).unwrap() }] })),
+                                Err(e) => Ok(json!({ "isError": true, "content": [{ "type": "text", "text": e.to_string() }] })),
+                            }
+                        }
+                        Err(e) => Ok(json!({ "isError": true, "content": [{ "type": "text", "text": e.to_string() }] })),
+                    }
+                }
+                "run_app_backup" => {
+                    let mod_id = args.get("module_id").and_then(Value::as_str).unwrap_or("");
+                    let pass = args.get("passphrase").and_then(Value::as_str).unwrap_or("");
+                    match run_module_backup_internal(&state, mod_id, pass).await {
+                        Ok(rec) => Ok(json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&rec).unwrap() }] })),
+                        Err(e) => Ok(json!({ "isError": true, "content": [{ "type": "text", "text": e.to_string() }] })),
+                    }
+                }
+                "list_mesh_clusters" => {
+                    let peers = state.backups.list_mesh_clusters().await;
+                    let received = state.backups.list_received_mesh_backups().await;
+                    Ok(json!({
+                        "content": [{
+                            "type": "text",
+                            "text": serde_json::to_string_pretty(&json!({
+                                "peers": peers,
+                                "received_replicas_count": received.len()
+                            })).unwrap()
+                        }]
+                    }))
+                }
+                "replicate_app_backups_to_peer" => {
+                    let peer_id = args.get("peer_id").and_then(Value::as_str).unwrap_or("");
+                    let apps: Vec<String> = args
+                        .get("apps")
+                        .and_then(Value::as_array)
+                        .map(|arr| arr.iter().filter_map(Value::as_str).map(str::to_string).collect())
+                        .unwrap_or_default();
+                    let enabled = args.get("auto_replicate_enabled").and_then(Value::as_bool).unwrap_or(true);
+                    let schedule_hours = args.get("schedule_hours").and_then(Value::as_u64).map(|h| h as u32);
+                    match state.backups.set_mesh_replication(peer_id, MeshReplicationUpdateRequest {
+                        apps: apps.clone(),
+                        auto_replicate_enabled: enabled,
+                        schedule_hours,
+                    }).await {
+                        Ok(peer) => {
+                            let mut runs = Vec::new();
+                            let mut err_msg: Option<String> = None;
+                            if let Some(pass) = args.get("passphrase").and_then(Value::as_str).filter(|s| !s.is_empty()) {
+                                for mod_id in &apps {
+                                    match run_module_backup_internal(&state, mod_id, pass).await {
+                                        Ok(rec) => runs.push(rec),
+                                        Err(e) => {
+                                            err_msg = Some(e.to_string());
+                                            break;
+                                        }
+                                    }
+                                }
+                            }
+                            if let Some(msg) = err_msg {
+                                Ok(json!({ "isError": true, "content": [{ "type": "text", "text": msg }] }))
+                            } else {
+                                Ok(json!({
+                                    "content": [{
+                                        "type": "text",
+                                        "text": serde_json::to_string_pretty(&json!({
+                                            "cluster": peer,
+                                            "immediate_replications": runs
+                                        })).unwrap()
+                                    }]
+                                }))
+                            }
+                        }
+                        Err(e) => Ok(json!({ "isError": true, "content": [{ "type": "text", "text": e.to_string() }] })),
+                    }
+                }
+                "list_registered_mcps" => {
+                    let servers = state.ai.registry.list_servers().await;
+                    let announcements = state.ai.registry.list_announcements().await;
+                    let payload = json!({
+                        "servers": servers,
+                        "announcements": announcements,
+                    });
+                    Ok(json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&payload).unwrap() }] }))
+                }
+                "run_agent_diagnosis" => {
+                    let nodes_health = check_nodes_health_snapshot(state).await;
+                    let metrics = collect_cluster_metrics(state).await;
+                    let servers = state.ai.registry.list_servers().await;
+                    let payload = json!({
+                        "nodes_health": nodes_health,
+                        "metrics": metrics,
+                        "registered_mcps_count": servers.len(),
+                        "registered_mcps": servers,
+                    });
+                    Ok(json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&payload).unwrap() }] }))
+                }
                 unknown => Err((-32602, format!("Eina MCP desconeguda: {unknown}"))),
             }
-        }
-        other => Err((-32601, format!("Mètode MCP no suportat: {other}"))),
-    };
+}
 
-    let body = match result {
-        Ok(res) => json!({ "jsonrpc": "2.0", "id": rpc_id, "result": res }),
-        Err((code, msg)) => json!({
-            "jsonrpc": "2.0",
-            "id": rpc_id,
-            "error": { "code": code, "message": msg }
-        }),
-    };
-    (StatusCode::OK, Json(body)).into_response()
+async fn check_nodes_health_snapshot(state: &ControllerAppState) -> Value {
+    let ids: Vec<String> = state.inner.read().await.nodes.keys().cloned().collect();
+    let mut results = Vec::new();
+    for id in ids {
+        if let Ok(r) = check_single_node_health(state, &id).await {
+            results.push(r);
+        }
+    }
+    json!({ "checked": results.len(), "results": results })
 }

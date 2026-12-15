@@ -2,7 +2,7 @@ use bitxu_core::inventory::{Arch, NodeInventory, NodeRole};
 use bitxu_core::sync::DeploymentProfile;
 use bitxu_ctl::deployer::try_build_deployer_from_env;
 use bitxu_ctl::identity::{build_identity_from_env, IdentityDirectory};
-use bitxu_ctl::storage::{BitxuStore, SqliteIdentityDirectory};
+use bitxu_ctl::storage::{BitxuStore, PostgresIdentityDirectory};
 use bitxu_ctl::{build_router, ControllerAppState};
 use std::env;
 use std::path::PathBuf;
@@ -69,7 +69,10 @@ async fn main() {
             std::process::exit(1);
         }
     };
-    let db_path = env::var("BITXU_DB_PATH")
+    let db_url = env::var("BITXU_DATABASE_URL")
+        .ok()
+        .filter(|s| !s.trim().is_empty());
+    let state_dir = env::var("BITXU_STATE_DIR")
         .ok()
         .filter(|s| !s.trim().is_empty())
         .map(PathBuf::from);
@@ -78,11 +81,11 @@ async fn main() {
         .map(|v| v == "true" || v == "1")
         .unwrap_or(false);
 
-    let store: Option<Arc<BitxuStore>> = match db_path {
-        Some(ref path) => match BitxuStore::open(path) {
+    let store: Option<Arc<BitxuStore>> = match db_url {
+        Some(ref url) => match BitxuStore::connect_postgres(url, state_dir.as_deref()).await {
             Ok(s) => Some(Arc::new(s)),
             Err(err) => {
-                tracing::error!(%err, "Error obrint SQLite BitxuStore");
+                tracing::error!(%err, "Error connectant amb PostgreSQL central BitxuStore");
                 std::process::exit(1);
             }
         },
@@ -96,10 +99,10 @@ async fn main() {
     {
         build_identity_from_env()
     } else if let Some(ref st) = store {
-        match SqliteIdentityDirectory::new(st.clone()) {
+        match PostgresIdentityDirectory::new(st.clone()).await {
             Ok(dir) => Arc::new(dir),
             Err(err) => {
-                tracing::error!(%err, "Error inicialitzant directori d'identitat SQLite");
+                tracing::error!(%err, "Error inicialitzant directori d'identitat PostgreSQL");
                 std::process::exit(1);
             }
         }
@@ -119,15 +122,22 @@ async fn main() {
     )
     .with_auth_required(auth_required);
 
+    if let Some(ref dir) = state_dir {
+        state = state.with_state_dir(dir.clone()).await;
+    }
+
     if let Some(st) = store {
         state = match state.with_store(st).await {
             Ok(s) => s,
             Err(err) => {
-                tracing::error!(%err, "Error restaurant estat des de SQLite");
+                tracing::error!(%err, "Error restaurant estat des de PostgreSQL");
                 std::process::exit(1);
             }
         };
     }
+
+    // Si el controlador arrenca amb NVIDIA BOLT incrustat (`BITXU_BOLT_ENDPOINT`), el registrem com a proveïdor LLM per defecte sense trepitjar claus existents.
+    state.ai.gateway.seed_bolt_from_env().await;
 
     if matches!(profile, DeploymentProfile::Vps | DeploymentProfile::Managed) {
         let cpu_cores: f64 = env::var("BITXU_HOST_CPU")
@@ -157,6 +167,35 @@ async fn main() {
     }
 
     let addr = format!("0.0.0.0:{port}");
+    if let Ok(pass) = env::var("BITXU_BACKUP_PASSPHRASE") {
+        if !pass.trim().is_empty() && state.store.is_some() {
+            let hours: u64 = env::var("BITXU_BACKUP_INTERVAL_HOURS")
+                .ok()
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(24);
+            let bk_state = state.clone();
+            tokio::spawn(async move {
+                let mut tick = tokio::time::interval(std::time::Duration::from_secs(hours.max(1) * 3600));
+                loop {
+                    tick.tick().await;
+                    bk_state.persist_to_store().await;
+                    if let Some(store) = bk_state.store.clone() {
+                        match bk_state.backups.create(&store, &pass, &bk_state.http_client).await {
+                            Ok(r) => tracing::info!(backup_id = %r.backup_id, offsite = ?r.offsite_uploaded, "Backup programat creat"),
+                            Err(err) => tracing::error!(%err, "Backup programat fallit"),
+                        }
+                    }
+                    for pol in bk_state.backups.due_policies().await {
+                        match bitxu_ctl::run_module_backup_internal(&bk_state, &pol.module_id, &pass).await {
+                            Ok(r) => tracing::info!(module_id = %r.module_id, target_id = %r.target_id, key = %r.object_key, "Backup programat d'app completat"),
+                            Err(err) => tracing::error!(module_id = %pol.module_id, %err, "Backup programat d'app fallit"),
+                        }
+                    }
+                    bk_state.persist_to_store().await;
+                }
+            });
+        }
+    }
     let listener = tokio::net::TcpListener::bind(&addr)
         .await
         .expect("No s'ha pogut obrir el port de bitxu-ctl");

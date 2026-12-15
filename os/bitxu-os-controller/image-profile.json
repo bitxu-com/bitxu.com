@@ -11,9 +11,11 @@
   ],
   "min_ram_mb": 2048,
   "recommended_ram_mb": 4096,
+  "bolt_embedded_ram_mb": 12288,
   "headless": true,
   "k3s_role": "server",
   "services": [
+    "systemd/bitxu-firstboot.service",
     "systemd/bitxu-paird.service",
     "systemd/bitxu-ctl.service"
   ],

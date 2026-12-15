@@ -1,23 +1,49 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "1.2",
   "id": "subscripcions",
   "name": "Subscripcions Offline",
   "description": "Gestor que descarrega en local els teus podcasts, vídeos i textos sense algoritmes.",
   "version": "1.0.0",
   "vendor": "Bitxu Labs",
   "namespace": "mod-subscripcions",
-  "repo_url": "http://127.0.0.1:18090/subscripcions",
-  "changelog_url": "http://127.0.0.1:18090/subscripcions/CHANGELOG.md",
+  "github_repo": "bitxu-com/bitxu-mod-subscripcions",
+  "repo_url": "https://raw.githubusercontent.com/bitxu-com/bitxu-mod-subscripcions/main",
+  "changelog_url": "https://raw.githubusercontent.com/bitxu-com/bitxu-mod-subscripcions/main/CHANGELOG.md",
   "hardware_requirements": {
     "min_cpu_cores": 0.5,
     "min_ram_mb": 256,
     "min_disk_gb": 10.0,
-    "supported_arches": ["arm64", "amd64"],
-    "placement": "cluster_pool"
+    "supported_arches": [
+      "arm64",
+      "amd64"
+    ],
+    "placement": "base_server"
   },
   "chart": {
-    "reference": "oci://registry.bitxu.local/modules/subscripcions:1.0.0",
+    "reference": "ghcr.io/bitxu-com/bitxu-mod-subscripcions:1.0.0",
     "sha256": "5555555555555555555555555555555555555555555555555555555555555555"
+  },
+  "pods": [
+    {
+      "name": "subscripcions-web",
+      "role": "server",
+      "image": "ghcr.io/bitxu-com/bitxu-mod-subscripcions:1.0.0",
+      "repo_url": "https://github.com/bitxu-com/bitxu-mod-subscripcions",
+      "update_channel": "stable"
+    }
+  ],
+  "marketplace": {
+    "summary": "Descarregador RSS/Atom i podcasts offline sense algoritmes ni rastreig.",
+    "icon": "rss",
+    "tags": [
+      "subscripcions",
+      "podcasts",
+      "base-server",
+      "template"
+    ],
+    "homepage_url": "https://bitxu.com",
+    "source_repo": "https://github.com/bitxu-com/bitxu-mod-subscripcions",
+    "verified": true
   },
   "dns_routes": [
     {
@@ -31,12 +57,19 @@
     "enabled": true,
     "path": "/setup",
     "ready_probe": "/healthz",
-    "completion_endpoint": "/api/setup/status"
+    "completion_endpoint": "/api/modules/subscripcions/onboarding/complete",
+    "ephemeral_pod": true,
+    "image": "ghcr.io/bitxu-com/bitxu-mod-subscripcions:1.0.0",
+    "subdomain": "setup-subscripcions",
+    "port": 8081,
+    "webhook_callback": "/api/modules/subscripcions/onboarding/complete"
   },
   "identity": {
     "needs_sso": true,
     "oidc_client": "subscripcions",
-    "ldap_groups": ["bitxu-users"]
+    "ldap_groups": [
+      "bitxu-users"
+    ]
   },
   "storage": {
     "volumes": [
@@ -44,9 +77,55 @@
         "name": "data",
         "storage_class": "bitxu-pool",
         "size_gb": 10.0,
-        "mount_path": "/data"
+        "mount_path": "/data",
+        "filesystem_name": "subscripcions-feeds",
+        "backupable": true
       }
     ]
   },
-  "provides_mcp": true
+  "provides_mcp": true,
+  "mcp": {
+    "enabled": true,
+    "transport": "jsonrpc_http",
+    "path": "/mcp",
+    "service_name": "subscripcions-web",
+    "port": 8080,
+    "auth_mode": "mesh_token",
+    "capabilities": ["rss", "podcasts", "offline_sync"],
+    "health_tool": "subscripcions_health",
+    "default_tools": [
+      {
+        "name": "subscripcions_health",
+        "description": "Comprova l'estat del servei de subscripcions offline",
+        "mutating": false,
+        "risk_level": "read"
+      },
+      {
+        "name": "list_subscriptions",
+        "description": "Llista els canals RSS, podcasts i notícies configurats",
+        "mutating": false,
+        "risk_level": "read"
+      },
+      {
+        "name": "sync_subscription_offline",
+        "description": "Força la descàrrega offline d'un canal RSS/Atom",
+        "mutating": true,
+        "risk_level": "write"
+      }
+    ]
+  },
+  "category": "subscriptions",
+  "replaces": [
+    "Feedly",
+    "Pocket",
+    "Apple Podcasts"
+  ],
+  "backup": {
+    "filesystem_name": "subscripcions-feeds",
+    "paths": [
+      "/data"
+    ],
+    "supports_online_snapshot": true,
+    "default_enabled": true
+  }
 }

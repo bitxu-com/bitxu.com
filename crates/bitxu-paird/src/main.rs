@@ -8,11 +8,51 @@ use bitxu_paird::wifi::{
     NetworkManagerWifiConfigurator, SimulatedWifiConfigurator, WifiConfigurator,
 };
 use bitxu_paird::VirtualBleBroker;
+use chrono::Utc;
 use serde_json::json;
 use std::env;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tokio::process::Command;
 use tracing_subscriber::EnvFilter;
+
+fn resolve_paird_state_dir() -> Option<PathBuf> {
+    if let Ok(raw) = env::var("BITXU_STATE_DIR") {
+        let trimmed = raw.trim();
+        if !trimmed.is_empty() {
+            return Some(PathBuf::from(trimmed));
+        }
+    }
+    if cfg!(target_os = "linux") {
+        Some(PathBuf::from("/var/lib/bitxu/state"))
+    } else {
+        None
+    }
+}
+
+fn wifi_sentinel_path(state_dir: &Path) -> PathBuf {
+    state_dir.join("wifi-provisioned.done.json")
+}
+
+fn has_controller_provisioned_sentinel(state_dir: &Path) -> bool {
+    wifi_sentinel_path(state_dir).is_file() || state_dir.join("server-bootstrap.done.json").is_file()
+}
+
+fn write_wifi_provisioned_sentinel(state_dir: &Path, peer_id: &str, ssid: &str) {
+    let _ = std::fs::create_dir_all(state_dir);
+    let path = wifi_sentinel_path(state_dir);
+    let tmp = path.with_extension("json.tmp");
+    let body = json!({
+        "peer_id": peer_id,
+        "ssid": ssid,
+        "provisioned_at": Utc::now().to_rfc3339(),
+    });
+    if let Ok(raw) = serde_json::to_string_pretty(&body) {
+        if std::fs::write(&tmp, raw).is_ok() {
+            let _ = std::fs::rename(&tmp, &path);
+        }
+    }
+}
 
 fn build_wifi_configurator() -> Arc<dyn WifiConfigurator> {
     let simulated = env::var("BITXU_WIFI_SIMULATED")
@@ -32,16 +72,32 @@ async fn run_controller_daemon(peer_id: &str, ctl_url: &str) -> Result<(), Strin
         .map_err(|e| e.to_string())?;
     let wifi = build_wifi_configurator();
     let http = reqwest::Client::new();
+    let state_dir = resolve_paird_state_dir();
     let mut pending_claim: Option<(String, Option<String>, Option<String>)> = None;
 
     tracing::info!(
         %peer_id,
         %ctl_url,
         wifi_backend = wifi.backend_name(),
+        state_dir = ?state_dir,
         "bitxu-paird controller daemon arrencat"
     );
 
     loop {
+        if let Some(ref dir) = state_dir {
+            if has_controller_provisioned_sentinel(dir) {
+                if let Some(active_ssid) = wifi.current_ssid().await {
+                    tracing::debug!(
+                        %peer_id,
+                        %active_ssid,
+                        "Controlador ja provisionat i Wi-Fi activa; s'omet l'anunci UNPROVISIONED_BLE"
+                    );
+                    tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+                    continue;
+                }
+            }
+        }
+
         if let Err(err) = tx
             .advertise(PairingAdvertisement {
                 peer_id: peer_id.into(),
@@ -69,6 +125,9 @@ async fn run_controller_daemon(peer_id: &str, ctl_url: &str) -> Result<(), Strin
                     PairingEnvelope::WifiProvision(creds) => {
                         match wifi.connect(&creds.ssid, &creds.password).await {
                             Ok(msg_ok) => {
+                                if let Some(ref dir) = state_dir {
+                                    write_wifi_provisioned_sentinel(dir, peer_id, &creds.ssid);
+                                }
                                 let _ = tx
                                     .send_to(
                                         "bitxu-mobile-app",
@@ -237,5 +296,20 @@ async fn main() {
                 .await
                 .expect("Error servint VirtualBLE broker");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wifi_provision_sentinel_prevents_repeated_ble_onboarding_advertise() {
+        let dir = std::env::temp_dir().join(format!("bitxu-paird-sentinel-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(!has_controller_provisioned_sentinel(&dir));
+        write_wifi_provisioned_sentinel(&dir, "orange-pi-4-pro", "CasaBitxu-5G");
+        assert!(has_controller_provisioned_sentinel(&dir));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

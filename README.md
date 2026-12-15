@@ -26,6 +26,9 @@
 | [ADR-0004](./docs/adr/0004-ble-wifi-pairing-and-bitxu-os-lifecycle.md) | Protocol d'emparellament BLE/Wi-Fi amb transport injectable i cicle de `Bitxu OS` |
 | [ADR-0005](./docs/adr/0005-local-identity-dns-and-tls.md) | Identitat local lleugera (LLDAP + OIDC), CoreDNS i CA privada domèstica |
 | [ADR-0006](./docs/adr/0006-autonomous-instances-and-peer-federation.md) | Instàncies autònomes (`home`, `vps`, `managed`), federació opcional per parells i Packs de Sobirania |
+| [ADR-0007](./docs/adr/0007-namespace-standard-observability-and-pluggable-apps.md) | Estàndard de Namespaces (`bitxu-system` + `mod-<id>`), PostgreSQL central i logging (`VictoriaLogs + Fluent Bit`) |
+| [ADR-0008](./docs/adr/0008-module-updater-github-autodiscovery-and-marketplace.md) | Actualitzador de mòduls, autodescobriment GitHub (`bitxu-mod-<id>`), onboarding efímer i Marketplace |
+| [module-authoring.md](./docs/module-authoring.md) | Guia pràctica per crear mòduls a partir de les plantilles oficials (`bitxu-mod-mediateca` i `bitxu-mod-subscripcions`) |
 
 ## Inici Ràpid i Proves Locals
 
@@ -33,7 +36,6 @@
 | :--- | :--- |
 | [crates/bitxu-core](./crates/bitxu-core/Cargo.toml) | Inventari de nodes, contracte `Bitxu Module`, Control de Requisits, FSM d'emparellament, `SyncCoordinator` i `PairingAuditLog` (SHA-256 JSONL) |
 | [crates/bitxu-paird](./crates/bitxu-paird/Cargo.toml) | Transports d'emparellament (`VirtualBleTransport`, `LanDiscoveryTransport` UDP/HTTP, GATT `BleTransport`) i `NodeAgentServer` (`/healthz`, `/node/shutdown`) |
-| [crates/bitxu-apps](./crates/bitxu-apps/Cargo.toml) | Mediateca Sobirana (`/api/media/*`), Subscripcions Offline (`/api/subscriptions/*`) i Telèfon Minimalista (`/phone`) |
 | [crates/bitxu-ai](./crates/bitxu-ai/Cargo.toml) | Passarel·la LLM 0-Retention (`/api/llm/*`, `/v1/chat/completions`) i Agent Sobirà amb connectors (`/api/agent/*`) |
 | [crates/bitxu-sync](./crates/bitxu-sync/Cargo.toml) | Motor de sincronització *Anywhere* (`/api/sovereignty/*`, `/api/sync/*`) i Backup Zero-Knowledge client-side |
 | [crates/bitxu-ctl](./crates/bitxu-ctl/Cargo.toml) | Control Plane API, UI Web (`/`), identitat, salut de nodes (`/api/nodes/health-check`), `shutdown` (`/api/nodes/{id}/shutdown`), auditoria (`/api/audit/pairing`), K8s/Helm i `/mcp` |
@@ -62,7 +64,7 @@ cargo run -p bitxu-sim -- --onboarding-demo --ctl-port 18082 --ble-port 18097
 # I en una segona terminal arrenca l'app mòbil/web:
 # cd apps/mobile && npm install && npm run web
 
-# Proves ràpides en Rust (tots els 7 crates)
+# Proves ràpides en Rust (tots els 6 crates del nucli)
 cargo test --workspace
 
 # Validació completa (18 manifests, 3 Packs, tests Rust, perfils Bitxu OS/VPS, simulador i Compose)
@@ -78,6 +80,11 @@ cargo test --workspace
 
 - **Patró (`2mes4/patro`)**: [github.com/2mes4/patro](https://github.com/2mes4/patro) — nucli del runtime de microapps d'entitat única, àmbits transversals, OAuth 2.1 amb *scopes* granulars, zona DMZ i `voice-agent` (base compartida entre el clúster domèstic i `*.is.bitxu.com`).
 - **Llull (`2mes4/llull-searchengine`)**: [github.com/2mes4/llull-searchengine](https://github.com/2mes4/llull-searchengine) — motor de cerca propi integrat dins la infraestructura agèntica de Bitxu per indexar i consultar continguts sobirans sense dependre de cercadors externs.
+- **Plantilles de Mòduls (`bitxu-com/bitxu-mod-*`)**:
+  - [bitxu-com/bitxu-mod-mediateca](https://github.com/bitxu-com/bitxu-mod-mediateca) — Mediateca Sobirana (`mod-mediateca`, plantilla GitHub oficial amb pod efímer d'onboarding).
+  - [bitxu-com/bitxu-mod-subscripcions](https://github.com/bitxu-com/bitxu-mod-subscripcions) — Subscripcions Offline (`mod-subscripcions`, plantilla GitHub oficial amb pod efímer d'onboarding).
+  - [bitxu-com/bitxu-mod-s3](https://github.com/bitxu-com/bitxu-mod-s3) — Bitxu S3 Vault (`mod-s3`, mòdul S3 plugable al rack amb navegador web de fitxers).
+- **Servei de Backups Gestionats (`bitxu-com/bitxu-backup-service`)**: [github.com/bitxu-com/bitxu-backup-service](https://github.com/bitxu-com/bitxu-backup-service) — backend opcional de pagament per capacitat (Stripe + quota dura + retenció GFS) per a còpies Zero-Knowledge fora de casa.
 
 ## Seguretat, Contribució i Llicència
 

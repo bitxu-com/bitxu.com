@@ -40,18 +40,36 @@ impl SovereignAgentState {
             guard.insert(c.id.clone(), c);
         }
     }
+
+    pub async fn set_connector_status(
+        &self,
+        id: &str,
+        status: &str,
+        endpoint: Option<String>,
+    ) -> bool {
+        let mut guard = self.connectors.write().await;
+        if let Some(conn) = guard.get_mut(id) {
+            conn.status = status.to_string();
+            if let Some(ep) = endpoint {
+                conn.endpoint = ep;
+            }
+            true
+        } else {
+            false
+        }
+    }
 }
 
 impl Default for SovereignAgentState {
     fn default() -> Self {
         let mut map = BTreeMap::new();
         for (id, kind, status, endpoint) in [
-            ("patron_mcp", "data_model_mcp", "paired", "http://127.0.0.1:3100/mcp"),
-            ("llull_search", "search_engine", "paired", "http://llull.bitxu.home"),
-            ("web_search", "web_search", "paired", "https://search.bitxu.home"),
-            ("smtp", "email_smtp", "paired", "smtp://mail.bitxu.home:587"),
+            ("patron_mcp", "data_model_mcp", "unpaired", "http://patron.bitxu.home/mcp"),
+            ("llull_search", "search_engine", "unpaired", "http://llull.bitxu.home"),
+            ("web_search", "web_search", "unpaired", "https://search.bitxu.home"),
+            ("smtp", "email_smtp", "unpaired", "smtp://mail.bitxu.home:587"),
             ("telegram", "messaging", "unpaired", "tg://bot.bitxu.home"),
-            ("whatsapp", "messaging", "paired", "wa://bridge.bitxu.home"),
+            ("whatsapp", "messaging", "unpaired", "wa://bridge.bitxu.home"),
         ] {
             map.insert(
                 id.into(),
@@ -209,15 +227,13 @@ async fn run_agent_turn(state: AiState, body: AgentTurnBody) -> Response {
     let req = ChatCompletionRequest {
         model: body.model,
         messages: vec![
-            ChatMessage {
-                role: "system".into(),
-                content: system_prompt,
-            },
-            ChatMessage {
-                role: "user".into(),
-                content: text,
-            },
+            ChatMessage::system(system_prompt),
+            ChatMessage::user(text),
         ],
+        tools: None,
+        tool_choice: None,
+        max_tokens: None,
+        temperature: None,
     };
 
     match state.gateway.complete_chat(&req).await {
@@ -264,6 +280,18 @@ mod tests {
     #[tokio::test]
     async fn voice_turn_uses_zero_retention_gateway_and_paired_connectors() {
         let state = AiState::default();
+        // Tots els connectors neixen com 'unpaired' fins que s'instal·la el mòdul o s'emparellen.
+        let initial = state.agent.export_connectors().await;
+        assert_eq!(initial.len(), 6);
+        assert!(initial.iter().all(|c| c.status == "unpaired"));
+
+        assert!(
+            state
+                .agent
+                .set_connector_status("patron_mcp", "paired", Some("http://127.0.0.1:3100/mcp".into()))
+                .await
+        );
+
         state
             .gateway
             .register_provider(LlmProviderInput {

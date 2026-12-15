@@ -529,38 +529,65 @@ async fn run_simulation(
         return Err("L'agent no ha respost amb proveïdor 0-retention".into());
     }
 
-    http.post(format!("{ctl_url}/api/media/items"))
-        .json(&json!({
-            "title": "Els Pets — Bon dia (FLAC)",
-            "category": "music",
-            "legal_source": "CD propi digitalitzat"
-        }))
+    // Confirm decoupled content apps are NOT served on base controller (404)
+    let media_status = http
+        .get(format!("{ctl_url}/api/media/items"))
+        .send()
+        .await
+        .map_err(|e| e.to_string())?
+        .status();
+    if media_status != reqwest::StatusCode::NOT_FOUND {
+        return Err(format!("El servidor base hauria de retornar 404 a /api/media/items (ha retornat {media_status})"));
+    }
+
+    // Install Immich as pluggable multi-pod module inside its own namespace mod-immich
+    http.post(format!("{ctl_url}/api/modules/install"))
+        .json(&json!({ "module_id": "immich" }))
         .send()
         .await
         .map_err(|e| e.to_string())?
         .error_for_status()
         .map_err(|e| e.to_string())?;
 
-    let sub_val: Value = http
-        .post(format!("{ctl_url}/api/subscriptions"))
-        .json(&json!({
-            "title": "Podcast Tecnologia Sobirana",
-            "kind": "podcast",
-            "feed_url": "https://bitxu.com/feed.xml"
-        }))
+    let metrics: Value = http
+        .get(format!("{ctl_url}/api/cluster/metrics"))
         .send()
         .await
         .map_err(|e| e.to_string())?
         .json()
         .await
         .map_err(|e| e.to_string())?;
-    let sub_id = sub_val["subscription"]["id"].as_str().unwrap_or("");
-    http.post(format!("{ctl_url}/api/subscriptions/{sub_id}/download"))
+    let immich_ns = metrics["namespaces"]
+        .as_array()
+        .and_then(|arr| arr.iter().find(|n| n["namespace"] == json!("mod-immich")))
+        .ok_or_else(|| "Falta el namespace mod-immich a /api/cluster/metrics".to_string())?;
+    if immich_ns["pods_total"].as_u64().unwrap_or(0) != 4 {
+        return Err(format!("mod-immich hauria d'agrupar 4 pods: {immich_ns}"));
+    }
+
+    let logs_val: Value = http
+        .get(format!("{ctl_url}/api/cluster/logs?namespace=mod-immich"))
         .send()
         .await
         .map_err(|e| e.to_string())?
-        .error_for_status()
+        .json()
+        .await
         .map_err(|e| e.to_string())?;
+    if logs_val["total"].as_u64().unwrap_or(0) == 0 {
+        return Err("Falten logs unificats per al namespace mod-immich".into());
+    }
+
+    let apps_val: Value = http
+        .get(format!("{ctl_url}/api/apps"))
+        .send()
+        .await
+        .map_err(|e| e.to_string())?
+        .json()
+        .await
+        .map_err(|e| e.to_string())?;
+    if apps_val["total"].as_u64().unwrap_or(0) < 2 {
+        return Err(format!("Hub d'Apps inesperat: {apps_val}"));
+    }
 
     if http
         .get(format!("{ctl_url}/phone"))
@@ -822,6 +849,7 @@ async fn handle_demo_reset(State(demo): State<DemoControlState>) -> Response {
         guard.claim_token = None;
         guard.setup_completed = false;
     }
+    demo.ctl_state.logs.clear_and_reseed().await;
     let _ = demo
         .ble_tx
         .advertise(PairingAdvertisement {

@@ -22,7 +22,7 @@
   "properties": {
     "schema_version": {
       "type": "string",
-      "enum": ["1.0", "1.1"]
+      "enum": ["1.0", "1.1", "1.2"]
     },
     "id": {
       "type": "string",
@@ -97,7 +97,7 @@
         },
         "placement": {
           "type": "string",
-          "enum": ["dedicated_node", "cluster_pool"]
+          "enum": ["base_server", "dedicated_node", "cluster_pool"]
         }
       }
     },
@@ -161,6 +161,26 @@
         "completion_endpoint": {
           "type": "string",
           "pattern": "^/"
+        },
+        "ephemeral_pod": {
+          "type": "boolean"
+        },
+        "image": {
+          "type": "string",
+          "minLength": 1
+        },
+        "subdomain": {
+          "type": "string",
+          "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "webhook_callback": {
+          "type": "string",
+          "minLength": 1
         }
       }
     },
@@ -213,6 +233,13 @@
               "mount_path": {
                 "type": "string",
                 "pattern": "^/"
+              },
+              "filesystem_name": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{1,40}$"
+              },
+              "backupable": {
+                "type": "boolean"
               }
             }
           }
@@ -221,6 +248,74 @@
     },
     "provides_mcp": {
       "type": "boolean"
+    },
+    "mcp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled"],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "transport": {
+          "type": "string",
+          "enum": ["jsonrpc_http", "streamable_http", "sse"]
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^/"
+        },
+        "service_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "auth_mode": {
+          "type": "string",
+          "enum": ["mesh_token", "jwt", "none"]
+        },
+        "capabilities": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "health_tool": {
+          "type": "string",
+          "minLength": 1
+        },
+        "default_tools": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "description"],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1
+              },
+              "mutating": {
+                "type": "boolean"
+              },
+              "risk_level": {
+                "type": "string",
+                "enum": ["read", "write", "destructive"]
+              }
+            }
+          }
+        }
+      }
     },
     "supported_profiles": {
       "type": "array",
@@ -254,11 +349,106 @@
         "ai"
       ]
     },
+    "github_repo": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]+/bitxu-mod-[a-z][a-z0-9-]{1,40}$"
+    },
+    "pods": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "role", "image", "repo_url"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,62}$"
+          },
+          "role": {
+            "type": "string",
+            "minLength": 1
+          },
+          "image": {
+            "type": "string",
+            "minLength": 1
+          },
+          "repo_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "digest": {
+            "type": "string",
+            "minLength": 1
+          },
+          "update_channel": {
+            "type": "string",
+            "enum": ["stable", "pinned", "rolling"]
+          }
+        }
+      }
+    },
+    "marketplace": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["summary"],
+      "properties": {
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "icon": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "homepage_url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "source_repo": {
+          "type": "string",
+          "format": "uri"
+        },
+        "verified": {
+          "type": "boolean"
+        }
+      }
+    },
     "replaces": {
       "type": "array",
       "items": {
         "type": "string",
         "minLength": 1
+      }
+    },
+    "backup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["filesystem_name"],
+      "properties": {
+        "filesystem_name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,40}$"
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^/"
+          }
+        },
+        "supports_online_snapshot": {
+          "type": "boolean"
+        },
+        "default_enabled": {
+          "type": "boolean"
+        }
       }
     }
   }

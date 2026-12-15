@@ -39,6 +39,19 @@ assert (vps_base / "k8s/cert-manager-issuer.yaml").is_file()
 assert (vps_base / "k8s/traefik-ingress-values.yaml").is_file()
 print(f"   ✓ bitxu-vps: {', '.join(vps_prof['supported_arches'])} sense BLE ({len(vps_prof['services'])} serveis)")
 assert (root / "os/k8s/longhorn-storage.yaml").is_file()
+assert (root / "os/k8s/core-postgres.yaml").is_file()
+bolt_yaml = (root / "os/k8s/core-bolt.yaml")
+assert bolt_yaml.is_file()
+bolt_text = bolt_yaml.read_text()
+for needle in ('memory: "6Gi"', "OLLAMA_CONTEXT_LENGTH", "OLLAMA_FLASH_ATTENTION", "OLLAMA_KV_CACHE_TYPE", "OLLAMA_NUM_PARALLEL"):
+    assert needle in bolt_text, f"Falta configuració BOLT <=6Gi '{needle}' a {bolt_yaml}"
+agent_yaml = (root / "os/k8s/core-agent.yaml")
+assert agent_yaml.is_file()
+agent_text = agent_yaml.read_text()
+for needle in ('memory: "512Mi"', "BITXU_BOLT_ENDPOINT", "BITXU_OS_MCP_URL"):
+    assert needle in agent_text, f"Falta configuració d'agent '{needle}' a {agent_yaml}"
+assert (root / "os/k8s/backup-longhorn.yaml").is_file()
+assert (root / "os/k8s/observability-logging.yaml").is_file()
 assert (root / "os/builder/Dockerfile.arm64-builder").is_file()
 assert (root / "os/builder/mkimage.sh").is_file()
 print("   ✓ Longhorn YAML i builder d'imatges ARM64 presents")
