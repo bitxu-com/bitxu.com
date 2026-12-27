@@ -90,7 +90,8 @@
     "volumes": [
       {
         "name": "data",
-        "storage_class": "bitxu-pool",
+        "storage_class": "bitxu-local",
+        "storage_policy": "local_primary_s3_backup",
         "size_gb": 50.0,
         "mount_path": "/usr/src/app/upload",
         "filesystem_name": "immich-photos",

@@ -136,17 +136,46 @@ pub struct IdentitySpec {
     pub ldap_groups: Vec<String>,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StoragePolicy {
+    #[default]
+    Auto,
+    PreferAdvancedS3,
+    LocalPrimaryS3Backup,
+    LocalOnly,
+}
+
+impl StoragePolicy {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::PreferAdvancedS3 => "prefer_advanced_s3",
+            Self::LocalPrimaryS3Backup => "local_primary_s3_backup",
+            Self::LocalOnly => "local_only",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StorageVolumeSpec {
     pub name: String,
     pub storage_class: StorageClass,
+    #[serde(default)]
+    pub storage_policy: Option<StoragePolicy>,
     pub size_gb: f64,
     pub mount_path: String,
     #[serde(default)]
     pub filesystem_name: Option<String>,
     #[serde(default)]
     pub backupable: Option<bool>,
+}
+
+impl StorageVolumeSpec {
+    pub fn effective_policy(&self) -> StoragePolicy {
+        self.storage_policy.unwrap_or(StoragePolicy::Auto)
+    }
 }
 
 fn default_backup_paths() -> Vec<String> {
@@ -920,6 +949,7 @@ mod tests {
                 volumes: vec![StorageVolumeSpec {
                     name: "data".into(),
                     storage_class: StorageClass::BitxuPool,
+                    storage_policy: None,
                     size_gb: 1.0,
                     mount_path: "/data".into(),
                     filesystem_name: Some("hello-data".into()),

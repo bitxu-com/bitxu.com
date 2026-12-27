@@ -267,6 +267,9 @@ pub struct DeployOptions {
     pub skip_onboarding_pod: bool,
     pub onboarding_webhook_url: Option<String>,
     pub onboarding_token: Option<String>,
+    pub volume_storage_class_overrides: BTreeMap<String, String>,
+    pub extra_env: Vec<(String, String)>,
+    pub storage_s3_authorized: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -365,8 +368,17 @@ impl ClusterDeployer for SimulatedDeployer {
         ];
         if let Some(ref st) = manifest.storage {
             for vol in &st.volumes {
+                let sc = opts
+                    .volume_storage_class_overrides
+                    .get(&vol.name)
+                    .map(String::as_str)
+                    .unwrap_or_else(|| vol.storage_class.as_str());
                 resources.push(format!("pvc/{}", vol.name));
+                resources.push(format!("storagebinding/{}={sc}", vol.name));
             }
+        }
+        if opts.storage_s3_authorized {
+            resources.push("networkpolicy/bitxu-storage-s3-egress".into());
         }
         for route in &manifest.dns_routes {
             resources.push(format!("service/{}", route.service_name));
@@ -796,24 +808,40 @@ impl K8sApiDeployer {
         let mut applied = Vec::new();
 
         // 1. Isolated Namespace
+        let mut ns_labels = json!({
+            "bitxu.com/managed-by": "bitxu-ctl",
+            "bitxu.com/layer": "module",
+            "bitxu.com/module": manifest.id,
+            "bitxu.com/module-id": manifest.id,
+        });
+        if opts.storage_s3_authorized {
+            ns_labels["bitxu.com/storage-s3-access"] = json!("true");
+        }
         let ns_body = json!({
             "apiVersion": "v1",
             "kind": "Namespace",
             "metadata": {
                 "name": ns,
-                "labels": {
-                    "bitxu.com/managed-by": "bitxu-ctl",
-                    "bitxu.com/layer": "module",
-                    "bitxu.com/module": manifest.id,
-                    "bitxu.com/module-id": manifest.id,
-                }
+                "labels": ns_labels
             }
         });
         self.apply_resource("/api/v1/namespaces", &format!("/api/v1/namespaces/{ns}"), &ns_body, false)
             .await?;
         applied.push(format!("namespace/{ns}"));
 
-        // 2. Default NetworkPolicy isolation
+        // 2. Default NetworkPolicy isolation (+ Zero-Trust S3 storage rules)
+        let mut ingress_from = vec![
+            json!({ "podSelector": {} }),
+            json!({ "namespaceSelector": { "matchLabels": { "kubernetes.io/metadata.name": "kube-system" } } }),
+            json!({ "namespaceSelector": { "matchLabels": { "kubernetes.io/metadata.name": "bitxu-system" } } }),
+        ];
+        if manifest.id == "s3" {
+            ingress_from.push(json!({
+                "namespaceSelector": {
+                    "matchLabels": { "bitxu.com/storage-s3-access": "true" }
+                }
+            }));
+        }
         let netpol_body = json!({
             "apiVersion": "networking.k8s.io/v1",
             "kind": "NetworkPolicy",
@@ -825,11 +853,7 @@ impl K8sApiDeployer {
                 "podSelector": {},
                 "policyTypes": ["Ingress"],
                 "ingress": [{
-                    "from": [
-                        { "podSelector": {} },
-                        { "namespaceSelector": { "matchLabels": { "kubernetes.io/metadata.name": "kube-system" } } },
-                        { "namespaceSelector": { "matchLabels": { "kubernetes.io/metadata.name": "bitxu-system" } } }
-                    ]
+                    "from": ingress_from
                 }]
             }
         });
@@ -842,12 +866,60 @@ impl K8sApiDeployer {
         .await?;
         applied.push("networkpolicy/bitxu-module-isolation".into());
 
-        // 3. PersistentVolumeClaims (bitxu-pool / bitxu-local)
+        if opts.storage_s3_authorized {
+            let s3_egress_body = json!({
+                "apiVersion": "networking.k8s.io/v1",
+                "kind": "NetworkPolicy",
+                "metadata": {
+                    "name": "bitxu-storage-s3-egress",
+                    "namespace": ns,
+                },
+                "spec": {
+                    "podSelector": {},
+                    "policyTypes": ["Egress"],
+                    "egress": [
+                        {
+                            "to": [{ "namespaceSelector": { "matchLabels": { "kubernetes.io/metadata.name": "mod-s3" } } }],
+                            "ports": [
+                                { "protocol": "TCP", "port": 9000 },
+                                { "protocol": "TCP", "port": 19000 }
+                            ]
+                        },
+                        {
+                            "to": [{ "namespaceSelector": { "matchLabels": { "kubernetes.io/metadata.name": "bitxu-system" } } }],
+                            "ports": [{ "protocol": "TCP", "port": 8080 }]
+                        },
+                        {
+                            "to": [{ "namespaceSelector": { "matchLabels": { "kubernetes.io/metadata.name": "kube-system" } } }],
+                            "ports": [
+                                { "protocol": "UDP", "port": 53 },
+                                { "protocol": "TCP", "port": 53 }
+                            ]
+                        }
+                    ]
+                }
+            });
+            self.apply_resource(
+                &format!("/apis/networking.k8s.io/v1/namespaces/{ns}/networkpolicies"),
+                &format!("/apis/networking.k8s.io/v1/namespaces/{ns}/networkpolicies/bitxu-storage-s3-egress"),
+                &s3_egress_body,
+                true,
+            )
+            .await?;
+            applied.push("networkpolicy/bitxu-storage-s3-egress".into());
+        }
+
+        // 3. PersistentVolumeClaims (resolved storage class overrides generic bitxu-pool / bitxu-local)
         let mut volumes_json = Vec::new();
         let mut volume_mounts_json = Vec::new();
         if let Some(ref st) = manifest.storage {
             for vol in &st.volumes {
                 let gi = vol.size_gb.ceil().max(1.0) as u64;
+                let storage_class_name = opts
+                    .volume_storage_class_overrides
+                    .get(&vol.name)
+                    .map(String::as_str)
+                    .unwrap_or_else(|| vol.storage_class.as_str());
                 let pvc_body = json!({
                     "apiVersion": "v1",
                     "kind": "PersistentVolumeClaim",
@@ -857,7 +929,7 @@ impl K8sApiDeployer {
                     },
                     "spec": {
                         "accessModes": ["ReadWriteOnce"],
-                        "storageClassName": vol.storage_class.as_str(),
+                        "storageClassName": storage_class_name,
                         "resources": {
                             "requests": {
                                 "storage": format!("{gi}Gi")
@@ -899,19 +971,23 @@ impl K8sApiDeployer {
             .ok()
             .filter(|s| !s.trim().is_empty())
             .unwrap_or_else(|| "llull-bitxu-internal".into());
+        let mut env_vars = vec![
+            json!({ "name": "BITXU_CONTROLLER_URL", "value": "http://bitxu-ctl.bitxu-system.svc.cluster.local:8080" }),
+            json!({ "name": "BITXU_MODULE_ID", "value": manifest.id }),
+            json!({ "name": "BITXU_LLULL_URL", "value": llull_url }),
+            json!({ "name": "BITXU_LLULL_INDEX", "value": llull_index }),
+            json!({ "name": "BITXU_SEARCH_INDEX", "value": llull_index }),
+            json!({ "name": "BITXU_MODULE_INDEX", "value": format!("bitxu-{}", manifest.id) }),
+            json!({ "name": "BITXU_LLULL_TOKEN", "value": llull_token }),
+        ];
+        for (k, v) in &opts.extra_env {
+            env_vars.push(json!({ "name": k, "value": v }));
+        }
         let mut pod_spec = json!({
             "containers": [{
                 "name": manifest.id,
                 "image": image,
-                "env": [
-                    { "name": "BITXU_CONTROLLER_URL", "value": "http://bitxu-ctl.bitxu-system.svc.cluster.local:8080" },
-                    { "name": "BITXU_MODULE_ID", "value": manifest.id },
-                    { "name": "BITXU_LLULL_URL", "value": llull_url },
-                    { "name": "BITXU_LLULL_INDEX", "value": llull_index },
-                    { "name": "BITXU_SEARCH_INDEX", "value": llull_index },
-                    { "name": "BITXU_MODULE_INDEX", "value": format!("bitxu-{}", manifest.id) },
-                    { "name": "BITXU_LLULL_TOKEN", "value": llull_token }
-                ],
+                "env": env_vars,
                 "ports": [{ "containerPort": primary_port }],
                 "readinessProbe": {
                     "httpGet": {

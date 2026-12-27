@@ -941,3 +941,286 @@ async fn index_catalog_lifecycle_mcp_query_and_auto_purge_e2e() {
 
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[tokio::test]
+async fn storage_hierarchy_generic_vs_advanced_s3_override_and_immich_policy_e2e() {
+    let tmp = std::env::temp_dir().join(format!("bitxu-storage-hier-e2e-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&tmp);
+    let store = Arc::new(BitxuStore::in_memory(Some(&tmp.join("state"))).unwrap());
+    let state = ControllerAppState::new("ctrl-stor", "stor.bitxu.home", None)
+        .with_store(store)
+        .await
+        .unwrap();
+
+    let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = l.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(l, build_router(state)).await.unwrap() });
+    let base = format!("http://{addr}");
+    let http = reqwest::Client::new();
+
+    // Provision a base node large enough for Immich + custom module
+    http.post(format!("{base}/api/pairing/wifi"))
+        .json(&json!({
+            "ssid": "CasaBitxu",
+            "password": "secret-password",
+            "controller_inventory": {
+                "node_id": "ctrl-stor-node",
+                "hostname": "ctrl-stor-node",
+                "role": "controller",
+                "arch": "arm64",
+                "cpu_cores": 8.0,
+                "ram_mb": 8192,
+                "disk_gb": 300.0,
+                "accelerators": []
+            }
+        }))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap();
+
+    // CASE 1: No S3 installed -> generic hierarchy fallback
+    let provs_generic: Value = http
+        .get(format!("{base}/api/storage/providers"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(provs_generic["advanced_s3_available"], false);
+    assert_eq!(provs_generic["preferred_provider_id"], "bitxu-pool");
+    assert_eq!(provs_generic["generic_fallback_id"], "bitxu-local");
+    let plist = provs_generic["providers"].as_array().unwrap();
+    assert_eq!(plist[0]["id"], "bitxu-pool");
+    assert_eq!(plist[0]["priority"], 50);
+    assert_eq!(plist[1]["id"], "bitxu-local");
+    assert_eq!(plist[1]["priority"], 10);
+
+    // Install Immich (declared storage_policy: local_primary_s3_backup)
+    let immich_resp = http
+        .post(format!("{base}/api/modules/install"))
+        .json(&json!({ "module_id": "immich" }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(immich_resp.status(), StatusCode::CREATED);
+    let immich_json: Value = immich_resp.json().await.unwrap();
+    let ib = &immich_json["storage_binding"];
+    assert_eq!(ib["volumes"][0]["declared_policy"], "local_primary_s3_backup");
+    assert_eq!(ib["volumes"][0]["resolved_storage_class"], "bitxu-local");
+    assert_eq!(ib["volumes"][0]["overrode_generic"], false);
+    assert_eq!(ib["volumes"][0]["backup_sync_s3_enabled"], false);
+    assert_eq!(ib["backup_target_id"], "local-default");
+    assert_eq!(ib["backup_policy_applied"], true);
+    assert_eq!(ib["s3_network_authorized"], false);
+
+    // Auto module without S3 falls back to bitxu-pool
+    let auto_manifest = json!({
+        "schema_version": "1.2",
+        "id": "notes-auto",
+        "name": "Notes Auto",
+        "description": "App amb política auto per defecte",
+        "version": "1.0.0",
+        "vendor": "Bitxu Labs",
+        "namespace": "mod-notes-auto",
+        "github_repo": "bitxu-com/bitxu-mod-notes-auto",
+        "repo_url": "https://example.com/notes",
+        "changelog_url": "https://example.com/notes/CHANGELOG.md",
+        "hardware_requirements": { "min_cpu_cores": 0.5, "min_ram_mb": 256, "min_disk_gb": 5.0, "supported_arches": ["arm64", "amd64"], "placement": "cluster_pool" },
+        "chart": { "reference": "ghcr.io/bitxu-com/notes-auto:1.0.0", "sha256": "7777777777777777777777777777777777777777777777777777777777777777" },
+        "dns_routes": [{ "subdomain": "notes-auto", "service_name": "notes-auto", "port": 8080, "tls": true }],
+        "setup_wizard": { "enabled": false, "path": "/setup", "ready_probe": "/healthz", "completion_endpoint": "/api/modules/notes-auto/onboarding/complete" },
+        "identity": { "needs_sso": false },
+        "storage": {
+            "volumes": [{
+                "name": "data",
+                "storage_class": "bitxu-pool",
+                "size_gb": 10.0,
+                "mount_path": "/data",
+                "filesystem_name": "notes-data",
+                "backupable": true
+            }]
+        },
+        "provides_mcp": false,
+        "category": "files"
+    });
+    let auto_fb_resp = http
+        .post(format!("{base}/api/modules/install"))
+        .json(&json!({ "manifest": auto_manifest }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(auto_fb_resp.status(), StatusCode::CREATED);
+    let auto_fb: Value = auto_fb_resp.json().await.unwrap();
+    assert_eq!(
+        auto_fb["storage_binding"]["volumes"][0]["resolved_storage_class"],
+        "bitxu-pool"
+    );
+    assert_eq!(auto_fb["storage_binding"]["volumes"][0]["overrode_generic"], false);
+    http.delete(format!("{base}/api/modules/notes-auto"))
+        .send()
+        .await
+        .unwrap();
+
+    // CASE 2: Advanced S3 + USB disk plugged in -> overrides generic!
+    let add_target = http
+        .post(format!("{base}/api/backups/targets"))
+        .json(&json!({
+            "id": "rack-s3-usb-fotos-4tb",
+            "name": "Rack USB: Fotos 4TB",
+            "kind": "rack_s3",
+            "endpoint": "http://127.0.0.1:19000",
+            "bucket": "usb-fotos-4tb",
+            "disk_meta": {
+                "disk_id": "usb-fotos-4tb",
+                "device_path": "/dev/sda1",
+                "transport": "usb",
+                "model": "WD Elements 4TB",
+                "capacity_bytes": 4398046511104u64,
+                "shared_cluster_pool": true,
+                "cluster_storage_class": "bitxu-disk-usb-fotos-4tb"
+            }
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(add_target.status(), StatusCode::CREATED);
+
+    let provs_adv: Value = http
+        .get(format!("{base}/api/storage/providers"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(provs_adv["advanced_s3_available"], true);
+    assert_eq!(provs_adv["preferred_provider_id"], "rack-s3-usb-fotos-4tb");
+    assert_eq!(provs_adv["providers"][0]["tier"], "advanced_s3_synced");
+    assert_eq!(provs_adv["providers"][0]["priority"], 110);
+    assert_eq!(provs_adv["providers"][0]["overrides_generic"], true);
+    assert_eq!(
+        provs_adv["providers"][0]["storage_class"],
+        "bitxu-disk-usb-fotos-4tb"
+    );
+
+    // Rebind Immich: keeps active POSIX on bitxu-local, upgrades backup/sync target to Rack S3 USB disk!
+    let rebind: Value = http
+        .post(format!("{base}/api/storage/modules/immich/rebind"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(rebind["rebound"], true);
+    let rb = &rebind["storage_binding"];
+    assert_eq!(rb["volumes"][0]["resolved_storage_class"], "bitxu-local");
+    assert_eq!(rb["volumes"][0]["overrode_generic"], false);
+    assert_eq!(rb["volumes"][0]["backup_sync_s3_enabled"], true);
+    assert_eq!(rb["backup_target_id"], "rack-s3-usb-fotos-4tb");
+    assert_eq!(rb["backup_policy_applied"], true);
+    assert_eq!(rb["s3_network_authorized"], true);
+
+    let policies: Value = http
+        .get(format!("{base}/api/backups/policies"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let immich_pol = policies["policies"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["module_id"] == "immich")
+        .expect("immich backup policy missing");
+    assert_eq!(immich_pol["target_id"], "rack-s3-usb-fotos-4tb");
+    assert_eq!(immich_pol["filesystem_name"], "immich-photos");
+
+    // Installing an auto module NOW overrides generic storage with the S3 USB disk + NetworkPolicy!
+    let auto_adv_resp = http
+        .post(format!("{base}/api/modules/install"))
+        .json(&json!({ "manifest": auto_manifest }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(auto_adv_resp.status(), StatusCode::CREATED);
+    let auto_adv: Value = auto_adv_resp.json().await.unwrap();
+    assert_eq!(
+        auto_adv["storage_binding"]["volumes"][0]["resolved_storage_class"],
+        "bitxu-disk-usb-fotos-4tb"
+    );
+    assert_eq!(auto_adv["storage_binding"]["volumes"][0]["overrode_generic"], true);
+    let resources: Vec<&str> = auto_adv["workload"]["resources_applied"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    assert!(resources.contains(&"storagebinding/data=bitxu-disk-usb-fotos-4tb"));
+    assert!(resources.contains(&"networkpolicy/bitxu-storage-s3-egress"));
+
+    // CASE 3: Read-only OS Core MCP tools expose hierarchy & resolved binding
+    let mcp_provs: Value = http
+        .post(format!("{base}/mcp"))
+        .json(&json!({
+            "jsonrpc": "2.0",
+            "id": 10,
+            "method": "tools/call",
+            "params": { "name": "list_storage_providers", "arguments": {} }
+        }))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let provs_txt = mcp_provs["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(provs_txt.contains("bitxu-disk-usb-fotos-4tb"));
+    assert!(provs_txt.contains("advanced_s3_synced"));
+
+    let mcp_res: Value = http
+        .post(format!("{base}/mcp"))
+        .json(&json!({
+            "jsonrpc": "2.0",
+            "id": 11,
+            "method": "tools/call",
+            "params": { "name": "resolve_module_storage", "arguments": { "module_id": "immich" } }
+        }))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let res_txt = mcp_res["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(res_txt.contains("local_primary_s3_backup"));
+    assert!(res_txt.contains("rack-s3-usb-fotos-4tb"));
+
+    // Uninstall Immich cleans up storage_bindings
+    http.delete(format!("{base}/api/modules/immich"))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap();
+    let bindings_after: Value = http
+        .get(format!("{base}/api/storage/bindings"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert!(!bindings_after["bindings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|b| b["module_id"] == "immich"));
+
+    let _ = fs::remove_dir_all(&tmp);
+}

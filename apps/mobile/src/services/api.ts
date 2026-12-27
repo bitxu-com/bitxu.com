@@ -680,6 +680,60 @@ export interface IndexCatalogResponse {
   indices: SearchIndexRow[];
 }
 
+export type StoragePolicy =
+  | 'auto'
+  | 'prefer_advanced_s3'
+  | 'local_primary_s3_backup'
+  | 'local_only';
+
+export interface StorageProviderInfo {
+  id: string;
+  name: string;
+  tier: 'advanced_s3_synced' | 'cluster_pool' | 'generic_local';
+  priority: number;
+  storage_class: string;
+  posix_mountable: boolean;
+  s3_synced: boolean;
+  indexed_in_catalog: boolean;
+  catalog_index?: string | null;
+  backup_target_id?: string | null;
+  endpoint?: string | null;
+  bucket?: string | null;
+  capacity_gb?: number | null;
+  overrides_generic: boolean;
+  active: boolean;
+}
+
+export interface ResolvedVolumeBinding {
+  volume_name: string;
+  mount_path: string;
+  filesystem_name: string;
+  declared_storage_class: string;
+  declared_policy: StoragePolicy;
+  resolved_provider_id: string;
+  resolved_tier: string;
+  resolved_storage_class: string;
+  overrode_generic: boolean;
+  backup_sync_target_id?: string | null;
+  backup_sync_target_kind?: string | null;
+  backup_sync_s3_enabled: boolean;
+  s3_endpoint?: string | null;
+  s3_bucket?: string | null;
+  catalog_index?: string | null;
+  reason: string;
+}
+
+export interface ResolvedModuleStorage {
+  module_id: string;
+  volumes: ResolvedVolumeBinding[];
+  primary_provider_id?: string | null;
+  primary_storage_class?: string | null;
+  backup_target_id?: string | null;
+  backup_policy_applied: boolean;
+  s3_network_authorized: boolean;
+  resolved_at: string;
+}
+
 export interface AgentDiagnoseResponse {
   status: string;
   summary: string;
@@ -1354,6 +1408,27 @@ export class BitxuControllerClient {
 
   getIndexCatalogEntry(index: string): Promise<SearchIndexRow> {
     return this.call(`/api/search/catalog/${encodeURIComponent(index)}`);
+  }
+
+  listStorageProviders(): Promise<{
+    preferred_provider_id: string | null;
+    advanced_s3_available: boolean;
+    generic_fallback_id: string;
+    providers: StorageProviderInfo[];
+  }> {
+    return this.call('/api/storage/providers');
+  }
+
+  listStorageBindings(): Promise<{ bindings: ResolvedModuleStorage[] }> {
+    return this.call('/api/storage/bindings');
+  }
+
+  rebindModuleStorage(
+    moduleId: string,
+  ): Promise<{ rebound: boolean; storage_binding: ResolvedModuleStorage }> {
+    return this.call(`/api/storage/modules/${encodeURIComponent(moduleId)}/rebind`, {
+      method: 'POST',
+    });
   }
 
   indexGlobalDocument(body: {

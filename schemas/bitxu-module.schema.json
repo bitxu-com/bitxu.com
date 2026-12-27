@@ -226,6 +226,10 @@
                 "type": "string",
                 "enum": ["bitxu-pool", "bitxu-local"]
               },
+              "storage_policy": {
+                "type": "string",
+                "enum": ["auto", "prefer_advanced_s3", "local_primary_s3_backup", "local_only"]
+              },
               "size_gb": {
                 "type": "number",
                 "exclusiveMinimum": 0

@@ -89,3 +89,19 @@ La implementació s'executa en **dos talls verticals verificables**:
    - **Consulta:** `GET /api/search?index=&mode=hybrid|lexical|semantic` (fusió *Reciprocal Rank Fusion*), `POST /api/rag/query` (resposta amb cites) i eines MCP `rag_semantic_search` i `rag_ask_bolt`.
    - **100% local:** embeddings (`nomic-embed-text`, `POST /v1/embeddings`) i síntesi s'executen només sobre proveïdors `LocalCluster` (**NVIDIA BOLT**), mai al núvol (`bolt_only: true`). `OLLAMA_MAX_LOADED_MODELS=2` manté BOLT i el model d'embeddings residents dins els `6Gi`. Sense Ollama (simulador/proves) s'usa un embedder local determinista multilingüe.
    - **Catàleg d'Índexs Unificat (`bitxu-catalog`):** el Controlador manté un catàleg de tots els índexs existents amb nom, descripció, component propietari i volumetria en viu (`documents_indexed`, `llull_docs`, `rag_docs`, `rag_chunks`, `total_bytes`), indexat al meta-índex `bitxu-catalog` pel mateix pipeline Llull + BOLT RAG. L'MCP base exposa únicament eines de consulta (`list_index_catalog`, `get_index_catalog_entry`) per descobrir índexs abans de consultar-los; l'alta i la purga completa (Llull + mirall local + fragments RAG) s'automatitzen via API interna (`POST`/`DELETE /api/search/catalog`) i als ganxos del cicle de vida del SO (instal·lació/desinstal·lació de mòduls, alta/apagat de nodes i publicació/desmuntatge de discs USB a `bitxu-mod-s3`).
+
+## 9. Jerarquia d'Emmagatzematge (Disc Genèric -> Override S3 Avançat) i Polítiques Declarades per App
+
+- **Tres nivells de proveïdor (`GET /api/storage/providers`):**
+  1. **Nivell 1 — `advanced_s3_synced` (prioritat 110 per disc USB/SATA/NVMe publicat a `bitxu-mod-s3`, 100 per `rack-s3`):** emmagatzematge sincronitzat i indexat al Catàleg d'Índexs que **sobreescriu el disc genèric** quan la política del mòdul ho permet.
+  2. **Nivell 2 — `cluster_pool` (`bitxu-pool`, Longhorn, prioritat 50):** pool replicat del clúster.
+  3. **Nivell 3 — `generic_local` (`bitxu-local`, `local-path`, prioritat 10):** disc genèric base del servidor, sempre present com a fallback garantit.
+- **Política declarada al manifest (`storage.volumes[].storage_policy`):**
+  - `auto` (per defecte): vincula el volum al millor proveïdor disponible (`advanced_s3_synced` > `cluster_pool` > `generic_local`).
+  - `prefer_advanced_s3`: prioritza explícitament el node S3 sincronitzat/indexat i fa fallback a `bitxu-pool` / `bitxu-local`.
+  - `local_primary_s3_backup` (**Immich**): manté el sistema de fitxers POSIX actiu ràpid i local a la targeta de la pròpia app (`/usr/src/app/upload` sobre `bitxu-local`), i connecta automàticament la política de còpies/sincronització (`immich-photos`) al millor destí S3 disponible (`rack_s3` > `bitxu_managed_s3` > `custom_s3` > `peer_cluster` > fallback genèric `local-default`).
+  - `local_only`: manté el volum estrictament a `bitxu-local`.
+- **Protecció Zero-Trust i Rebind Dinàmic:**
+  - Quan una app resol accés S3 (`overrode_generic` o `backup_sync_s3_enabled`), el desplegador etiqueta el namespace (`bitxu.com/storage-s3-access=true`) i aplica la `NetworkPolicy` `bitxu-storage-s3-egress` restringint l'egress als ports `9000`/`19000` de `mod-s3`, `8080` de `bitxu-system` i DNS `53`.
+  - `POST /api/storage/modules/{id}/rebind` permet promocionar en calent una app ja instal·lada (p. ex. Immich) quan es connecta un nou disc S3 sense tocar les seves dades locals actives.
+  - L'MCP base exposa en només lectura `list_storage_providers` i `resolve_module_storage` (45 eines OS Core).

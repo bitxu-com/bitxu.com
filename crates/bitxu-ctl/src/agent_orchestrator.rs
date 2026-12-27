@@ -409,6 +409,23 @@ pub(crate) fn os_core_mcp_tool_defs() -> Vec<Value> {
             }
         }),
         json!({
+            "name": "list_storage_providers",
+            "description": "Consulta la jerarquia de proveïdors d'emmagatzematge del servidor (disc genèric local, pool del clúster i discos avançats S3/USB que el sobreescriuen).",
+            "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
+        }),
+        json!({
+            "name": "resolve_module_storage",
+            "description": "Resol i mostra quin volum POSIX i quin destí de còpia/sincronització S3 corresponen a un mòdul segons la seva política declarada (auto, prefer_advanced_s3, local_primary_s3_backup, local_only).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "module_id": { "type": "string" }
+                },
+                "required": ["module_id"],
+                "additionalProperties": false
+            }
+        }),
+        json!({
             "name": "global_search",
             "description": "Cerca a l'índex general Llull (bitxu-global) del Controlador tots els fitxers, correus i memòries indexats.",
             "inputSchema": {
@@ -1137,6 +1154,10 @@ pub(crate) async fn run_agent_instruction_internal(
                 true
             } else if (low.contains("catàleg") || low.contains("cataleg") || low.contains("índexs") || low.contains("volumetr"))
                 && t_low == "list_index_catalog"
+            {
+                true
+            } else if (low.contains("emmagatzematge") || low.contains("disc") || low.contains("proveïdor") || low.split(|c: char| !c.is_alphanumeric()).any(|w| w == "s3"))
+                && t_low == "list_storage_providers"
             {
                 true
             } else if (low.split(|c: char| !c.is_alphanumeric()).any(|w| w == "rag")

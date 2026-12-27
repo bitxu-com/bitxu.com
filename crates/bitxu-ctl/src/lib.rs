@@ -9,6 +9,7 @@ pub mod marketplace;
 pub mod observability;
 pub mod rag;
 pub mod storage;
+pub mod storage_resolver;
 pub mod tls;
 pub mod ui;
 pub mod updater;
@@ -779,6 +780,7 @@ impl ControllerAppState {
                     skip_onboarding_pod: true,
                     onboarding_webhook_url: None,
                     onboarding_token: None,
+                    ..DeployOptions::default()
                 },
                 setup_wizard_url: None,
                 onboarding_dns: None,
@@ -815,6 +817,7 @@ impl ControllerAppState {
                     skip_onboarding_pod: false,
                     onboarding_webhook_url: Some(webhook_url),
                     onboarding_token: Some(token.clone()),
+                    ..DeployOptions::default()
                 },
                 setup_wizard_url: wizard_url,
                 onboarding_dns: Some(DnsRecordEntry {
@@ -1000,6 +1003,22 @@ pub fn build_router(state: ControllerAppState) -> Router {
         .route("/api/rag/status", get(rag::handle_rag_status))
         .route("/api/rag/query", post(rag::handle_rag_query))
         .route("/api/rag/reindex", post(rag::handle_rag_reindex))
+        .route(
+            "/api/storage/providers",
+            get(storage_resolver::handle_list_storage_providers),
+        )
+        .route(
+            "/api/storage/resolve",
+            post(storage_resolver::handle_resolve_module_storage),
+        )
+        .route(
+            "/api/storage/bindings",
+            get(storage_resolver::handle_list_storage_bindings),
+        )
+        .route(
+            "/api/storage/modules/{id}/rebind",
+            post(storage_resolver::handle_rebind_module_storage),
+        )
         .route("/api/setup/status", get(handle_setup_status))
         .route("/api/setup/complete", post(handle_setup_complete))
         .route("/api/cluster/status", get(handle_cluster_status))
@@ -1651,6 +1670,8 @@ fn is_mesh_token_allowed_path(path: &str) -> bool {
                 | "/api/search/indices"
                 | "/api/search/catalog"
                 | "/api/rag/status"
+                | "/api/storage/providers"
+                | "/api/storage/bindings"
                 | "/mcp"
         )
 }
@@ -3238,7 +3259,10 @@ async fn handle_install_module(
         }
     };
 
-    let ob = state.prepare_module_onboarding(&manifest).await;
+    storage_resolver::ensure_live_s3_targets_synced(&state).await;
+    let mut ob = state.prepare_module_onboarding(&manifest).await;
+    let mut storage_binding = storage_resolver::resolve_module_storage(&state, &manifest).await;
+    storage_resolver::populate_deploy_options(&mut ob.deploy_opts, &storage_binding);
     let workload = match state
         .deployer
         .deploy_module_with_options(&manifest, &target_node_id, &state.dns_domain, &ob.deploy_opts)
@@ -3288,6 +3312,12 @@ async fn handle_install_module(
     };
     state.sync_hosts_file(&snapshot_dns).await;
     state.sync_connector_for_module(&manifest, true).await;
+    storage_resolver::apply_resolved_backup_policy(&state, &manifest, &mut storage_binding, false)
+        .await;
+    state
+        .agent_infra
+        .upsert_storage_binding(storage_binding.clone())
+        .await;
     let index_catalog_reg = rag::register_module_in_catalog(&state, &manifest, &target_node_id).await;
     state
         .logs
@@ -3299,6 +3329,7 @@ async fn handle_install_module(
         Json(json!({
             "installed": installed_rec,
             "workload": workload,
+            "storage_binding": storage_binding,
             "index_catalog": index_catalog_reg,
         })),
     )
@@ -3348,6 +3379,7 @@ async fn handle_uninstall_module(
     };
     state.sync_hosts_file(&snapshot_dns).await;
     state.sync_connector_for_module(&rec.manifest, false).await;
+    state.agent_infra.remove_storage_binding(&rec.manifest.id).await;
     let purged_indices = rag::unregister_and_purge_module_indices(&state, &rec.manifest.id).await;
     state
         .logs
@@ -5184,6 +5216,30 @@ pub(crate) async fn execute_os_mcp_tool(
                     match rag::get_index_catalog_entry_detail(state, index).await {
                         Some(res) => Ok(json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&res).unwrap() }] })),
                         None => Err((-32000, format!("Índex '{index}' no trobat al catàleg"))),
+                    }
+                }
+                "list_storage_providers" => {
+                    storage_resolver::ensure_live_s3_targets_synced(state).await;
+                    let res = storage_resolver::build_providers_payload(state).await;
+                    Ok(json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&res).unwrap() }] }))
+                }
+                "resolve_module_storage" => {
+                    let module_id = args.get("module_id").and_then(Value::as_str).unwrap_or("").trim();
+                    let installed = {
+                        let g = state.inner.read().await;
+                        g.modules.get(module_id).map(|r| r.manifest.clone())
+                    };
+                    let manifest_opt = match installed {
+                        Some(m) => Some(m),
+                        None => state.marketplace.find_module(module_id).await,
+                    };
+                    match manifest_opt {
+                        Some(m) => {
+                            storage_resolver::ensure_live_s3_targets_synced(state).await;
+                            let res = storage_resolver::resolve_module_storage(state, &m).await;
+                            Ok(json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&res).unwrap() }] }))
+                        }
+                        None => Err((-32000, format!("Mòdul '{module_id}' no trobat"))),
                     }
                 }
                 "global_search" => {

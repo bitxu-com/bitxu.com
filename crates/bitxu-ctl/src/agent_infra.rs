@@ -211,6 +211,8 @@ pub(crate) struct AgentInfraInner {
     pub(crate) rag_chunks: BTreeMap<String, crate::rag::RagChunkRecord>,
     #[serde(default = "crate::rag::default_index_catalog")]
     pub(crate) index_catalog: BTreeMap<String, crate::rag::IndexCatalogEntry>,
+    #[serde(default)]
+    pub(crate) storage_bindings: BTreeMap<String, crate::storage_resolver::ResolvedModuleStorage>,
 }
 
 #[derive(Clone)]
@@ -360,6 +362,45 @@ impl AgentInfraState {
         rec.decision_note = note;
         rec.execution_result = execution_result;
         Ok(rec.clone())
+    }
+
+    pub async fn upsert_storage_binding(
+        &self,
+        binding: crate::storage_resolver::ResolvedModuleStorage,
+    ) {
+        self.inner
+            .write()
+            .await
+            .storage_bindings
+            .insert(binding.module_id.clone(), binding);
+    }
+
+    pub async fn remove_storage_binding(&self, module_id: &str) {
+        self.inner.write().await.storage_bindings.remove(module_id);
+    }
+
+    pub async fn list_storage_bindings(
+        &self,
+    ) -> Vec<crate::storage_resolver::ResolvedModuleStorage> {
+        self.inner
+            .read()
+            .await
+            .storage_bindings
+            .values()
+            .cloned()
+            .collect()
+    }
+
+    pub async fn get_storage_binding(
+        &self,
+        module_id: &str,
+    ) -> Option<crate::storage_resolver::ResolvedModuleStorage> {
+        self.inner
+            .read()
+            .await
+            .storage_bindings
+            .get(module_id)
+            .cloned()
     }
 
     pub async fn add_memory(
