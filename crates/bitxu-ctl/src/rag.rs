@@ -7,19 +7,107 @@
 use crate::agent_infra::{self, GlobalIndexDoc};
 use crate::ControllerAppState;
 use axum::{
-    extract::State,
+    extract::{Path, Query, State},
     http::StatusCode,
     response::{IntoResponse, Response},
     Json,
 };
 use bitxu_ai::gateway::{ChatCompletionRequest, ChatMessage};
+use bitxu_core::module::BitxuModuleManifest;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const DEFAULT_SEARCH_INDEX: &str = "bitxu-global";
+pub const CATALOG_META_INDEX: &str = "bitxu-catalog";
 const RRF_K: f64 = 60.0;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct IndexCatalogEntry {
+    pub index: String,
+    pub name: String,
+    pub description: String,
+    pub component_kind: String,
+    pub component_id: String,
+    #[serde(default)]
+    pub module_id: Option<String>,
+    #[serde(default)]
+    pub node_id: Option<String>,
+    #[serde(default = "default_scope_string")]
+    pub scope: String,
+    #[serde(default = "default_pipeline_string")]
+    pub pipeline: String,
+    #[serde(default = "default_true_flag")]
+    pub auto_managed: bool,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+fn default_scope_string() -> String {
+    "personal".to_string()
+}
+fn default_pipeline_string() -> String {
+    "llull+bolt_rag".to_string()
+}
+fn default_true_flag() -> bool {
+    true
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct InitialCatalogDoc {
+    pub id: String,
+    pub title: String,
+    pub content: String,
+    #[serde(default)]
+    pub kind: Option<String>,
+    #[serde(default)]
+    pub path: Option<String>,
+    #[serde(default)]
+    pub scope: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct RegisterIndexCatalogRequest {
+    pub index: String,
+    pub name: String,
+    pub description: String,
+    #[serde(default)]
+    pub component_kind: Option<String>,
+    #[serde(default)]
+    pub component_id: Option<String>,
+    #[serde(default)]
+    pub module_id: Option<String>,
+    #[serde(default)]
+    pub node_id: Option<String>,
+    #[serde(default)]
+    pub scope: Option<String>,
+    #[serde(default)]
+    pub initial_docs: Option<Vec<InitialCatalogDoc>>,
+}
+
+pub fn default_index_catalog() -> BTreeMap<String, IndexCatalogEntry> {
+    let now = Utc::now();
+    let mut map = BTreeMap::new();
+    map.insert(
+        DEFAULT_SEARCH_INDEX.to_string(),
+        IndexCatalogEntry {
+            index: DEFAULT_SEARCH_INDEX.to_string(),
+            name: "Índex General Bitxu".to_string(),
+            description: "Índex general unificat del Controlador (fitxers agèntics, memòria i documents transversals).".to_string(),
+            component_kind: "system".to_string(),
+            component_id: "bitxu-os-core".to_string(),
+            module_id: None,
+            node_id: None,
+            scope: "personal".to_string(),
+            pipeline: "llull+bolt_rag".to_string(),
+            auto_managed: true,
+            created_at: now,
+            updated_at: now,
+        },
+    );
+    map
+}
 
 pub fn default_index_string() -> String {
     DEFAULT_SEARCH_INDEX.to_string()
@@ -487,15 +575,297 @@ pub async fn rag_query_with_bolt(state: &ControllerAppState, req: RagQueryReques
     })
 }
 
-pub async fn list_unified_indices(state: &ControllerAppState) -> Value {
-    #[derive(Default)]
-    struct Row {
-        llull_docs: Option<i64>,
-        local_docs: usize,
-        rag_docs: BTreeSet<String>,
-        rag_chunks: usize,
+pub async fn register_index_catalog_entry(
+    state: &ControllerAppState,
+    req: RegisterIndexCatalogRequest,
+) -> Value {
+    let idx = sanitize_index_name(Some(&req.index));
+    let now = Utc::now();
+    let component_kind = req
+        .component_kind
+        .map(|s| s.trim().to_ascii_lowercase())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "custom".to_string());
+    let component_id = req
+        .component_id
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| idx.clone());
+    let scope = agent_infra::sanitize_scope(req.scope.as_deref().unwrap_or("personal"));
+    let name = if req.name.trim().is_empty() {
+        idx.clone()
+    } else {
+        req.name.trim().to_string()
+    };
+    let description = req.description.trim().to_string();
+
+    let entry = {
+        let mut g = state.agent_infra.inner.write().await;
+        let created_at = g
+            .index_catalog
+            .get(&idx)
+            .map(|prev| prev.created_at)
+            .unwrap_or(now);
+        let rec = IndexCatalogEntry {
+            index: idx.clone(),
+            name: name.clone(),
+            description: description.clone(),
+            component_kind: component_kind.clone(),
+            component_id: component_id.clone(),
+            module_id: req
+                .module_id
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty()),
+            node_id: req
+                .node_id
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty()),
+            scope: scope.clone(),
+            pipeline: "llull+bolt_rag".to_string(),
+            auto_managed: true,
+            created_at,
+            updated_at: now,
+        };
+        g.index_catalog.insert(idx.clone(), rec.clone());
+        rec
+    };
+
+    if idx != CATALOG_META_INDEX {
+        let meta_doc = GlobalIndexDoc {
+            id: format!("catalog:{idx}"),
+            index: CATALOG_META_INDEX.to_string(),
+            title: format!("{name} ({idx})"),
+            content: format!(
+                "Índex {idx} — {name} [{component_kind} / {component_id}]: {description}"
+            ),
+            module_id: entry
+                .module_id
+                .clone()
+                .unwrap_or_else(|| "bitxu-os-core".to_string()),
+            kind: "index_catalog_entry".to_string(),
+            scope: scope.clone(),
+            zone: String::new(),
+            path: idx.clone(),
+            updated_at: now,
+        };
+        let _ = agent_infra::index_global_doc_internal(state, meta_doc).await;
     }
-    let mut rows: BTreeMap<String, Row> = BTreeMap::new();
+
+    let mut initial_docs_indexed = 0usize;
+    if let Some(docs) = req.initial_docs {
+        for d in docs {
+            if d.id.trim().is_empty() {
+                continue;
+            }
+            let gdoc = GlobalIndexDoc {
+                id: d.id.trim().to_string(),
+                index: idx.clone(),
+                title: d.title,
+                content: d.content,
+                module_id: entry
+                    .module_id
+                    .clone()
+                    .unwrap_or_else(|| component_id.clone()),
+                kind: d.kind.unwrap_or_else(|| "document".to_string()),
+                scope: agent_infra::sanitize_scope(d.scope.as_deref().unwrap_or(&scope)),
+                zone: String::new(),
+                path: d.path.unwrap_or_default(),
+                updated_at: Utc::now(),
+            };
+            let _ = agent_infra::index_global_doc_internal(state, gdoc).await;
+            initial_docs_indexed += 1;
+        }
+    }
+
+    json!({
+        "ok": true,
+        "entry": entry,
+        "initial_docs_indexed": initial_docs_indexed,
+    })
+}
+
+pub async fn register_module_in_catalog(
+    state: &ControllerAppState,
+    manifest: &BitxuModuleManifest,
+    target_node_id: &str,
+) -> Value {
+    let idx = sanitize_index_name(Some(&format!("bitxu-{}", manifest.id)));
+    let cat_suffix = manifest
+        .category
+        .as_ref()
+        .map(|c| format!(" Categoria: {c:?}."))
+        .unwrap_or_default();
+    let desc_raw = manifest.description.as_deref().unwrap_or("").trim();
+    let description = format!(
+        "{} (namespace '{}', v{}).{}",
+        if desc_raw.is_empty() { manifest.name.as_str() } else { desc_raw },
+        manifest.namespace,
+        manifest.version,
+        cat_suffix
+    );
+    let res = register_index_catalog_entry(
+        state,
+        RegisterIndexCatalogRequest {
+            index: idx.clone(),
+            name: manifest.name.clone(),
+            description,
+            component_kind: Some("module".to_string()),
+            component_id: Some(manifest.id.clone()),
+            module_id: Some(manifest.id.clone()),
+            node_id: Some(target_node_id.to_string()),
+            scope: Some("personal".to_string()),
+            initial_docs: Some(vec![InitialCatalogDoc {
+                id: format!("module:{}:manifest", manifest.id),
+                title: manifest.name.clone(),
+                content: format!(
+                    "{} ({}) — {}",
+                    manifest.name,
+                    manifest.version,
+                    if desc_raw.is_empty() { manifest.name.as_str() } else { desc_raw }
+                ),
+                kind: Some("module_overview".to_string()),
+                path: Some(manifest.namespace.clone()),
+                scope: Some("personal".to_string()),
+            }]),
+        },
+    )
+    .await;
+
+    if manifest.id == "s3" {
+        if let Ok(s3_url) = std::env::var("BITXU_S3_AGENT_URL") {
+            let trimmed = s3_url.trim().trim_end_matches('/');
+            if !trimmed.is_empty() {
+                let _ = state
+                    .http_client
+                    .post(format!("{trimmed}/api/index/reindex"))
+                    .timeout(std::time::Duration::from_secs(3))
+                    .send()
+                    .await;
+            }
+        }
+    }
+
+    res
+}
+
+pub async fn unregister_and_purge_index(
+    state: &ControllerAppState,
+    raw_index: &str,
+    purge: bool,
+) -> Value {
+    let idx = sanitize_index_name(Some(raw_index));
+    if idx == DEFAULT_SEARCH_INDEX || idx == CATALOG_META_INDEX {
+        return json!({
+            "ok": false,
+            "index": idx,
+            "error": "No es pot eliminar un índex del sistema protegit"
+        });
+    }
+
+    let removed_entry = state.agent_infra.inner.write().await.index_catalog.remove(&idx);
+    let mut purged_docs = 0usize;
+    let mut purged_llull_docs = 0usize;
+    let mut purged_rag_chunks = 0usize;
+
+    if purge {
+        let doc_ids: BTreeSet<String> = {
+            let g = state.agent_infra.inner.read().await;
+            let mut ids: BTreeSet<String> = g
+                .global_index
+                .values()
+                .filter(|d| d.index == idx)
+                .map(|d| d.id.clone())
+                .collect();
+            for c in g.rag_chunks.values().filter(|c| c.index == idx) {
+                ids.insert(c.doc_id.clone());
+            }
+            ids
+        };
+        for doc_id in doc_ids {
+            let r = agent_infra::delete_global_doc_internal(state, Some(&idx), &doc_id).await;
+            purged_docs += 1;
+            if r["pushed_to_llull"].as_bool() == Some(true) {
+                purged_llull_docs += 1;
+            }
+            purged_rag_chunks += r["rag_chunks_deleted"].as_u64().unwrap_or(0) as usize;
+        }
+        // Safety sweep for any orphan chunk in this index
+        let mut g = state.agent_infra.inner.write().await;
+        let before = g.rag_chunks.len();
+        g.rag_chunks.retain(|_, c| c.index != idx);
+        purged_rag_chunks += before - g.rag_chunks.len();
+        g.global_index.retain(|_, d| d.index != idx);
+    }
+
+    let _ = agent_infra::delete_global_doc_internal(
+        state,
+        Some(CATALOG_META_INDEX),
+        &format!("catalog:{idx}"),
+    )
+    .await;
+
+    json!({
+        "ok": true,
+        "index": idx,
+        "removed_from_catalog": removed_entry.is_some(),
+        "purged": purge,
+        "purged_docs": purged_docs,
+        "purged_llull_docs": purged_llull_docs,
+        "purged_rag_chunks": purged_rag_chunks,
+    })
+}
+
+pub async fn unregister_and_purge_module_indices(
+    state: &ControllerAppState,
+    module_id: &str,
+) -> Vec<Value> {
+    let default_mod_idx = sanitize_index_name(Some(&format!("bitxu-{module_id}")));
+    let mut to_remove: BTreeSet<String> = {
+        let g = state.agent_infra.inner.read().await;
+        g.index_catalog
+            .values()
+            .filter(|e| e.module_id.as_deref() == Some(module_id) || e.index == default_mod_idx)
+            .map(|e| e.index.clone())
+            .collect()
+    };
+    if default_mod_idx != DEFAULT_SEARCH_INDEX && default_mod_idx != CATALOG_META_INDEX {
+        let has_docs = {
+            let g = state.agent_infra.inner.read().await;
+            g.global_index.values().any(|d| d.index == default_mod_idx)
+                || g.rag_chunks.values().any(|c| c.index == default_mod_idx)
+        };
+        if has_docs {
+            to_remove.insert(default_mod_idx);
+        }
+    }
+    let mut out = Vec::new();
+    for idx in to_remove {
+        out.push(unregister_and_purge_index(state, &idx, true).await);
+    }
+    out
+}
+
+pub async fn unregister_and_purge_node_indices(
+    state: &ControllerAppState,
+    node_id: &str,
+) -> Vec<Value> {
+    let to_remove: Vec<String> = {
+        let g = state.agent_infra.inner.read().await;
+        g.index_catalog
+            .values()
+            .filter(|e| e.node_id.as_deref() == Some(node_id))
+            .map(|e| e.index.clone())
+            .collect()
+    };
+    let mut out = Vec::new();
+    for idx in to_remove {
+        out.push(unregister_and_purge_index(state, &idx, true).await);
+    }
+    out
+}
+
+async fn fetch_llull_index_counts(state: &ControllerAppState) -> BTreeMap<String, i64> {
+    let mut counts = BTreeMap::new();
     if let Some((base, _idx, tok)) = agent_infra::resolve_llull_target(state).await {
         let mut req = state.http_client.get(format!("{base}/v1/indices"));
         if let Some(t) = tok {
@@ -505,36 +875,295 @@ pub async fn list_unified_indices(state: &ControllerAppState) -> Value {
             if let Ok(val) = resp.json::<Value>().await {
                 if let Some(obj) = val["indices"].as_object() {
                     for (name, info) in obj {
-                        rows.entry(name.clone()).or_default().llull_docs = info["docs"].as_i64();
+                        if let Some(docs) = info["docs"].as_i64() {
+                            counts.insert(name.clone(), docs);
+                        }
                     }
                 }
             }
         }
     }
-    {
+    counts
+}
+
+pub async fn build_index_catalog(
+    state: &ControllerAppState,
+    component_kind: Option<&str>,
+    module_id: Option<&str>,
+    q: Option<&str>,
+) -> Value {
+    #[derive(Default)]
+    struct Vol {
+        llull_docs: Option<i64>,
+        local_docs: usize,
+        rag_docs: BTreeSet<String>,
+        rag_chunks: usize,
+        doc_bytes: usize,
+        rag_bytes: usize,
+        last_indexed_at: Option<DateTime<Utc>>,
+    }
+    let llull_counts = fetch_llull_index_counts(state).await;
+    let mut vols: BTreeMap<String, Vol> = BTreeMap::new();
+    for (name, docs) in llull_counts {
+        vols.entry(name).or_default().llull_docs = Some(docs);
+    }
+
+    let catalog_snap: BTreeMap<String, IndexCatalogEntry> = {
         let g = state.agent_infra.inner.read().await;
         for d in g.global_index.values() {
-            rows.entry(d.index.clone()).or_default().local_docs += 1;
+            let v = vols.entry(d.index.clone()).or_default();
+            v.local_docs += 1;
+            v.doc_bytes += d.title.len() + d.content.len();
+            if v.last_indexed_at.is_none_or(|prev| d.updated_at > prev) {
+                v.last_indexed_at = Some(d.updated_at);
+            }
         }
         for c in g.rag_chunks.values() {
-            let r = rows.entry(c.index.clone()).or_default();
-            r.rag_docs.insert(c.doc_id.clone());
-            r.rag_chunks += 1;
+            let v = vols.entry(c.index.clone()).or_default();
+            v.rag_docs.insert(c.doc_id.clone());
+            v.rag_chunks += 1;
+            v.rag_bytes += c.content.len();
+            if v.last_indexed_at.is_none_or(|prev| c.updated_at > prev) {
+                v.last_indexed_at = Some(c.updated_at);
+            }
+        }
+        g.index_catalog.clone()
+    };
+
+    let mut all_names: BTreeSet<String> = catalog_snap.keys().cloned().collect();
+    for (name, v) in &vols {
+        let docs = (v.llull_docs.unwrap_or(0).max(0) as usize)
+            .max(v.local_docs)
+            .max(v.rag_docs.len());
+        if docs > 0 && name != CATALOG_META_INDEX {
+            all_names.insert(name.clone());
         }
     }
-    let indices: Vec<Value> = rows
-        .into_iter()
-        .map(|(name, r)| {
-            json!({
-                "index": name,
-                "llull_docs": r.llull_docs,
-                "local_docs": r.local_docs,
-                "rag_docs": r.rag_docs.len(),
-                "rag_chunks": r.rag_chunks,
+
+    let kind_filter = component_kind
+        .map(|s| s.trim().to_ascii_lowercase())
+        .filter(|s| !s.is_empty());
+    let mod_filter = module_id
+        .map(|s| s.trim().to_ascii_lowercase())
+        .filter(|s| !s.is_empty());
+    let q_filter = q
+        .map(|s| s.trim().to_ascii_lowercase())
+        .filter(|s| !s.is_empty());
+
+    let mut entries = Vec::new();
+    let mut total_documents = 0usize;
+    let mut total_rag_chunks = 0usize;
+    let mut total_bytes = 0usize;
+
+    for name in all_names {
+        let v = vols.remove(&name).unwrap_or_default();
+        let rag_docs_n = v.rag_docs.len();
+        let llull_n = v.llull_docs.unwrap_or(0).max(0) as usize;
+        let documents_indexed = llull_n.max(v.local_docs).max(rag_docs_n);
+        let bytes = if v.doc_bytes > 0 { v.doc_bytes } else { v.rag_bytes };
+
+        let (entry_name, description, c_kind, c_id, m_id, n_id, scope, pipeline, status, auto_managed, created_at, updated_at) =
+            if let Some(meta) = catalog_snap.get(&name) {
+                (
+                    meta.name.clone(),
+                    meta.description.clone(),
+                    meta.component_kind.clone(),
+                    meta.component_id.clone(),
+                    meta.module_id.clone(),
+                    meta.node_id.clone(),
+                    meta.scope.clone(),
+                    meta.pipeline.clone(),
+                    "active".to_string(),
+                    meta.auto_managed,
+                    Some(meta.created_at),
+                    Some(meta.updated_at),
+                )
+            } else {
+                (
+                    name.clone(),
+                    "Índex descobert automàticament al pipeline Llull/RAG.".to_string(),
+                    "discovered".to_string(),
+                    name.clone(),
+                    None,
+                    None,
+                    "personal".to_string(),
+                    "llull+bolt_rag".to_string(),
+                    "discovered".to_string(),
+                    false,
+                    None,
+                    v.last_indexed_at,
+                )
+            };
+
+        if let Some(ref kf) = kind_filter {
+            if c_kind.to_ascii_lowercase() != *kf {
+                continue;
+            }
+        }
+        if let Some(ref mf) = mod_filter {
+            if m_id.as_deref().map(|s| s.to_ascii_lowercase()).as_deref() != Some(mf.as_str()) {
+                continue;
+            }
+        }
+        if let Some(ref qf) = q_filter {
+            let hay = format!("{name} {entry_name} {description} {c_id}").to_ascii_lowercase();
+            if !hay.contains(qf) {
+                continue;
+            }
+        }
+
+        total_documents += documents_indexed;
+        total_rag_chunks += v.rag_chunks;
+        total_bytes += bytes;
+
+        entries.push(json!({
+            "index": name,
+            "name": entry_name,
+            "description": description,
+            "component_kind": c_kind,
+            "component_id": c_id,
+            "module_id": m_id,
+            "node_id": n_id,
+            "scope": scope,
+            "pipeline": pipeline,
+            "status": status,
+            "auto_managed": auto_managed,
+            "documents_indexed": documents_indexed,
+            "llull_docs": v.llull_docs,
+            "local_docs": v.local_docs,
+            "rag_docs": rag_docs_n,
+            "rag_chunks": v.rag_chunks,
+            "total_bytes": bytes,
+            "last_indexed_at": v.last_indexed_at,
+            "created_at": created_at,
+            "updated_at": updated_at,
+        }));
+    }
+
+    json!({
+        "default_index": sanitize_index_name(None),
+        "catalog_meta_index": CATALOG_META_INDEX,
+        "pipeline": "llull+bolt_rag",
+        "bolt_only": true,
+        "total_indices": entries.len(),
+        "total_documents": total_documents,
+        "total_rag_chunks": total_rag_chunks,
+        "total_bytes": total_bytes,
+        "indices": entries,
+    })
+}
+
+pub async fn get_index_catalog_entry_detail(
+    state: &ControllerAppState,
+    raw_index: &str,
+) -> Option<Value> {
+    let idx = sanitize_index_name(Some(raw_index));
+    let catalog = build_index_catalog(state, None, None, None).await;
+    let mut entry = catalog["indices"]
+        .as_array()?
+        .iter()
+        .find(|e| e["index"].as_str() == Some(idx.as_str()))
+        .cloned()?;
+
+    let sample_docs: Vec<Value> = {
+        let g = state.agent_infra.inner.read().await;
+        g.global_index
+            .values()
+            .filter(|d| d.index == idx)
+            .take(10)
+            .map(|d| {
+                json!({
+                    "id": d.id,
+                    "title": d.title,
+                    "kind": d.kind,
+                    "scope": d.scope,
+                })
             })
-        })
-        .collect();
-    json!({ "default_index": sanitize_index_name(None), "indices": indices })
+            .collect()
+    };
+    entry["sample_docs"] = Value::Array(sample_docs);
+    Some(entry)
+}
+
+pub async fn list_unified_indices(state: &ControllerAppState) -> Value {
+    let catalog = build_index_catalog(state, None, None, None).await;
+    json!({
+        "default_index": catalog["default_index"],
+        "indices": catalog["indices"],
+    })
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub(crate) struct CatalogFilterQuery {
+    #[serde(default)]
+    component_kind: Option<String>,
+    #[serde(default)]
+    module_id: Option<String>,
+    #[serde(default)]
+    q: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub(crate) struct DeleteCatalogQuery {
+    #[serde(default = "default_true_flag")]
+    purge: bool,
+}
+
+pub(crate) async fn handle_get_index_catalog(
+    State(state): State<ControllerAppState>,
+    Query(q): Query<CatalogFilterQuery>,
+) -> Json<Value> {
+    Json(
+        build_index_catalog(
+            &state,
+            q.component_kind.as_deref(),
+            q.module_id.as_deref(),
+            q.q.as_deref(),
+        )
+        .await,
+    )
+}
+
+pub(crate) async fn handle_get_index_catalog_entry(
+    State(state): State<ControllerAppState>,
+    Path(index): Path<String>,
+) -> Response {
+    match get_index_catalog_entry_detail(&state, &index).await {
+        Some(entry) => (StatusCode::OK, Json(entry)).into_response(),
+        None => (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": format!("Índex '{index}' no trobat al catàleg") })),
+        )
+            .into_response(),
+    }
+}
+
+pub(crate) async fn handle_register_index_catalog(
+    State(state): State<ControllerAppState>,
+    Json(body): Json<RegisterIndexCatalogRequest>,
+) -> Response {
+    if body.index.trim().is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "Cal indicar 'index'" })),
+        )
+            .into_response();
+    }
+    let res = register_index_catalog_entry(&state, body).await;
+    (StatusCode::CREATED, Json(res)).into_response()
+}
+
+pub(crate) async fn handle_delete_index_catalog(
+    State(state): State<ControllerAppState>,
+    Path(index): Path<String>,
+    Query(q): Query<DeleteCatalogQuery>,
+) -> Response {
+    let res = unregister_and_purge_index(&state, &index, q.purge).await;
+    if res["ok"].as_bool() == Some(true) {
+        (StatusCode::OK, Json(res)).into_response()
+    } else {
+        (StatusCode::CONFLICT, Json(res)).into_response()
+    }
 }
 
 pub async fn reindex_rag_from_docs(state: &ControllerAppState, index_filter: Option<&str>) -> Value {

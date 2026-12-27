@@ -384,6 +384,31 @@ pub(crate) fn os_core_mcp_tool_defs() -> Vec<Value> {
             "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
         }),
         json!({
+            "name": "list_index_catalog",
+            "description": "Consulta el catàleg unificat d'índexs (Llull + RAG BOLT): nom, descripció, component propietari i volumetria (documents, fragments RAG i bytes).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "component_kind": { "type": "string" },
+                    "module_id": { "type": "string" },
+                    "q": { "type": "string" }
+                },
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "get_index_catalog_entry",
+            "description": "Mostra el detall, volumetria i mostra de documents d'un índex concret del catàleg abans de fer-hi consultes.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "index": { "type": "string" }
+                },
+                "required": ["index"],
+                "additionalProperties": false
+            }
+        }),
+        json!({
             "name": "global_search",
             "description": "Cerca a l'índex general Llull (bitxu-global) del Controlador tots els fitxers, correus i memòries indexats.",
             "inputSchema": {
@@ -667,6 +692,8 @@ pub(crate) async fn handle_announce_mcp(
         }
     }
 
+    let mod_id_cat = clean_mod.clone();
+    let srv_name_cat = body.name.trim().to_string();
     let srv = RegisteredMcpServer {
         server_id: server_id.clone(),
         module_id: Some(clean_mod),
@@ -719,6 +746,44 @@ pub(crate) async fn handle_announce_mcp(
         }
     }
 
+    let idx_name_cat = crate::rag::sanitize_index_name(Some(&format!("bitxu-{mod_id_cat}")));
+    let index_catalog_entry = {
+        let already = state
+            .agent_infra
+            .inner
+            .read()
+            .await
+            .index_catalog
+            .contains_key(&idx_name_cat);
+        if already {
+            None
+        } else {
+            let desc = format!(
+                "Índex autoregistrat del component '{}' (namespace '{}', capacitats: {}).",
+                srv_name_cat,
+                namespace,
+                final_srv.capabilities.join(", ")
+            );
+            Some(
+                crate::rag::register_index_catalog_entry(
+                    &state,
+                    crate::rag::RegisterIndexCatalogRequest {
+                        index: idx_name_cat,
+                        name: srv_name_cat,
+                        description: desc,
+                        component_kind: Some("module".to_string()),
+                        component_id: Some(mod_id_cat.clone()),
+                        module_id: Some(mod_id_cat),
+                        node_id: None,
+                        scope: Some("personal".to_string()),
+                        initial_docs: None,
+                    },
+                )
+                .await,
+            )
+        }
+    };
+
     state
         .logs
         .log_system(
@@ -737,6 +802,7 @@ pub(crate) async fn handle_announce_mcp(
             "server": final_srv,
             "announcement": ev,
             "agent_acknowledged": true,
+            "index_catalog": index_catalog_entry,
         })),
     )
         .into_response()
@@ -878,11 +944,21 @@ pub(crate) async fn handle_unregister_mcp_server(
             .into_response();
     }
     match state.ai.registry.unregister_server(&server_id).await {
-        Some(ev) => (
-            StatusCode::OK,
-            Json(json!({ "deleted": true, "server_id": server_id, "announcement": ev })),
-        )
-            .into_response(),
+        Some(ev) => {
+            let mod_id = server_id.strip_prefix("mod-").unwrap_or(&server_id);
+            let purged_indices =
+                crate::rag::unregister_and_purge_module_indices(&state, mod_id).await;
+            (
+                StatusCode::OK,
+                Json(json!({
+                    "deleted": true,
+                    "server_id": server_id,
+                    "announcement": ev,
+                    "purged_indices": purged_indices,
+                })),
+            )
+                .into_response()
+        }
         None => (
             StatusCode::NOT_FOUND,
             Json(json!({ "error": "Servidor MCP no trobat" })),
@@ -1058,6 +1134,10 @@ pub(crate) async fn run_agent_instruction_internal(
             } else if low.contains("aprov") && t_low == "list_pending_approvals" {
                 true
             } else if low.contains("memòr") && t_low == "search_agent_memory" {
+                true
+            } else if (low.contains("catàleg") || low.contains("cataleg") || low.contains("índexs") || low.contains("volumetr"))
+                && t_low == "list_index_catalog"
+            {
                 true
             } else if (low.split(|c: char| !c.is_alphanumeric()).any(|w| w == "rag")
                 || low.contains("semàn")

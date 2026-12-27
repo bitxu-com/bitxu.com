@@ -246,7 +246,7 @@ async fn mcp_first_auto_registration_simulate_pair_and_autonomous_bolt_agent_e2e
         .await
         .unwrap();
     let servers1 = reg1["servers"].as_array().unwrap();
-    assert!(servers1.iter().any(|s| s["server_id"] == "bitxu-os-core" && s["tools"].as_array().unwrap().len() == 41));
+    assert!(servers1.iter().any(|s| s["server_id"] == "bitxu-os-core" && s["tools"].as_array().unwrap().len() == 43));
     assert!(servers1.iter().any(|s| s["server_id"] == "mod-mediateca" && s["source"] == "paired_on_install"));
 
     // 5. Self-announce from the live module MCP server upgrades mod-mediateca via live tools/list discovery!

@@ -651,10 +651,33 @@ export interface RagStatusResponse {
 
 export interface SearchIndexRow {
   index: string;
+  name?: string;
+  description?: string;
+  component_kind?: string;
+  component_id?: string;
+  module_id?: string | null;
+  node_id?: string | null;
+  status?: string;
+  documents_indexed?: number;
   llull_docs: number | null;
   local_docs: number;
   rag_docs: number;
   rag_chunks: number;
+  total_bytes?: number;
+  last_indexed_at?: string | null;
+  sample_docs?: { id: string; title: string; kind: string; scope: string }[];
+}
+
+export interface IndexCatalogResponse {
+  default_index: string;
+  catalog_meta_index: string;
+  pipeline: string;
+  bolt_only: boolean;
+  total_indices: number;
+  total_documents: number;
+  total_rag_chunks: number;
+  total_bytes: number;
+  indices: SearchIndexRow[];
 }
 
 export interface AgentDiagnoseResponse {
@@ -1314,6 +1337,23 @@ export class BitxuControllerClient {
 
   listSearchIndices(): Promise<{ default_index: string; indices: SearchIndexRow[] }> {
     return this.call('/api/search/indices');
+  }
+
+  listIndexCatalog(params?: {
+    component_kind?: string;
+    module_id?: string;
+    q?: string;
+  }): Promise<IndexCatalogResponse> {
+    const sp = new URLSearchParams();
+    if (params?.component_kind) sp.set('component_kind', params.component_kind);
+    if (params?.module_id) sp.set('module_id', params.module_id);
+    if (params?.q) sp.set('q', params.q);
+    const qs = sp.toString();
+    return this.call(`/api/search/catalog${qs ? `?${qs}` : ''}`);
+  }
+
+  getIndexCatalogEntry(index: string): Promise<SearchIndexRow> {
+    return this.call(`/api/search/catalog/${encodeURIComponent(index)}`);
   }
 
   indexGlobalDocument(body: {

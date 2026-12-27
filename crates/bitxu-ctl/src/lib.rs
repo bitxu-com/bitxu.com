@@ -989,6 +989,14 @@ pub fn build_router(state: ControllerAppState) -> Router {
         .route("/api/search", get(agent_infra::handle_global_search))
         .route("/api/search/index", post(agent_infra::handle_global_index_push))
         .route("/api/search/indices", get(rag::handle_list_search_indices))
+        .route(
+            "/api/search/catalog",
+            get(rag::handle_get_index_catalog).post(rag::handle_register_index_catalog),
+        )
+        .route(
+            "/api/search/catalog/{index}",
+            get(rag::handle_get_index_catalog_entry).delete(rag::handle_delete_index_catalog),
+        )
         .route("/api/rag/status", get(rag::handle_rag_status))
         .route("/api/rag/query", post(rag::handle_rag_query))
         .route("/api/rag/reindex", post(rag::handle_rag_reindex))
@@ -1628,21 +1636,23 @@ async fn handle_create_managed_checkout(
 }
 
 fn is_mesh_token_allowed_path(path: &str) -> bool {
-    matches!(
-        path,
-        "/api/mesh/backups/receive"
-            | "/api/mesh/backups/list"
-            | "/api/backups/systems"
-            | "/api/backups/targets"
-            | "/api/cluster/status"
-            | "/api/cluster/health"
-            | "/api/cluster/metrics"
-            | "/api/agent/mcp/announce"
-            | "/api/search/index"
-            | "/api/search/indices"
-            | "/api/rag/status"
-            | "/mcp"
-    )
+    path.starts_with("/api/search/catalog/")
+        || matches!(
+            path,
+            "/api/mesh/backups/receive"
+                | "/api/mesh/backups/list"
+                | "/api/backups/systems"
+                | "/api/backups/targets"
+                | "/api/cluster/status"
+                | "/api/cluster/health"
+                | "/api/cluster/metrics"
+                | "/api/agent/mcp/announce"
+                | "/api/search/index"
+                | "/api/search/indices"
+                | "/api/search/catalog"
+                | "/api/rag/status"
+                | "/mcp"
+        )
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -3278,6 +3288,7 @@ async fn handle_install_module(
     };
     state.sync_hosts_file(&snapshot_dns).await;
     state.sync_connector_for_module(&manifest, true).await;
+    let index_catalog_reg = rag::register_module_in_catalog(&state, &manifest, &target_node_id).await;
     state
         .logs
         .emit_module_lifecycle(&manifest, &target_node_id, "instal·lat")
@@ -3288,6 +3299,7 @@ async fn handle_install_module(
         Json(json!({
             "installed": installed_rec,
             "workload": workload,
+            "index_catalog": index_catalog_reg,
         })),
     )
         .into_response()
@@ -3336,6 +3348,7 @@ async fn handle_uninstall_module(
     };
     state.sync_hosts_file(&snapshot_dns).await;
     state.sync_connector_for_module(&rec.manifest, false).await;
+    let purged_indices = rag::unregister_and_purge_module_indices(&state, &rec.manifest.id).await;
     state
         .logs
         .log_system(
@@ -3359,6 +3372,7 @@ async fn handle_uninstall_module(
             "namespace": rec.manifest.namespace,
             "resources_removed": removed_resources,
             "removed_dns_records": removed_dns,
+            "purged_indices": purged_indices,
         })),
     )
         .into_response()
@@ -3952,6 +3966,7 @@ async fn approve_node_internal(
     });
     if let Some(ref inst) = planned_install {
         state.sync_connector_for_module(&inst.manifest, true).await;
+        let _ = rag::register_module_in_catalog(state, &inst.manifest, &inst.target_node_id).await;
         state
             .logs
             .emit_module_lifecycle(&inst.manifest, &inst.target_node_id, "desplegat")
@@ -4434,6 +4449,7 @@ async fn shutdown_node_internal(
                 )
             })?;
         state.sync_connector_for_module(&m.manifest, false).await;
+        let purged_indices = rag::unregister_and_purge_module_indices(state, &m.manifest.id).await;
         state
             .logs
             .log_system(
@@ -4452,8 +4468,10 @@ async fn shutdown_node_internal(
             "module_id": m.manifest.id,
             "namespace": m.manifest.namespace,
             "resources_removed": removed_resources,
+            "purged_indices": purged_indices,
         }));
     }
+    let _ = rag::unregister_and_purge_node_indices(state, node_id).await;
 
     let drain_details = state
         .deployer
@@ -5153,6 +5171,20 @@ pub(crate) async fn execute_os_mcp_tool(
                 "list_agent_triggers" => {
                     let items = state.agent_infra.list_triggers().await;
                     Ok(json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&items).unwrap() }] }))
+                }
+                "list_index_catalog" => {
+                    let component_kind = args.get("component_kind").and_then(Value::as_str);
+                    let module_id = args.get("module_id").and_then(Value::as_str);
+                    let q = args.get("q").and_then(Value::as_str);
+                    let res = rag::build_index_catalog(state, component_kind, module_id, q).await;
+                    Ok(json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&res).unwrap() }] }))
+                }
+                "get_index_catalog_entry" => {
+                    let index = args.get("index").and_then(Value::as_str).unwrap_or("");
+                    match rag::get_index_catalog_entry_detail(state, index).await {
+                        Some(res) => Ok(json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&res).unwrap() }] })),
+                        None => Err((-32000, format!("Índex '{index}' no trobat al catàleg"))),
+                    }
                 }
                 "global_search" => {
                     let q = args.get("q").and_then(Value::as_str).unwrap_or("");

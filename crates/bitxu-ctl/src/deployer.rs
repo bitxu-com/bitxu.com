@@ -909,6 +909,7 @@ impl K8sApiDeployer {
                     { "name": "BITXU_LLULL_URL", "value": llull_url },
                     { "name": "BITXU_LLULL_INDEX", "value": llull_index },
                     { "name": "BITXU_SEARCH_INDEX", "value": llull_index },
+                    { "name": "BITXU_MODULE_INDEX", "value": format!("bitxu-{}", manifest.id) },
                     { "name": "BITXU_LLULL_TOKEN", "value": llull_token }
                 ],
                 "ports": [{ "containerPort": primary_port }],

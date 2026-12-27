@@ -209,6 +209,8 @@ pub(crate) struct AgentInfraInner {
     pub(crate) global_index: BTreeMap<String, GlobalIndexDoc>,
     #[serde(default)]
     pub(crate) rag_chunks: BTreeMap<String, crate::rag::RagChunkRecord>,
+    #[serde(default = "crate::rag::default_index_catalog")]
+    pub(crate) index_catalog: BTreeMap<String, crate::rag::IndexCatalogEntry>,
 }
 
 #[derive(Clone)]
@@ -230,8 +232,10 @@ impl Default for AgentInfraState {
             .filter(|s| !s.trim().is_empty())
             .map(|s| Sha256::digest(s.as_bytes()).to_vec())
             .unwrap_or_else(|| Sha256::digest(Uuid::new_v4().as_bytes()).to_vec());
+        let mut inner = AgentInfraInner::default();
+        inner.index_catalog = crate::rag::default_index_catalog();
         Self {
-            inner: Arc::new(RwLock::new(AgentInfraInner::default())),
+            inner: Arc::new(RwLock::new(inner)),
             files_root: Arc::new(RwLock::new(root)),
             share_secret: Arc::new(secret),
         }
@@ -257,7 +261,12 @@ impl AgentInfraState {
     }
 
     pub async fn import_snapshot(&self, val: &Value) -> Result<(), String> {
-        let parsed: AgentInfraInner = serde_json::from_value(val.clone()).map_err(|e| e.to_string())?;
+        let mut parsed: AgentInfraInner = serde_json::from_value(val.clone()).map_err(|e| e.to_string())?;
+        if !parsed.index_catalog.contains_key(crate::rag::DEFAULT_SEARCH_INDEX) {
+            for (k, v) in crate::rag::default_index_catalog() {
+                parsed.index_catalog.entry(k).or_insert(v);
+            }
+        }
         *self.inner.write().await = parsed;
         Ok(())
     }

@@ -650,3 +650,294 @@ async fn hybrid_llull_and_bolt_rag_unified_index_isolation_e2e() {
 
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[tokio::test]
+async fn index_catalog_lifecycle_mcp_query_and_auto_purge_e2e() {
+    use axum::{
+        extract::{Path as AxPath, Query},
+        routing::{get, post},
+        Json, Router,
+    };
+    use bitxu_ai::agent::AgentConnector;
+    use std::collections::BTreeMap;
+    use std::sync::Mutex;
+
+    type Store = Arc<Mutex<BTreeMap<String, BTreeMap<String, Value>>>>;
+    let store_llull: Store = Arc::new(Mutex::new(BTreeMap::new()));
+    let st_idx = store_llull.clone();
+    let st_list = store_llull.clone();
+    let st_srch = store_llull.clone();
+    let mock_llull = Router::new()
+        .route(
+            "/v1/indices",
+            get(move || {
+                let st = st_list.clone();
+                async move {
+                    let g = st.lock().unwrap();
+                    let mut indices = serde_json::Map::new();
+                    for (k, v) in g.iter() {
+                        indices.insert(k.clone(), json!({ "docs": v.len(), "loaded": true }));
+                    }
+                    Json(json!({ "indices": indices, "default_index": "bitxu-global" }))
+                }
+            }),
+        )
+        .route(
+            "/v1/{index}/index",
+            post(move |AxPath(index): AxPath<String>, Json(body): Json<Value>| {
+                let st = st_idx.clone();
+                async move {
+                    let id = body["id"].as_str().unwrap_or_default().to_string();
+                    let mut g = st.lock().unwrap();
+                    let idx = g.entry(index).or_default();
+                    if body["action"] == "DELETE" {
+                        idx.remove(&id);
+                    } else {
+                        idx.insert(id, body["fields"].clone());
+                    }
+                    Json(json!({ "status": "ok" }))
+                }
+            }),
+        )
+        .route(
+            "/v1/{index}/search",
+            get(
+                move |AxPath(index): AxPath<String>, Query(q): Query<BTreeMap<String, String>>| {
+                    let st = st_srch.clone();
+                    async move {
+                        let needle = q.get("q").cloned().unwrap_or_default().to_lowercase();
+                        let g = st.lock().unwrap();
+                        let hits: Vec<Value> = g
+                            .get(&index)
+                            .map(|docs| {
+                                docs.iter()
+                                    .filter(|(_, f)| {
+                                        let hay = format!("{} {}", f["title"], f["content"]).to_lowercase();
+                                        needle.is_empty() || hay.contains(&needle)
+                                    })
+                                    .map(|(id, f)| json!({ "id": id, "score": 1.0, "fields": f }))
+                                    .collect()
+                            })
+                            .unwrap_or_default();
+                        Json(json!({ "index": index, "total_hits": hits.len(), "hits": hits }))
+                    }
+                },
+            ),
+        );
+    let ll_l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let ll_addr = ll_l.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(ll_l, mock_llull).await.unwrap() });
+
+    let tmp = std::env::temp_dir().join(format!("bitxu-catalog-e2e-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&tmp);
+    let store = Arc::new(BitxuStore::in_memory(Some(&tmp.join("state"))).unwrap());
+    let state = ControllerAppState::new("ctrl-cat", "cat.bitxu.home", None)
+        .with_store(store)
+        .await
+        .unwrap();
+    state
+        .ai
+        .agent
+        .import_connectors(vec![AgentConnector {
+            id: "llull_search".into(),
+            kind: "search_engine".into(),
+            status: "paired".into(),
+            endpoint: format!("http://{ll_addr}"),
+            auth_token: Some("llull-secret".into()),
+        }])
+        .await;
+
+    let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = l.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(l, build_router(state)).await.unwrap() });
+    let base = format!("http://{addr}");
+    let http = reqwest::Client::new();
+
+    // 0. Provision base controller node so hardware gate accepts module installation
+    http.post(format!("{base}/api/pairing/wifi"))
+        .json(&json!({
+            "ssid": "CasaBitxu",
+            "password": "secret-password",
+            "controller_inventory": {
+                "node_id": "ctrl-cat-node",
+                "hostname": "ctrl-cat-node",
+                "role": "controller",
+                "arch": "arm64",
+                "cpu_cores": 8.0,
+                "ram_mb": 8192,
+                "disk_gb": 200.0,
+                "accelerators": []
+            }
+        }))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap();
+
+    // 1. Install module -> automatically registers bitxu-s3 in index catalog & bitxu-catalog meta-index
+    let s3_manifest = json!({
+        "schema_version": "1.2",
+        "id": "s3",
+        "name": "Bitxu S3 Vault",
+        "description": "Magatzem S3 plugable i discs USB",
+        "version": "1.3.0",
+        "vendor": "Bitxu Labs",
+        "namespace": "mod-s3",
+        "github_repo": "bitxu-com/bitxu-mod-s3",
+        "repo_url": "https://example.com/s3",
+        "changelog_url": "https://example.com/s3/CHANGELOG.md",
+        "hardware_requirements": { "min_cpu_cores": 0.5, "min_ram_mb": 256, "min_disk_gb": 5.0, "supported_arches": ["arm64", "amd64"], "placement": "cluster_pool" },
+        "chart": { "reference": "ghcr.io/bitxu-com/bitxu-mod-s3:1.3.0", "sha256": "6666666666666666666666666666666666666666666666666666666666666666" },
+        "dns_routes": [{ "subdomain": "s3", "service_name": "bitxu-s3", "port": 9000, "tls": true }],
+        "setup_wizard": { "enabled": false, "path": "/setup", "ready_probe": "/healthz", "completion_endpoint": "/api/modules/s3/onboarding/complete" },
+        "identity": { "needs_sso": false },
+        "storage": { "volumes": [] },
+        "provides_mcp": false,
+        "category": "files"
+    });
+    let inst_resp = http
+        .post(format!("{base}/api/modules/install"))
+        .json(&json!({ "manifest": s3_manifest }))
+        .send()
+        .await
+        .unwrap();
+    let inst_status = inst_resp.status();
+    let inst_json: Value = inst_resp.json().await.unwrap();
+    assert_eq!(inst_status, StatusCode::CREATED, "install failed: {inst_json}");
+    assert_eq!(inst_json["index_catalog"]["entry"]["index"], "bitxu-s3");
+
+    // 2. Push an extra document into bitxu-s3
+    let p: Value = http
+        .post(format!("{base}/api/search/index"))
+        .json(&json!({
+            "index": "bitxu-s3",
+            "id": "s3:docs/plaques.txt",
+            "title": "plaques.txt",
+            "content": "Instal·lació plaques solars 6kW casa Girona",
+            "module_id": "s3"
+        }))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(p["index"], "bitxu-s3");
+
+    // 3. Query catalog via REST & read-only MCP tools
+    let cat: Value = http
+        .get(format!("{base}/api/search/catalog"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let idx_list = cat["indices"].as_array().unwrap();
+    assert!(idx_list.iter().any(|e| e["index"] == "bitxu-global"));
+    let s3_row = idx_list.iter().find(|e| e["index"] == "bitxu-s3").unwrap();
+    assert_eq!(s3_row["component_kind"], "module");
+    assert_eq!(s3_row["documents_indexed"], 2);
+    assert_eq!(s3_row["llull_docs"], 2);
+    assert_eq!(s3_row["rag_docs"], 2);
+    assert!(s3_row["total_bytes"].as_u64().unwrap() > 0);
+
+    let mcp_tools: Value = http
+        .post(format!("{base}/mcp"))
+        .json(&json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let tool_names: Vec<&str> = mcp_tools["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|t| t["name"].as_str())
+        .collect();
+    assert!(tool_names.contains(&"list_index_catalog"));
+    assert!(tool_names.contains(&"get_index_catalog_entry"));
+    assert!(!tool_names.iter().any(|n| n.contains("register_index") || n.contains("delete_index")));
+
+    let mcp_cat: Value = http
+        .post(format!("{base}/mcp"))
+        .json(&json!({
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "tools/call",
+            "params": { "name": "get_index_catalog_entry", "arguments": { "index": "bitxu-s3" } }
+        }))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let entry_txt = mcp_cat["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(entry_txt.contains("Bitxu S3 Vault") && entry_txt.contains("s3:docs/plaques.txt"));
+
+    // Meta-index bitxu-catalog is searchable via the unified pipeline
+    let meta_srch: Value = http
+        .get(format!("{base}/api/search?index=bitxu-catalog&mode=hybrid&q=S3"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert!(meta_srch["hits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|h| h["id"] == "catalog:bitxu-s3"));
+
+    // 4. Uninstall module -> auto-unregisters AND purges Llull + RAG + catalog entry
+    let uninst: Value = http
+        .delete(format!("{base}/api/modules/s3"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(uninst["uninstalled"], true);
+    let purged = uninst["purged_indices"].as_array().unwrap();
+    assert_eq!(purged[0]["index"], "bitxu-s3");
+    assert!(purged[0]["purged_docs"].as_u64().unwrap() >= 2);
+    assert!(purged[0]["purged_rag_chunks"].as_u64().unwrap() >= 2);
+
+    let cat_after: Value = http
+        .get(format!("{base}/api/search/catalog"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert!(!cat_after["indices"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|e| e["index"] == "bitxu-s3"));
+    assert!(cat_after["indices"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|e| e["index"] == "bitxu-global"));
+
+    let after_srch: Value = http
+        .get(format!("{base}/api/search?index=bitxu-s3&mode=hybrid&q=plaques"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(after_srch["total_hits"], 0);
+    assert!(store_llull.lock().unwrap()["bitxu-s3"].is_empty());
+
+    let _ = fs::remove_dir_all(&tmp);
+}

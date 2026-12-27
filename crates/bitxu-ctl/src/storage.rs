@@ -319,6 +319,21 @@ impl PostgresBackend {
                 );
                 CREATE INDEX IF NOT EXISTS rag_chunks_index_doc ON bitxu_core.rag_chunks (index_name, doc_id);
                 CREATE INDEX IF NOT EXISTS rag_chunks_index_scope ON bitxu_core.rag_chunks (index_name, scope, module_id);
+
+                CREATE TABLE IF NOT EXISTS bitxu_core.index_catalog (
+                    index_name TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    description TEXT NOT NULL,
+                    component_kind TEXT NOT NULL,
+                    component_id TEXT NOT NULL,
+                    module_id TEXT,
+                    node_id TEXT,
+                    scope TEXT NOT NULL,
+                    pipeline TEXT NOT NULL,
+                    auto_managed BOOLEAN NOT NULL DEFAULT TRUE,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
                 ",
             )
             .await
