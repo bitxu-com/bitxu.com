@@ -18,6 +18,8 @@ aes-gcm.workspace = true
 rand.workspace = true
 hmac.workspace = true
 reqwest.workspace = true
+fips203.workspace = true
+fips204.workspace = true
 
 [dev-dependencies]
 tower.workspace = true

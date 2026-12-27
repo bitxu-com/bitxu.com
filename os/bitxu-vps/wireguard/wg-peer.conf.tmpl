@@ -1,5 +1,7 @@
-# Plantilla WireGuard per federar una instància Casa amb un VPS o *.is.bitxu.com
+# Plantilla WireGuard + Post-Quantum (NIST FIPS 203 ML-KEM-1024 + FIPS 204 ML-DSA-87)
+# per federar una instància Casa amb un VPS o *.is.bitxu.com
 # sense obrir cap port al router domèstic (PersistentKeepalive sortint).
+# El camp PresharedKey es rota automàticament cada 120s via handshake ML-KEM-1024.
 [Interface]
 PrivateKey = ${LOCAL_WG_PRIVATE_KEY}
 Address = ${LOCAL_TUNNEL_CIDR}
@@ -7,6 +9,7 @@ ListenPort = 51820
 
 [Peer]
 PublicKey = ${PEER_WG_PUBLIC_KEY}
+PresharedKey = ${PQ_MLKEM1024_PRESHARED_KEY}
 Endpoint = ${PEER_PUBLIC_ENDPOINT}:51820
 AllowedIPs = ${PEER_TUNNEL_SUBNET}
 PersistentKeepalive = 25

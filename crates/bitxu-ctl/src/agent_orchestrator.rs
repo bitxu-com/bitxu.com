@@ -426,6 +426,16 @@ pub(crate) fn os_core_mcp_tool_defs() -> Vec<Value> {
             }
         }),
         json!({
+            "name": "pqc_security_status",
+            "description": "Mostra l'estat criptogràfic post-quàntic (NIST FIPS 203 ML-KEM-1024 + FIPS 204 ML-DSA-87), l'empremta SHA-256 pública i la política Zero-Port.",
+            "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
+        }),
+        json!({
+            "name": "list_pqc_tunnels",
+            "description": "Llista els túnels sortints post-quàntics actius cap a VPS/tenants (<tenant>.is.bitxu.com) amb època de rotació PSK i zero ports oberts locals.",
+            "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
+        }),
+        json!({
             "name": "global_search",
             "description": "Cerca a l'índex general Llull (bitxu-global) del Controlador tots els fitxers, correus i memòries indexats.",
             "inputSchema": {
@@ -1158,6 +1168,14 @@ pub(crate) async fn run_agent_instruction_internal(
                 true
             } else if (low.contains("emmagatzematge") || low.contains("disc") || low.contains("proveïdor") || low.split(|c: char| !c.is_alphanumeric()).any(|w| w == "s3"))
                 && t_low == "list_storage_providers"
+            {
+                true
+            } else if (low.contains("quàntic") || low.contains("quantic") || low.contains("pqc"))
+                && t_low == "pqc_security_status"
+            {
+                true
+            } else if (low.contains("túnel") || low.contains("tunel") || low.contains("wireguard"))
+                && t_low == "list_pqc_tunnels"
             {
                 true
             } else if (low.split(|c: char| !c.is_alphanumeric()).any(|w| w == "rag")

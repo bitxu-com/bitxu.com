@@ -132,6 +132,8 @@ pub struct MeshClusterPeerView {
     pub status: String,
     pub last_synced_at: Option<DateTime<Utc>>,
     pub last_error: Option<String>,
+    pub pqc_enabled: bool,
+    pub pqc_suite: String,
     pub wg_peer_config_preview: String,
     pub created_at: DateTime<Utc>,
 }
@@ -145,7 +147,7 @@ impl From<&MeshClusterPeer> for MeshClusterPeerView {
             .as_deref()
             .unwrap_or("<PEER_WIREGUARD_PUBLIC_KEY>");
         let wg_preview = format!(
-            "[Peer]\n# {} ({})\nPublicKey = {pubkey}\nEndpoint = {wg_ep}\nAllowedIPs = 10.66.0.0/24\nPersistentKeepalive = 25",
+            "[Peer]\n# {} ({})\n# Post-Quantum PSK: ML-KEM-1024 + ML-DSA-87 (NIST FIPS 203/204 Level 5)\nPublicKey = {pubkey}\nPresharedKey = <PQ-ML-KEM-1024-ROTATED-120S>\nEndpoint = {wg_ep}\nAllowedIPs = 10.66.0.0/24\nPersistentKeepalive = 25",
             p.label, p.location
         );
         Self {
@@ -166,6 +168,8 @@ impl From<&MeshClusterPeer> for MeshClusterPeerView {
             status: p.status.clone(),
             last_synced_at: p.last_synced_at,
             last_error: p.last_error.clone(),
+            pqc_enabled: true,
+            pqc_suite: bitxu_sync::pqc::PQC_SUITE_NAME.into(),
             wg_peer_config_preview: wg_preview,
             created_at: p.created_at,
         }

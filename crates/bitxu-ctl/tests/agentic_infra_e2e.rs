@@ -1224,3 +1224,212 @@ async fn storage_hierarchy_generic_vs_advanced_s3_override_and_immich_policy_e2e
 
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[tokio::test]
+async fn post_quantum_zero_port_tenant_tunnel_handshake_rotation_and_killswitch_e2e() {
+    use bitxu_core::sync::DeploymentProfile;
+    use bitxu_ctl::deployer::SimulatedDeployer;
+    use bitxu_ctl::identity::SimulatedDirectory;
+
+    let home_state = ControllerAppState::with_profile(
+        "home-casa",
+        DeploymentProfile::Home,
+        "casa.bitxu.local",
+        None,
+        Arc::new(SimulatedDeployer::default()),
+        Arc::new(SimulatedDirectory::default()),
+    );
+    let vps_state = ControllerAppState::with_profile(
+        "vps-is-bitxu",
+        DeploymentProfile::Vps,
+        "is.bitxu.com",
+        None,
+        Arc::new(SimulatedDeployer::default()),
+        Arc::new(SimulatedDirectory::default()),
+    );
+
+    let hl = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let haddr = hl.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(hl, build_router(home_state)).await.unwrap() });
+    let hbase = format!("http://{haddr}");
+
+    let vl = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let vaddr = vl.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(vl, build_router(vps_state)).await.unwrap() });
+    let vbase = format!("http://{vaddr}");
+
+    let http = reqwest::Client::new();
+
+    // 1. Both controllers expose NIST FIPS 203/204 Level 5 PQC identities
+    let hs: Value = http
+        .get(format!("{hbase}/api/security/pqc/status"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let vs: Value = http
+        .get(format!("{vbase}/api/security/pqc/status"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(hs["kem_algorithm"], "ML-KEM-1024");
+    assert_eq!(hs["sig_algorithm"], "ML-DSA-87");
+    assert_eq!(hs["nist_level"], 5);
+    assert_eq!(hs["classical_pk_required"], false);
+    assert_eq!(vs["kem_algorithm"], "ML-KEM-1024");
+    assert_ne!(
+        hs["public_bundle"]["fingerprint_sha256"],
+        vs["public_bundle"]["fingerprint_sha256"]
+    );
+
+    // 2. Live outbound zero-port ML-KEM-1024 + ML-DSA-87 handshake Home -> VPS
+    let conn_resp = http
+        .post(format!("{hbase}/api/security/tunnels/connect"))
+        .json(&json!({
+            "tenant_fqdn": "casa.is.bitxu.com",
+            "vps_endpoint": "relay.is.bitxu.com:51820",
+            "peer_control_url": vbase,
+            "exposed_apps": ["immich"]
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(conn_resp.status(), StatusCode::CREATED);
+    let conn: Value = conn_resp.json().await.unwrap();
+    let tun1 = &conn["tunnel"];
+    let tun_id = tun1["tunnel_id"].as_str().unwrap().to_string();
+    assert_eq!(tun1["open_local_ports"], 0);
+    assert_eq!(tun1["lan_access_blocked"], true);
+    assert_eq!(tun1["epoch"], 1);
+    assert_eq!(tun1["kem_algorithm"], "ML-KEM-1024");
+    assert_eq!(tun1["sig_algorithm"], "ML-DSA-87");
+    let fp1 = tun1["session_fingerprint"].as_str().unwrap().to_string();
+
+    // VPS responder derived the exact same post-quantum session fingerprint
+    let vtuns: Value = http
+        .get(format!("{vbase}/api/security/tunnels"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let vt1 = vtuns["tunnels"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["tunnel_id"] == tun_id)
+        .expect("VPS responder tunnel missing");
+    assert_eq!(vt1["session_fingerprint"], fp1);
+    assert_eq!(vt1["role"], "responder_vps");
+    assert_eq!(vt1["epoch"], 1);
+
+    // 3. Forward-secret rotation produces epoch 2 and a brand new matching PSK fingerprint
+    let rot: Value = http
+        .post(format!("{hbase}/api/security/tunnels/{tun_id}/rotate"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(rot["rotated"], true);
+    assert_eq!(rot["tunnel"]["epoch"], 2);
+    let fp2 = rot["tunnel"]["session_fingerprint"].as_str().unwrap().to_string();
+    assert_ne!(fp1, fp2);
+
+    let vtuns2: Value = http
+        .get(format!("{vbase}/api/security/tunnels"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(vtuns2["tunnels"][0]["epoch"], 2);
+    assert_eq!(vtuns2["tunnels"][0]["session_fingerprint"], fp2);
+
+    // 4. Tampered handshake is rejected by ML-DSA-87 verification
+    let bad_resp = http
+        .post(format!("{vbase}/api/security/pqc/handshake/accept"))
+        .json(&json!({
+            "handshake_id": "pqh-forged",
+            "initiator_id": "home-evil",
+            "responder_id": "vps-is-bitxu",
+            "tenant_fqdn": "casa.is.bitxu.com",
+            "epoch": 3,
+            "nonce_b64": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+            "initiator_kem_ct_b64": "AAAA",
+            "initiator_bundle": hs["public_bundle"],
+            "signature_b64": "AAAA"
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(bad_resp.status(), StatusCode::UNAUTHORIZED);
+
+    // 5. Read-only MCP tools expose PQC status & tunnels
+    let mcp_pqc: Value = http
+        .post(format!("{hbase}/mcp"))
+        .json(&json!({
+            "jsonrpc": "2.0",
+            "id": 20,
+            "method": "tools/call",
+            "params": { "name": "pqc_security_status", "arguments": {} }
+        }))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let pqc_txt = mcp_pqc["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(pqc_txt.contains("ML-KEM-1024"));
+    assert!(pqc_txt.contains("ML-DSA-87"));
+
+    let mcp_tuns: Value = http
+        .post(format!("{hbase}/mcp"))
+        .json(&json!({
+            "jsonrpc": "2.0",
+            "id": 21,
+            "method": "tools/call",
+            "params": { "name": "list_pqc_tunnels", "arguments": {} }
+        }))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert!(mcp_tuns["result"]["content"][0]["text"]
+        .as_str()
+        .unwrap()
+        .contains("casa.is.bitxu.com"));
+
+    // 6. Instant kill-switch revokes tunnel and zeroizes local PQ keys
+    let rev: Value = http
+        .delete(format!("{hbase}/api/security/tunnels/{tun_id}"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(rev["revoked"], true);
+    assert_eq!(rev["pq_keys_zeroized"], true);
+
+    let htuns_after: Value = http
+        .get(format!("{hbase}/api/security/tunnels"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert!(htuns_after["tunnels"].as_array().unwrap().is_empty());
+}

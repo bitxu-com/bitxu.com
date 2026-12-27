@@ -734,6 +734,59 @@ export interface ResolvedModuleStorage {
   resolved_at: string;
 }
 
+export interface PqcPublicBundle {
+  instance_id: string;
+  algorithm_suite: string;
+  kem_algorithm: string;
+  sig_algorithm: string;
+  nist_level: number;
+  classical_pk_required: boolean;
+  kem_ek_b64: string;
+  sign_pk_b64: string;
+  fingerprint_sha256: string;
+  created_at: string;
+}
+
+export interface PqcSecurityStatusResponse {
+  pqc_enabled: boolean;
+  algorithm_suite: string;
+  kem_algorithm: string;
+  sig_algorithm: string;
+  nist_level: number;
+  classical_pk_required: boolean;
+  edge_tls_curve: string;
+  psk_rotation_secs: number;
+  zero_open_local_ports: boolean;
+  active_tunnels: number;
+  public_bundle: PqcPublicBundle;
+}
+
+export interface TenantTunnelRecord {
+  tunnel_id: string;
+  tenant_fqdn: string;
+  vps_endpoint: string;
+  peer_control_url?: string | null;
+  role: string;
+  tunnel_ip: string;
+  open_local_ports: number;
+  lan_access_blocked: boolean;
+  exposed_apps: string[];
+  crypto_suite: string;
+  kem_algorithm: string;
+  sig_algorithm: string;
+  nist_level: number;
+  epoch: number;
+  psk_rotation_secs: number;
+  local_fingerprint: string;
+  peer_fingerprint: string;
+  session_fingerprint: string;
+  status: string;
+  wg_config_preview: string;
+  traefik_route_preview: string;
+  created_at: string;
+  last_rotated_at: string;
+}
+
 export interface AgentDiagnoseResponse {
   status: string;
   summary: string;
@@ -1428,6 +1481,42 @@ export class BitxuControllerClient {
   ): Promise<{ rebound: boolean; storage_binding: ResolvedModuleStorage }> {
     return this.call(`/api/storage/modules/${encodeURIComponent(moduleId)}/rebind`, {
       method: 'POST',
+    });
+  }
+
+  getPqcSecurityStatus(): Promise<PqcSecurityStatusResponse> {
+    return this.call('/api/security/pqc/status');
+  }
+
+  listPqcTunnels(): Promise<{
+    pqc_suite: string;
+    zero_open_local_ports: boolean;
+    tunnels: TenantTunnelRecord[];
+  }> {
+    return this.call('/api/security/tunnels');
+  }
+
+  connectPqcTunnel(body: {
+    tenant_fqdn: string;
+    vps_endpoint?: string;
+    peer_control_url?: string;
+    exposed_apps?: string[];
+  }): Promise<{ tunnel: TenantTunnelRecord }> {
+    return this.call('/api/security/tunnels/connect', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  }
+
+  rotatePqcTunnel(tunnelId: string): Promise<{ rotated: boolean; tunnel: TenantTunnelRecord }> {
+    return this.call(`/api/security/tunnels/${encodeURIComponent(tunnelId)}/rotate`, {
+      method: 'POST',
+    });
+  }
+
+  revokePqcTunnel(tunnelId: string): Promise<{ revoked: boolean; pq_keys_zeroized: boolean }> {
+    return this.call(`/api/security/tunnels/${encodeURIComponent(tunnelId)}`, {
+      method: 'DELETE',
     });
   }
 

@@ -7,6 +7,7 @@ pub mod deployer;
 pub mod identity;
 pub mod marketplace;
 pub mod observability;
+pub mod pqc_tunnel;
 pub mod rag;
 pub mod storage;
 pub mod storage_resolver;
@@ -180,6 +181,7 @@ pub struct ControllerAppState {
     pub backups: Arc<backup::BackupManager>,
     pub ai: AiState,
     pub agent_infra: agent_infra::AgentInfraState,
+    pub pqc_tunnels: Arc<pqc_tunnel::PqcTunnelManager>,
     pub sync: SyncState,
     pub store: Option<Arc<BitxuStore>>,
     pub state_dir: Option<PathBuf>,
@@ -331,6 +333,7 @@ impl ControllerAppState {
             backups: Arc::new(backup::BackupManager::from_env()),
             ai,
             agent_infra: agent_infra::AgentInfraState::default(),
+            pqc_tunnels: Arc::new(pqc_tunnel::PqcTunnelManager::load_or_generate(&instance_id, None)),
             sync: SyncState::new(instance_id, profile),
             store: None,
             state_dir: None,
@@ -1019,6 +1022,24 @@ pub fn build_router(state: ControllerAppState) -> Router {
             "/api/storage/modules/{id}/rebind",
             post(storage_resolver::handle_rebind_module_storage),
         )
+        .route("/api/security/pqc/status", get(pqc_tunnel::handle_pqc_status))
+        .route(
+            "/api/security/pqc/handshake/accept",
+            post(pqc_tunnel::handle_pqc_handshake_accept),
+        )
+        .route("/api/security/tunnels", get(pqc_tunnel::handle_list_pqc_tunnels))
+        .route(
+            "/api/security/tunnels/connect",
+            post(pqc_tunnel::handle_connect_pqc_tunnel),
+        )
+        .route(
+            "/api/security/tunnels/{id}/rotate",
+            post(pqc_tunnel::handle_rotate_pqc_tunnel),
+        )
+        .route(
+            "/api/security/tunnels/{id}",
+            delete(pqc_tunnel::handle_revoke_pqc_tunnel),
+        )
         .route("/api/setup/status", get(handle_setup_status))
         .route("/api/setup/complete", post(handle_setup_complete))
         .route("/api/cluster/status", get(handle_cluster_status))
@@ -1672,6 +1693,8 @@ fn is_mesh_token_allowed_path(path: &str) -> bool {
                 | "/api/rag/status"
                 | "/api/storage/providers"
                 | "/api/storage/bindings"
+                | "/api/security/pqc/status"
+                | "/api/security/pqc/handshake/accept"
                 | "/mcp"
         )
 }
@@ -5221,6 +5244,19 @@ pub(crate) async fn execute_os_mcp_tool(
                 "list_storage_providers" => {
                     storage_resolver::ensure_live_s3_targets_synced(state).await;
                     let res = storage_resolver::build_providers_payload(state).await;
+                    Ok(json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&res).unwrap() }] }))
+                }
+                "pqc_security_status" => {
+                    let res = state.pqc_tunnels.status_json().await;
+                    Ok(json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&res).unwrap() }] }))
+                }
+                "list_pqc_tunnels" => {
+                    let tunnels = state.pqc_tunnels.list_tunnels().await;
+                    let res = json!({
+                        "zero_open_local_ports": true,
+                        "pqc_suite": bitxu_sync::pqc::PQC_SUITE_NAME,
+                        "tunnels": tunnels,
+                    });
                     Ok(json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&res).unwrap() }] }))
                 }
                 "resolve_module_storage" => {

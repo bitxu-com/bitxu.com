@@ -177,7 +177,7 @@ async fn end_to_end_onboarding_hardware_gate_dns_mcp_and_wifi_recovery() {
         .json()
         .await
         .unwrap();
-    assert_eq!(mcp_list["result"]["tools"].as_array().unwrap().len(), 45);
+    assert_eq!(mcp_list["result"]["tools"].as_array().unwrap().len(), 47);
 
     let mcp_call: Value = client
         .post(format!("{ctl_url}/mcp"))

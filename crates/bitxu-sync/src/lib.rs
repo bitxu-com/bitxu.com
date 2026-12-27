@@ -1,4 +1,5 @@
 pub mod oauth;
+pub mod pqc;
 
 use aes_gcm::{
     aead::{Aead, KeyInit},
