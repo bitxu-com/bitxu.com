@@ -180,6 +180,21 @@ pub struct AgentFileEntry {
     pub modified_at: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GlobalIndexDoc {
+    pub id: String,
+    pub title: String,
+    pub content: String,
+    pub module_id: String,
+    pub kind: String,
+    pub scope: String,
+    #[serde(default)]
+    pub zone: String,
+    #[serde(default)]
+    pub path: String,
+    pub updated_at: DateTime<Utc>,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 struct AgentInfraInner {
     approvals: Vec<AgentApprovalRecord>,
@@ -188,6 +203,8 @@ struct AgentInfraInner {
     memory: Vec<AgentMemoryEntry>,
     triggers: BTreeMap<String, AgentTriggerRule>,
     events: Vec<AgentEventRecord>,
+    #[serde(default)]
+    global_index: BTreeMap<String, GlobalIndexDoc>,
 }
 
 #[derive(Clone)]
@@ -790,6 +807,26 @@ pub async fn fs_write_file_internal(
         }
     }
 
+    // Auto-push ALL zones (/inbox, /scratch, /shared) to the server's general Llull index (bitxu-global)
+    let index_content = std::str::from_utf8(content_bytes)
+        .map(|s| s.chars().take(8000).collect::<String>())
+        .unwrap_or_else(|_| format!("Fitxer binari {} ({} B)", mime, entry.size_bytes));
+    let _ = index_global_doc_internal(
+        state,
+        GlobalIndexDoc {
+            id: format!("file:{}", entry.key),
+            title: rel_str.clone(),
+            content: index_content,
+            module_id: "s3".into(),
+            kind: "file".into(),
+            scope: scope_clean.clone(),
+            zone: zone_clean.into(),
+            path: rel_str.clone(),
+            updated_at: Utc::now(),
+        },
+    )
+    .await;
+
     Ok((backend, entry))
 }
 
@@ -906,6 +943,7 @@ pub async fn fs_delete_file_internal(
             .await
         {
             if resp.status().is_success() {
+                let _ = delete_global_doc_internal(state, &format!("file:{scope_clean}/{zone_clean}/{rel_str}")).await;
                 return Ok("rack_s3".into());
             }
         }
@@ -917,6 +955,7 @@ pub async fn fs_delete_file_internal(
         return Err(format!("Fitxer no trobat: {scope_clean}/{zone_clean}/{rel_str}"));
     }
     fs::remove_file(target).map_err(|e| e.to_string())?;
+    let _ = delete_global_doc_internal(state, &format!("file:{scope_clean}/{zone_clean}/{rel_str}")).await;
     Ok("local_sovereign".into())
 }
 
@@ -1637,6 +1676,21 @@ pub(crate) async fn handle_create_memory(
             body.source_ref,
         )
         .await;
+    let _ = index_global_doc_internal(
+        &state,
+        GlobalIndexDoc {
+            id: format!("mem:{}", entry.id),
+            title: entry.title.clone(),
+            content: entry.content.clone(),
+            module_id: "memory".into(),
+            kind: entry.kind.clone(),
+            scope: entry.scope.clone(),
+            zone: String::new(),
+            path: entry.source_ref.clone().unwrap_or_default(),
+            updated_at: Utc::now(),
+        },
+    )
+    .await;
     (StatusCode::CREATED, Json(json!({ "entry": entry }))).into_response()
 }
 
@@ -1843,4 +1897,332 @@ pub(crate) async fn handle_emit_event(
 #[allow(dead_code)]
 pub fn is_mail_module(m: &BitxuModuleManifest) -> bool {
     m.id == "stalwart-mail"
+}
+
+// ---------- Global Server Llull Search Index (`bitxu-global`) ----------
+
+pub async fn resolve_llull_target(
+    state: &ControllerAppState,
+) -> Option<(String, String, Option<String>)> {
+    let default_index = std::env::var("BITXU_LLULL_INDEX")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "bitxu-global".into());
+    let env_token = std::env::var("BITXU_LLULL_TOKEN")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+
+    if let Ok(env_url) = std::env::var("BITXU_LLULL_URL") {
+        let trimmed = env_url.trim().trim_end_matches('/');
+        if !trimmed.is_empty() {
+            return Some((trimmed.to_string(), default_index, env_token));
+        }
+    }
+
+    let conns = state.ai.agent.export_connectors().await;
+    conns
+        .into_iter()
+        .find(|c| c.id == "llull_search" && (c.status == "paired" || c.status == "active"))
+        .map(|c| {
+            let base = c.endpoint.trim().trim_end_matches('/').to_string();
+            let tok = env_token.or(c.auth_token);
+            (base, default_index, tok)
+        })
+}
+
+fn url_encode_param(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for b in input.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(b as char),
+            b' ' => out.push('+'),
+            other => out.push_str(&format!("%{other:02X}")),
+        }
+    }
+    out
+}
+
+pub async fn index_global_doc_internal(
+    state: &ControllerAppState,
+    doc: GlobalIndexDoc,
+) -> Value {
+    let doc_id = doc.id.clone();
+    {
+        let mut g = state.agent_infra.inner.write().await;
+        g.global_index.insert(doc_id.clone(), doc.clone());
+    }
+    let mut pushed_to_llull = false;
+    let mut index_name = "bitxu-global".to_string();
+    let mut llull_error: Option<String> = None;
+
+    if let Some((base, idx, tok)) = resolve_llull_target(state).await {
+        index_name = idx.clone();
+        let url = format!("{base}/v1/{idx}/index");
+        let payload = json!({
+            "id": doc.id,
+            "action": "INDEX",
+            "fields": {
+                "title": doc.title,
+                "content": doc.content,
+                "module_id": doc.module_id,
+                "kind": doc.kind,
+                "scope": doc.scope,
+                "zone": doc.zone,
+                "path": doc.path,
+            }
+        });
+        let mut req = state.http_client.post(&url).json(&payload);
+        if let Some(t) = tok {
+            req = req.bearer_auth(t);
+        }
+        match req.send().await {
+            Ok(resp) if resp.status().is_success() => pushed_to_llull = true,
+            Ok(resp) => llull_error = Some(format!("HTTP {}", resp.status())),
+            Err(e) => llull_error = Some(e.to_string()),
+        }
+    }
+
+    json!({
+        "ok": true,
+        "id": doc_id,
+        "action": "INDEX",
+        "index": index_name,
+        "pushed_to_llull": pushed_to_llull,
+        "llull_error": llull_error,
+    })
+}
+
+pub async fn delete_global_doc_internal(state: &ControllerAppState, doc_id: &str) -> Value {
+    {
+        state.agent_infra.inner.write().await.global_index.remove(doc_id);
+    }
+    let mut pushed_to_llull = false;
+    let mut index_name = "bitxu-global".to_string();
+    if let Some((base, idx, tok)) = resolve_llull_target(state).await {
+        index_name = idx.clone();
+        let url = format!("{base}/v1/{idx}/index");
+        let mut req = state
+            .http_client
+            .post(&url)
+            .json(&json!({ "id": doc_id, "action": "DELETE" }));
+        if let Some(t) = tok {
+            req = req.bearer_auth(t);
+        }
+        if let Ok(resp) = req.send().await {
+            pushed_to_llull = resp.status().is_success();
+        }
+    }
+    json!({
+        "ok": true,
+        "id": doc_id,
+        "action": "DELETE",
+        "index": index_name,
+        "pushed_to_llull": pushed_to_llull,
+    })
+}
+
+pub async fn search_global_index_internal(
+    state: &ControllerAppState,
+    query: &str,
+    scope: Option<&str>,
+    module_id: Option<&str>,
+    limit: usize,
+) -> Value {
+    let q_trim = query.trim();
+    let max_hits = limit.clamp(1, 50);
+    let scope_norm = scope.filter(|s| !s.trim().is_empty()).map(sanitize_scope);
+    let mod_norm = module_id.filter(|s| !s.trim().is_empty()).map(|s| s.trim().to_ascii_lowercase());
+
+    if let Some((base, idx, tok)) = resolve_llull_target(state).await {
+        let url = format!(
+            "{base}/v1/{idx}/search?q={}&fuzzy=true&hits_per_page={max_hits}",
+            url_encode_param(q_trim)
+        );
+        let mut req = state.http_client.get(&url);
+        if let Some(t) = tok {
+            req = req.bearer_auth(t);
+        }
+        if let Ok(resp) = req.send().await {
+            if resp.status().is_success() {
+                if let Ok(val) = resp.json::<Value>().await {
+                    let hits: Vec<Value> = val
+                        .get("hits")
+                        .and_then(Value::as_array)
+                        .cloned()
+                        .unwrap_or_default()
+                        .into_iter()
+                        .filter(|h| {
+                            let ok_scope = scope_norm.as_deref().is_none_or(|sc| {
+                                h.pointer("/fields/scope").and_then(Value::as_str) == Some(sc)
+                            });
+                            let ok_mod = mod_norm.as_deref().is_none_or(|md| {
+                                h.pointer("/fields/module_id")
+                                    .and_then(Value::as_str)
+                                    .is_some_and(|m| m.eq_ignore_ascii_case(md))
+                            });
+                            ok_scope && ok_mod
+                        })
+                        .take(max_hits)
+                        .collect();
+                    return json!({
+                        "engine": "llull",
+                        "index": idx,
+                        "query": q_trim,
+                        "total_hits": hits.len(),
+                        "hits": hits,
+                    });
+                }
+            }
+        }
+    }
+
+    // Fallback: lexical search over the local mirror in agent_infra
+    let terms: Vec<String> = q_trim
+        .to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|t| t.len() >= 2)
+        .map(str::to_string)
+        .collect();
+    let g = state.agent_infra.inner.read().await;
+    let mut scored: Vec<(usize, &GlobalIndexDoc)> = g
+        .global_index
+        .values()
+        .filter(|d| scope_norm.as_deref().is_none_or(|sc| d.scope == sc))
+        .filter(|d| {
+            mod_norm
+                .as_deref()
+                .is_none_or(|md| d.module_id.eq_ignore_ascii_case(md))
+        })
+        .filter_map(|d| {
+            if terms.is_empty() {
+                return Some((1, d));
+            }
+            let hay = format!("{} {} {}", d.title, d.content, d.path).to_lowercase();
+            let hits = terms.iter().filter(|t| hay.contains(t.as_str())).count();
+            if hits > 0 { Some((hits, d)) } else { None }
+        })
+        .collect();
+    scored.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.updated_at.cmp(&a.1.updated_at)));
+    let hits: Vec<Value> = scored
+        .into_iter()
+        .take(max_hits)
+        .map(|(sc, d)| {
+            json!({
+                "id": d.id,
+                "score": (sc as f64 / terms.len().max(1) as f64),
+                "fields": {
+                    "title": d.title,
+                    "content": d.content.chars().take(400).collect::<String>(),
+                    "module_id": d.module_id,
+                    "kind": d.kind,
+                    "scope": d.scope,
+                    "zone": d.zone,
+                    "path": d.path,
+                }
+            })
+        })
+        .collect();
+    json!({
+        "engine": "local_fallback",
+        "index": "bitxu-global",
+        "query": q_trim,
+        "total_hits": hits.len(),
+        "hits": hits,
+    })
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub(crate) struct GlobalSearchQuery {
+    #[serde(default)]
+    q: String,
+    #[serde(default)]
+    scope: Option<String>,
+    #[serde(default)]
+    module_id: Option<String>,
+    #[serde(default)]
+    limit: Option<usize>,
+}
+
+pub(crate) async fn handle_global_search(
+    State(state): State<ControllerAppState>,
+    Query(q): Query<GlobalSearchQuery>,
+) -> Json<Value> {
+    Json(
+        search_global_index_internal(
+            &state,
+            &q.q,
+            q.scope.as_deref(),
+            q.module_id.as_deref(),
+            q.limit.unwrap_or(20),
+        )
+        .await,
+    )
+}
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct GlobalIndexPushBody {
+    id: String,
+    #[serde(default = "default_index_action")]
+    action: String,
+    #[serde(default)]
+    title: String,
+    #[serde(default)]
+    content: String,
+    #[serde(default = "default_module_id")]
+    module_id: String,
+    #[serde(default = "default_doc_kind")]
+    kind: String,
+    #[serde(default = "default_personal_scope")]
+    scope: String,
+    #[serde(default)]
+    zone: String,
+    #[serde(default)]
+    path: String,
+}
+
+fn default_index_action() -> String {
+    "INDEX".into()
+}
+fn default_module_id() -> String {
+    "external".into()
+}
+fn default_doc_kind() -> String {
+    "document".into()
+}
+
+pub(crate) async fn handle_global_index_push(
+    State(state): State<ControllerAppState>,
+    Json(body): Json<GlobalIndexPushBody>,
+) -> Response {
+    let id = body.id.trim();
+    if id.is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "Cal indicar 'id' del document" })),
+        )
+            .into_response();
+    }
+    let action = body.action.trim().to_ascii_uppercase();
+    let res = if action == "DELETE" {
+        delete_global_doc_internal(&state, id).await
+    } else {
+        index_global_doc_internal(
+            &state,
+            GlobalIndexDoc {
+                id: id.to_string(),
+                title: body.title,
+                content: body.content,
+                module_id: body.module_id,
+                kind: body.kind,
+                scope: sanitize_scope(&body.scope),
+                zone: body.zone,
+                path: body.path,
+                updated_at: Utc::now(),
+            },
+        )
+        .await
+    };
+    (StatusCode::OK, Json(res)).into_response()
 }

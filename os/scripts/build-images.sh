@@ -50,6 +50,11 @@ assert agent_yaml.is_file()
 agent_text = agent_yaml.read_text()
 for needle in ('memory: "512Mi"', "BITXU_BOLT_ENDPOINT", "BITXU_OS_MCP_URL"):
     assert needle in agent_text, f"Falta configuració d'agent '{needle}' a {agent_yaml}"
+llull_yaml = (root / "os/k8s/core-llull.yaml")
+assert llull_yaml.is_file()
+llull_text = llull_yaml.read_text()
+for needle in ('memory: "256Mi"', "bitxu-global", "/v1/health"):
+    assert needle in llull_text, f"Falta configuració de Llull '{needle}' a {llull_yaml}"
 assert (root / "os/k8s/backup-longhorn.yaml").is_file()
 assert (root / "os/k8s/observability-logging.yaml").is_file()
 assert (root / "os/builder/Dockerfile.arm64-builder").is_file()

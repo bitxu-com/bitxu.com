@@ -290,6 +290,30 @@ impl ControllerAppState {
         let ai = AiState::default();
         ai.registry
             .try_init_os_core_tools(agent_orchestrator::registered_os_core_tools());
+        if let Ok(llull_url) = std::env::var("BITXU_LLULL_URL") {
+            let trimmed = llull_url.trim().trim_end_matches('/').to_string();
+            if !trimmed.is_empty() {
+                let auth_token = std::env::var("BITXU_LLULL_TOKEN")
+                    .ok()
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty());
+                let ai_clone = ai.clone();
+                if let Ok(handle) = tokio::runtime::Handle::try_current() {
+                    handle.spawn(async move {
+                        let _ = ai_clone
+                            .agent
+                            .import_connectors(vec![AgentConnector {
+                                id: "llull_search".into(),
+                                kind: "search_engine".into(),
+                                status: "paired".into(),
+                                endpoint: trimmed,
+                                auth_token,
+                            }])
+                            .await;
+                    });
+                }
+            }
+        }
 
         Self {
             instance_id: instance_id.clone(),
@@ -961,6 +985,8 @@ pub fn build_router(state: ControllerAppState) -> Router {
         )
         .route("/api/agent/events", get(agent_infra::handle_list_events))
         .route("/api/agent/events/emit", post(agent_infra::handle_emit_event))
+        .route("/api/search", get(agent_infra::handle_global_search))
+        .route("/api/search/index", post(agent_infra::handle_global_index_push))
         .route("/api/setup/status", get(handle_setup_status))
         .route("/api/setup/complete", post(handle_setup_complete))
         .route("/api/cluster/status", get(handle_cluster_status))
@@ -1607,6 +1633,7 @@ fn is_mesh_token_allowed_path(path: &str) -> bool {
             | "/api/cluster/health"
             | "/api/cluster/metrics"
             | "/api/agent/mcp/announce"
+            | "/api/search/index"
             | "/mcp"
     )
 }
@@ -5119,6 +5146,30 @@ pub(crate) async fn execute_os_mcp_tool(
                 "list_agent_triggers" => {
                     let items = state.agent_infra.list_triggers().await;
                     Ok(json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&items).unwrap() }] }))
+                }
+                "global_search" => {
+                    let q = args.get("q").and_then(Value::as_str).unwrap_or("");
+                    let scope = args.get("scope").and_then(Value::as_str);
+                    let module_id = args.get("module_id").and_then(Value::as_str);
+                    let limit = args.get("limit").and_then(Value::as_u64).unwrap_or(20) as usize;
+                    let res = agent_infra::search_global_index_internal(state, q, scope, module_id, limit).await;
+                    Ok(json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&res).unwrap() }] }))
+                }
+                "index_global_document" => {
+                    let id = args.get("id").and_then(Value::as_str).unwrap_or("");
+                    let doc = agent_infra::GlobalIndexDoc {
+                        id: id.to_string(),
+                        title: args.get("title").and_then(Value::as_str).unwrap_or("").to_string(),
+                        content: args.get("content").and_then(Value::as_str).unwrap_or("").to_string(),
+                        module_id: args.get("module_id").and_then(Value::as_str).unwrap_or("mcp").to_string(),
+                        kind: args.get("kind").and_then(Value::as_str).unwrap_or("document").to_string(),
+                        scope: agent_infra::sanitize_scope(args.get("scope").and_then(Value::as_str).unwrap_or("personal")),
+                        zone: args.get("zone").and_then(Value::as_str).unwrap_or("").to_string(),
+                        path: args.get("path").and_then(Value::as_str).unwrap_or("").to_string(),
+                        updated_at: Utc::now(),
+                    };
+                    let res = agent_infra::index_global_doc_internal(state, doc).await;
+                    Ok(json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&res).unwrap() }] }))
                 }
                 unknown => Err((-32602, format!("Eina MCP desconeguda: {unknown}"))),
             }

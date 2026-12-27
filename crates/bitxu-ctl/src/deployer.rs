@@ -887,10 +887,29 @@ impl K8sApiDeployer {
         // 4. Deployment
         let primary_port = manifest.dns_routes.first().map(|r| r.port).unwrap_or(8080);
         let image = Self::resolve_runtime_image(manifest);
+        let llull_url = env::var("BITXU_LLULL_URL")
+            .ok()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| "http://bitxu-llull.bitxu-system.svc.cluster.local:8080".into());
+        let llull_index = env::var("BITXU_LLULL_INDEX")
+            .ok()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| "bitxu-global".into());
+        let llull_token = env::var("BITXU_LLULL_TOKEN")
+            .ok()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| "llull-bitxu-internal".into());
         let mut pod_spec = json!({
             "containers": [{
                 "name": manifest.id,
                 "image": image,
+                "env": [
+                    { "name": "BITXU_CONTROLLER_URL", "value": "http://bitxu-ctl.bitxu-system.svc.cluster.local:8080" },
+                    { "name": "BITXU_MODULE_ID", "value": manifest.id },
+                    { "name": "BITXU_LLULL_URL", "value": llull_url },
+                    { "name": "BITXU_LLULL_INDEX", "value": llull_index },
+                    { "name": "BITXU_LLULL_TOKEN", "value": llull_token }
+                ],
                 "ports": [{ "containerPort": primary_port }],
                 "readinessProbe": {
                     "httpGet": {

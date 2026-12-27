@@ -1,0 +1,100 @@
+# Core Global Search Index (`bitxu-llull`, Llull Search Engine)
+# Executat al node controlador dins `bitxu-system` (256 MiB límit dins del pressupost 12 GB).
+# Manté l'índex general únic `bitxu-global`: cada mòdul i node apilable (ex: bitxu-mod-s3,
+# stalwart-mail) rep BITXU_LLULL_URL / BITXU_LLULL_INDEX=bitxu-global i hi fa push automàtic
+# (`POST /v1/bitxu-global/index`, `action: INDEX | DELETE`).
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: llull-data
+  namespace: bitxu-system
+  labels:
+    app: bitxu-llull
+    app.kubernetes.io/part-of: bitxu-system
+    bitxu.com/layer: system
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: bitxu-local
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bitxu-llull
+  namespace: bitxu-system
+  labels:
+    app: bitxu-llull
+    app.kubernetes.io/part-of: bitxu-system
+    bitxu.com/layer: system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bitxu-llull
+  template:
+    metadata:
+      labels:
+        app: bitxu-llull
+        bitxu.com/layer: system
+    spec:
+      nodeSelector:
+        node-role.kubernetes.io/control-plane: "true"
+      containers:
+        - name: bitxu-llull
+          image: ghcr.io/2mes4/llull-searchengine:latest
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: PORT
+              value: "8080"
+            - name: DB_PATH
+              value: "/data"
+            - name: DEFAULT_INDEX
+              value: "bitxu-global"
+            - name: AUTH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: bitxu-llull-secret
+                  key: token
+                  optional: true
+          readinessProbe:
+            httpGet:
+              path: /v1/health
+              port: 8080
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+          volumeMounts:
+            - name: llull-data
+              mountPath: /data
+      volumes:
+        - name: llull-data
+          persistentVolumeClaim:
+            claimName: llull-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bitxu-llull
+  namespace: bitxu-system
+  labels:
+    app: bitxu-llull
+    bitxu.com/layer: system
+spec:
+  selector:
+    app: bitxu-llull
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080

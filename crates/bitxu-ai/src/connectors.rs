@@ -211,7 +211,84 @@ pub async fn execute_connector(connector: &AgentConnector, args: &Value) -> Resu
                 .await
                 .map_err(|e| format!("Resposta JSON-RPC MCP invàlida: {e}"))
         }
-        "search_engine" | "web_search" => {
+        "search_engine" => {
+            // Llull Search Engine real REST protocol:
+            //   Search: GET  {base}/v1/{index}/search?q=...&fuzzy=true
+            //   Index:  POST {base}/v1/{index}/index   {"id":"...","action":"INDEX|DELETE","fields":{...}}
+            let base = connector.endpoint.trim_end_matches('/');
+            let index = args
+                .get("index")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or("bitxu-global");
+            let action = args
+                .get("action")
+                .and_then(Value::as_str)
+                .map(|s| s.trim().to_ascii_uppercase())
+                .unwrap_or_default();
+
+            if action == "INDEX" || action == "DELETE" {
+                let doc_id = args
+                    .get("id")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| "Falta 'id' per indexar/esborrar a Llull".to_string())?;
+                let url = if base.ends_with("/index") {
+                    base.to_string()
+                } else {
+                    format!("{base}/v1/{index}/index")
+                };
+                let mut payload = json!({
+                    "id": doc_id,
+                    "action": action,
+                });
+                if action == "INDEX" {
+                    payload["fields"] = args.get("fields").cloned().unwrap_or_else(|| json!({}));
+                }
+                let mut req = client.post(&url).json(&payload);
+                if let Some(ref tok) = connector.auth_token {
+                    req = req.bearer_auth(tok);
+                }
+                let resp = req
+                    .send()
+                    .await
+                    .map_err(|e| format!("Error indexant a Llull '{url}': {e}"))?;
+                if !resp.status().is_success() {
+                    return Err(format!("Llull index ha retornat HTTP {}", resp.status()));
+                }
+                let text = resp.text().await.map_err(|e| e.to_string())?;
+                Ok(serde_json::from_str::<Value>(&text)
+                    .unwrap_or_else(|_| json!({ "ok": true, "index": index, "id": doc_id, "action": action })))
+            } else {
+                let q = args
+                    .get("query")
+                    .or_else(|| args.get("q"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("bitxu");
+                let encoded = percent_encode_query(q);
+                let url = if base.ends_with("/search") {
+                    let sep = if base.contains('?') { '&' } else { '?' };
+                    format!("{base}{sep}q={encoded}&fuzzy=true")
+                } else {
+                    format!("{base}/v1/{index}/search?q={encoded}&fuzzy=true")
+                };
+                let mut req = client.get(&url);
+                if let Some(ref tok) = connector.auth_token {
+                    req = req.bearer_auth(tok);
+                }
+                let resp = req
+                    .send()
+                    .await
+                    .map_err(|e| format!("Error cercant a Llull '{url}': {e}"))?;
+                if !resp.status().is_success() {
+                    return Err(format!("Llull search ha retornat HTTP {}", resp.status()));
+                }
+                let text = resp.text().await.map_err(|e| e.to_string())?;
+                Ok(serde_json::from_str::<Value>(&text)
+                    .unwrap_or_else(|_| json!({ "raw_excerpt": text.chars().take(1000).collect::<String>() })))
+            }
+        }
+        "web_search" => {
             let q = args
                 .get("query")
                 .or_else(|| args.get("q"))
@@ -219,11 +296,7 @@ pub async fn execute_connector(connector: &AgentConnector, args: &Value) -> Resu
                 .unwrap_or("bitxu");
             let encoded = percent_encode_query(q);
             let sep = if connector.endpoint.contains('?') { '&' } else { '?' };
-            let suffix = if connector.kind == "web_search" {
-                format!("{sep}q={encoded}&format=json")
-            } else {
-                format!("{sep}q={encoded}")
-            };
+            let suffix = format!("{sep}q={encoded}&format=json");
             let base = connector.endpoint.trim_end_matches('/');
             let url = if base.ends_with("/search") {
                 format!("{base}{suffix}")
@@ -419,11 +492,19 @@ mod tests {
                 }),
             )
             .route(
-                "/search",
+                "/v1/bitxu-global/search",
                 get(|| async {
                     Json(json!({
-                        "results": [{ "title": "Guia Bitxu", "score": 0.99 }]
+                        "index": "bitxu-global",
+                        "total_hits": 1,
+                        "hits": [{ "id": "doc-1", "score": 0.99, "fields": { "title": "Guia Bitxu" } }]
                     }))
+                }),
+            )
+            .route(
+                "/v1/bitxu-global/index",
+                post(|Json(body): Json<Value>| async move {
+                    Json(json!({ "ok": true, "id": body["id"], "action": body["action"] }))
                 }),
             );
         let http_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -449,12 +530,24 @@ mod tests {
             kind: "search_engine".into(),
             status: "paired".into(),
             endpoint: format!("http://{http_addr}"),
-            auth_token: None,
+            auth_token: Some("llull-test-tok".into()),
         };
+        let llull_idx = execute_connector(
+            &llull_conn,
+            &json!({
+                "action": "INDEX",
+                "id": "file:llar/inbox/factura.txt",
+                "fields": { "title": "factura.txt", "content": "82.40 EUR" }
+            }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(llull_idx["ok"], json!(true));
         let llull_out = execute_connector(&llull_conn, &json!({ "query": "factura" }))
             .await
             .unwrap();
-        assert_eq!(llull_out["results"][0]["title"], json!("Guia Bitxu"));
+        assert_eq!(llull_out["index"], json!("bitxu-global"));
+        assert_eq!(llull_out["hits"][0]["fields"]["title"], json!("Guia Bitxu"));
 
         // 2. Spin up real TCP SMTP test server
         let smtp_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();

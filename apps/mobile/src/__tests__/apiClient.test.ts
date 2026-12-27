@@ -468,4 +468,49 @@ describe('BitxuControllerClient JWT & Observability/Catalog endpoints', () => {
     });
     expect(share.url).toContain('/api/agent/files/share/');
   });
+
+  it('queries and pushes to the controller Llull global index', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            ok: true,
+            id: 'file:llar/shared/resum.json',
+            action: 'INDEX',
+            index: 'bitxu-global',
+            pushed_to_llull: true,
+          }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            engine: 'llull',
+            index: 'bitxu-global',
+            query: 'resum',
+            total_hits: 1,
+            hits: [{ id: 'file:llar/shared/resum.json', score: 0.98, fields: { title: 'resum.json', module_id: 's3', scope: 'llar', zone: 'shared' } }],
+          }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const client = new BitxuControllerClient('http://127.0.0.1:8080', 'tok');
+    const idx = await client.indexGlobalDocument({
+      id: 'file:llar/shared/resum.json',
+      title: 'resum.json',
+      content: '167.50 EUR',
+      module_id: 's3',
+      scope: 'llar',
+      zone: 'shared',
+    });
+    expect(idx.pushed_to_llull).toBe(true);
+    const search = await client.globalSearch({ q: 'resum', scope: 'llar' });
+    expect(search.engine).toBe('llull');
+    expect(search.index).toBe('bitxu-global');
+    expect(search.hits).toHaveLength(1);
+  });
 });

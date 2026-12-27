@@ -64,6 +64,11 @@ Amb les decisions anteriors el sistema ja disposa d'una base sòlida MCP-First, 
 6. **Enrutament d'IA i Governança de Costos:**
    - La **Passarel·la LLM** incorpora enrutament per tasca i sensibilitat: **NVIDIA BOLT** local per a classificació d'entrades, indexació o resum de documents privats i diagnòstic del clúster; proveïdors externs 0-retention només quan el raonament complex ho requereixi i dins de les quotes de tokens configurades per **Àmbit** o tasca programada.
 
+7. **Índex General Centralitzat de Llull al Controlador (`os/k8s/core-llull.yaml`, `bitxu-global`):**
+   - **Llull** s'executa a la placa del **Controlador** (`bitxu-system`, límit `256Mi`, persistència `BoltDB` a `llull-data`) mantenint un **únic índex general (`bitxu-global`)**.
+   - Qualsevol nou **Mòdul Bitxu** o **Node Apilable** rep automàticament `BITXU_LLULL_URL`, `BITXU_LLULL_INDEX=bitxu-global` i `BITXU_LLULL_TOKEN` en desplegar-se i fa *push* automàtic (`POST /v1/bitxu-global/index`, `action: INDEX | DELETE`) cap al Llull del Controlador (directament o via `POST /api/search/index`), sense necessitat d'executar motors de cerca locals addicionals.
+   - `bitxu-ctl`, l'**Agent Sobirà** (`global_search`, `index_global_document`) i l'app mòbil (`GET /api/search`) consulten `GET /v1/bitxu-global/search?q=...&fuzzy=true` amb *fallback* lèxic local si Llull no està disponible.
+
 ## Alternatives Descartades
 
 1. **Integrar el servidor de correu, els ponts de xat i el sandbox dins `bitxu-ctl`:** descartat perquè trencaria el pressupost de `6 GiB` del Controlador, ampliaria innecessàriament la superfície d'atac del nucli i contradiria l'arquitectura *Plug & Play* de l'[ADR-0007](./0007-namespace-standard-observability-and-pluggable-apps.md).

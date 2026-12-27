@@ -28,6 +28,7 @@ import {
   ClusterMetricsResponse,
   ClusterStatusResponse,
   DnsRecordItem,
+  GlobalSearchResponse,
   InstalledAppItem,
   InstanceInfoResponse,
   LlmProviderItem,
@@ -153,6 +154,8 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   const [newFileContent, setNewFileContent] = useState('');
   const [filePreview, setFilePreview] = useState<string | null>(null);
   const [shareLinkOut, setShareLinkOut] = useState<string | null>(null);
+  const [globalQuery, setGlobalQuery] = useState('');
+  const [globalSearchRes, setGlobalSearchRes] = useState<GlobalSearchResponse | null>(null);
 
   const loadFilteredLogs = useCallback(
     async (ns = logNsFilter, lvl = logLevelFilter, q = logQueryFilter) => {
@@ -544,6 +547,47 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
 
           {tab === 'files' && (
             <View style={styles.section}>
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>{t.globalSearchTitle}</Text>
+                <TextInput
+                  style={styles.input}
+                  value={globalQuery}
+                  onChangeText={setGlobalQuery}
+                  placeholder={t.globalSearchPlaceholder}
+                  placeholderTextColor={palette.inkMuted}
+                />
+                <TouchableOpacity
+                  style={styles.primaryBtn}
+                  onPress={async () => {
+                    if (!globalQuery.trim()) return;
+                    try {
+                      const res = await client.globalSearch({ q: globalQuery.trim() });
+                      setGlobalSearchRes(res);
+                    } catch (e) {
+                      setErrorMsg(e instanceof Error ? e.message : String(e));
+                    }
+                  }}
+                >
+                  <Text style={styles.primaryBtnText}>{t.globalSearchBtn}</Text>
+                </TouchableOpacity>
+                {globalSearchRes && (
+                  <View style={{ marginTop: 8 }}>
+                    <Text style={styles.mutedText}>
+                      {globalSearchRes.engine} · {globalSearchRes.index} · {globalSearchRes.total_hits} resultats
+                    </Text>
+                    {globalSearchRes.hits.map((h) => (
+                      <View key={h.id} style={styles.listRow}>
+                        <Text style={styles.boldText}>{h.fields?.title || h.id}</Text>
+                        <Text style={styles.mutedText}>
+                          {h.fields?.module_id || 'core'} · {h.fields?.scope || 'personal'}
+                          {h.fields?.zone ? ` /${h.fields.zone}` : ''}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                )}
+              </View>
+
               <View style={styles.card}>
                 <View style={styles.rowBetween}>
                   <Text style={styles.cardTitle}>{t.filesTitle}</Text>

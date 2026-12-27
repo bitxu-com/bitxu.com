@@ -590,6 +590,28 @@ export interface AgentTriggerItem {
   fire_count: number;
 }
 
+export interface GlobalSearchHit {
+  id: string;
+  score?: number;
+  fields: {
+    title?: string;
+    content?: string;
+    module_id?: string;
+    kind?: string;
+    scope?: string;
+    zone?: string;
+    path?: string;
+  };
+}
+
+export interface GlobalSearchResponse {
+  engine: 'llull' | 'local_fallback';
+  index: string;
+  query: string;
+  total_hits: number;
+  hits: GlobalSearchHit[];
+}
+
 export interface AgentDiagnoseResponse {
   status: string;
   summary: string;
@@ -1212,6 +1234,31 @@ export class BitxuControllerClient {
 
   listAgentTriggers(): Promise<{ triggers: AgentTriggerItem[] }> {
     return this.call('/api/agent/triggers');
+  }
+
+  globalSearch(params: { q: string; scope?: string; module_id?: string; limit?: number }): Promise<GlobalSearchResponse> {
+    const sp = new URLSearchParams({ q: params.q });
+    if (params.scope) sp.set('scope', params.scope);
+    if (params.module_id) sp.set('module_id', params.module_id);
+    if (params.limit) sp.set('limit', String(params.limit));
+    return this.call(`/api/search?${sp.toString()}`);
+  }
+
+  indexGlobalDocument(body: {
+    id: string;
+    action?: 'INDEX' | 'DELETE';
+    title?: string;
+    content?: string;
+    module_id?: string;
+    kind?: string;
+    scope?: string;
+    zone?: string;
+    path?: string;
+  }): Promise<{ ok: boolean; id: string; action: string; index: string; pushed_to_llull: boolean }> {
+    return this.call('/api/search/index', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
   }
 
   resetDemo(): Promise<void> {

@@ -252,3 +252,170 @@ async fn agentic_infra_approvals_files_inbound_sessions_and_triggers_e2e() {
 
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[tokio::test]
+async fn server_llull_global_index_auto_push_and_search_e2e() {
+    use axum::{routing::{get, post}, Json, Router};
+    use bitxu_ai::agent::AgentConnector;
+    use std::sync::Mutex;
+
+    let index_events = Arc::new(Mutex::new(Vec::<Value>::new()));
+    let ie_c = index_events.clone();
+    let mock_llull = Router::new()
+        .route(
+            "/v1/bitxu-global/index",
+            post(move |Json(body): Json<Value>| {
+                let evs = ie_c.clone();
+                async move {
+                    evs.lock().unwrap().push(body);
+                    Json(json!({ "ok": true }))
+                }
+            }),
+        )
+        .route(
+            "/v1/bitxu-global/search",
+            get(|| async {
+                Json(json!({
+                    "index": "bitxu-global",
+                    "total_hits": 1,
+                    "hits": [{
+                        "id": "file:llar/shared/factura-gas.txt",
+                        "score": 0.97,
+                        "fields": {
+                            "title": "factura-gas.txt",
+                            "module_id": "s3",
+                            "scope": "llar",
+                            "zone": "shared",
+                            "path": "factura-gas.txt"
+                        }
+                    }]
+                }))
+            }),
+        );
+    let ll_l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let ll_addr = ll_l.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(ll_l, mock_llull).await.unwrap() });
+
+    let tmp = std::env::temp_dir().join(format!("bitxu-llull-global-e2e-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&tmp);
+    let store = Arc::new(BitxuStore::in_memory(Some(&tmp.join("state"))).unwrap());
+    let state = ControllerAppState::new("ctrl-llull", "llull.bitxu.home", None)
+        .with_store(store)
+        .await
+        .unwrap();
+    state
+        .ai
+        .agent
+        .import_connectors(vec![AgentConnector {
+            id: "llull_search".into(),
+            kind: "search_engine".into(),
+            status: "paired".into(),
+            endpoint: format!("http://{ll_addr}"),
+            auth_token: Some("llull-secret".into()),
+        }])
+        .await;
+
+    let ctl_l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let ctl_addr = ctl_l.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(ctl_l, build_router(state)).await.unwrap() });
+    let base = format!("http://{ctl_addr}");
+    let http = reqwest::Client::new();
+
+    // 1. Writing to /inbox pushes INDEX to server Llull (bitxu-global)
+    let wr = http
+        .post(format!("{base}/api/agent/files/write"))
+        .json(&json!({
+            "scope": "llar",
+            "zone": "inbox",
+            "path": "factura-gas.txt",
+            "content_text": "Gas desembre 61.10 EUR"
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(wr.status(), StatusCode::CREATED);
+
+    // 2. Moving /inbox -> /shared pushes INDEX new + DELETE old
+    let mv = http
+        .post(format!("{base}/api/agent/files/move"))
+        .json(&json!({
+            "scope": "llar",
+            "from_zone": "inbox",
+            "from_path": "factura-gas.txt",
+            "to_zone": "shared",
+            "to_path": "factura-gas.txt"
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(mv.status(), StatusCode::OK);
+
+    // 3. External module pushes via POST /api/search/index
+    let push: Value = http
+        .post(format!("{base}/api/search/index"))
+        .json(&json!({
+            "id": "mail:msg-42",
+            "title": "Confirmació enviament",
+            "content": "El paquet arriba demà",
+            "module_id": "stalwart-mail",
+            "kind": "email",
+            "scope": "llar"
+        }))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(push["pushed_to_llull"], true);
+    assert_eq!(push["index"], "bitxu-global");
+
+    // 4. Unified GET /api/search + MCP global_search query server Llull
+    let srch: Value = http
+        .get(format!("{base}/api/search?q=factura&scope=llar"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(srch["engine"], "llull");
+    assert_eq!(srch["index"], "bitxu-global");
+    assert_eq!(srch["hits"][0]["id"], "file:llar/shared/factura-gas.txt");
+
+    let mcp_srch: Value = http
+        .post(format!("{base}/mcp"))
+        .json(&json!({
+            "jsonrpc": "2.0",
+            "id": 9,
+            "method": "tools/call",
+            "params": { "name": "global_search", "arguments": { "q": "factura", "scope": "llar" } }
+        }))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert!(mcp_srch["result"]["content"][0]["text"]
+        .as_str()
+        .unwrap()
+        .contains("factura-gas.txt"));
+
+    // 5. Delete pushes DELETE to server Llull
+    let del = http
+        .delete(format!("{base}/api/agent/files?scope=llar&zone=shared&path=factura-gas.txt"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(del.status(), StatusCode::OK);
+
+    let evs = index_events.lock().unwrap().clone();
+    assert!(evs.iter().any(|e| e["action"] == "INDEX" && e["id"] == "file:llar/inbox/factura-gas.txt"));
+    assert!(evs.iter().any(|e| e["action"] == "INDEX" && e["id"] == "file:llar/shared/factura-gas.txt"));
+    assert!(evs.iter().any(|e| e["action"] == "DELETE" && e["id"] == "file:llar/inbox/factura-gas.txt"));
+    assert!(evs.iter().any(|e| e["action"] == "INDEX" && e["id"] == "mail:msg-42"));
+    assert!(evs.iter().any(|e| e["action"] == "DELETE" && e["id"] == "file:llar/shared/factura-gas.txt"));
+
+    let _ = fs::remove_dir_all(&tmp);
+}

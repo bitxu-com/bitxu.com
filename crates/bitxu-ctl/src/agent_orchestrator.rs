@@ -383,6 +383,38 @@ pub(crate) fn os_core_mcp_tool_defs() -> Vec<Value> {
             "description": "Llista les regles del Scheduler i l'Event Bus agèntic.",
             "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
         }),
+        json!({
+            "name": "global_search",
+            "description": "Cerca a l'índex general Llull (bitxu-global) del Controlador tots els fitxers, correus i memòries indexats.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "q": { "type": "string" },
+                    "scope": { "type": "string" },
+                    "module_id": { "type": "string" },
+                    "limit": { "type": "integer" }
+                },
+                "required": ["q"],
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "index_global_document",
+            "description": "Indexa un document dins l'índex general Llull (bitxu-global) del Controlador.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "id": { "type": "string" },
+                    "title": { "type": "string" },
+                    "content": { "type": "string" },
+                    "module_id": { "type": "string" },
+                    "kind": { "type": "string" },
+                    "scope": { "type": "string" }
+                },
+                "required": ["id", "title", "content"],
+                "additionalProperties": false
+            }
+        }),
     ]
 }
 
@@ -398,7 +430,8 @@ fn risk_for_os_tool(name: &str) -> (bool, &'static str) {
         | "fs_write_file"
         | "fs_move_file"
         | "fs_create_share_link"
-        | "save_agent_memory" => (true, "write"),
+        | "save_agent_memory"
+        | "index_global_document" => (true, "write"),
         _ => (false, "read"),
     }
 }
@@ -990,6 +1023,10 @@ pub(crate) async fn run_agent_instruction_internal(
                 true
             } else if low.contains("memòr") && t_low == "search_agent_memory" {
                 true
+            } else if (low.contains("cerca") || low.contains("llull") || low.contains("índex"))
+                && t_low == "global_search"
+            {
+                true
             } else if low.contains("log") && t_low == "query_cluster_logs" {
                 true
             } else if (low.contains("cpu") || low.contains("ram") || low.contains("mètri")) && t_low == "cluster_metrics" {
@@ -1003,7 +1040,7 @@ pub(crate) async fn run_agent_instruction_internal(
                     json!({ "node_id": "node-1" })
                 } else if t_low == "fs_list_files" {
                     json!({ "scope": scope })
-                } else if t_low == "search_agent_memory" {
+                } else if t_low == "search_agent_memory" || t_low == "global_search" {
                     json!({ "q": instruction, "scope": scope })
                 } else {
                     json!({})

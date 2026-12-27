@@ -180,6 +180,9 @@ export interface Dictionary {
   filesPromoteBtn: string;
   filesShareBtn: string;
   filesReadBtn: string;
+  globalSearchTitle: string;
+  globalSearchPlaceholder: string;
+  globalSearchBtn: string;
 }
 
 const strings: Record<Locale, Dictionary> = {
@@ -363,6 +366,9 @@ const strings: Record<Locale, Dictionary> = {
     filesPromoteBtn: 'Passar a /shared',
     filesShareBtn: 'Enllaç temporal',
     filesReadBtn: 'Llegir',
+    globalSearchTitle: 'Cerca Global (Llull · bitxu-global)',
+    globalSearchPlaceholder: 'Cerca a tot el clúster (fitxers, memòria, mòduls)...',
+    globalSearchBtn: 'Cercar',
   },
   es: {
     appTagline: 'Soberanía digital sin fricción',
@@ -544,6 +550,9 @@ const strings: Record<Locale, Dictionary> = {
     filesPromoteBtn: 'Pasar a /shared',
     filesShareBtn: 'Enlace temporal',
     filesReadBtn: 'Leer',
+    globalSearchTitle: 'Búsqueda Global (Llull · bitxu-global)',
+    globalSearchPlaceholder: 'Buscar en todo el clúster (archivos, memoria, módulos)...',
+    globalSearchBtn: 'Buscar',
   },
   en: {
     appTagline: 'Frictionless digital sovereignty',
@@ -725,6 +734,9 @@ const strings: Record<Locale, Dictionary> = {
     filesPromoteBtn: 'Move to /shared',
     filesShareBtn: 'Share link',
     filesReadBtn: 'Read',
+    globalSearchTitle: 'Global Search (Llull · bitxu-global)',
+    globalSearchPlaceholder: 'Search across the cluster (files, memory, modules)...',
+    globalSearchBtn: 'Search',
   },
 };
 
