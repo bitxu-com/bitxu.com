@@ -259,6 +259,11 @@ impl PostgresBackend {
     }
 
     async fn init_schema(&self) -> Result<(), String> {
+        // pgvector (best-effort: la imatge pgvector/pgvector:pg16 ja l'inclou)
+        let _ = self
+            .client
+            .batch_execute("CREATE EXTENSION IF NOT EXISTS vector;")
+            .await;
         self.client
             .batch_execute(
                 "
@@ -295,6 +300,25 @@ impl PostgresBackend {
                     config_summary JSONB NOT NULL,
                     completed_at TEXT NOT NULL
                 );
+
+                CREATE TABLE IF NOT EXISTS bitxu_core.rag_chunks (
+                    chunk_id TEXT PRIMARY KEY,
+                    index_name TEXT NOT NULL,
+                    doc_id TEXT NOT NULL,
+                    chunk_index INT NOT NULL,
+                    title TEXT NOT NULL,
+                    content TEXT NOT NULL,
+                    module_id TEXT NOT NULL,
+                    kind TEXT NOT NULL,
+                    scope TEXT NOT NULL,
+                    zone TEXT NOT NULL,
+                    path TEXT NOT NULL,
+                    embedding_json JSONB NOT NULL,
+                    embed_model TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS rag_chunks_index_doc ON bitxu_core.rag_chunks (index_name, doc_id);
+                CREATE INDEX IF NOT EXISTS rag_chunks_index_scope ON bitxu_core.rag_chunks (index_name, scope, module_id);
                 ",
             )
             .await

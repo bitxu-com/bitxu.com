@@ -296,6 +296,14 @@ impl LlmGateway {
         let Some(provider) = self.select_provider(req.model.as_deref()).await else {
             return Err("Cap proveïdor LLM 0-retention o local configurat i actiu".into());
         };
+        self.run_provider(provider, req).await
+    }
+
+    async fn run_provider(
+        &self,
+        provider: LlmProviderInput,
+        req: &ChatCompletionRequest,
+    ) -> Result<GatewayReply, String> {
         let last_user = req
             .messages
             .iter()
@@ -367,8 +375,251 @@ impl LlmGateway {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum EmbeddingInput {
+    Single(String),
+    Multiple(Vec<String>),
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct EmbeddingRequest {
+    pub input: EmbeddingInput,
+    #[serde(default)]
+    pub model: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct EmbedBatchResult {
+    pub vectors: Vec<Vec<f32>>,
+    pub model: String,
+    pub provider_id: String,
+    pub backend: String,
+    pub dims: usize,
+    pub bolt_only: bool,
+}
+
+pub const LOCAL_EMBED_DIMS: usize = 384;
+const CONCEPT_DIMS: usize = 32;
+
+const CONCEPT_CLUSTERS: &[&[&str]] = &[
+    &["solar", "plaqu", "fotovolt", "renov", "energi", "kw", "panel", "placa", "sol"],
+    &["llum", "electr", "kwh", "consum", "corrent", "potenci", "luz"],
+    &["factur", "rebut", "import", "pagar", "pago", "eur", "despes", "gasto", "pressup", "cobra"],
+    &["fibra", "internet", "telefon", "router", "wifi", "gbps", "mbps", "conne"],
+    &["contracte", "contrato", "acord", "clausul", "legal", "signatur"],
+    &["backup", "copia", "disc", "usb", "s3", "fitxer", "archiv", "document"],
+    &["correu", "mail", "missatge", "mensaj", "telegram", "whatsapp", "email"],
+    &["reunio", "reunion", "meeting", "equip", "oficin", "agenda", "cita", "trobada"],
+    &["gas", "calefac", "hivern", "caldera", "escalf"],
+];
+
+fn fold_text(text: &str) -> String {
+    text.chars()
+        .filter(|c| *c != '·')
+        .flat_map(|c| c.to_lowercase())
+        .map(|c| match c {
+            'à' | 'á' | 'â' | 'ä' => 'a',
+            'è' | 'é' | 'ê' | 'ë' => 'e',
+            'ì' | 'í' | 'î' | 'ï' => 'i',
+            'ò' | 'ó' | 'ô' | 'ö' => 'o',
+            'ù' | 'ú' | 'û' | 'ü' => 'u',
+            'ç' => 'c',
+            'ñ' => 'n',
+            other => other,
+        })
+        .collect()
+}
+
+fn fnv1a(s: &str) -> u64 {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in s.as_bytes() {
+        h ^= *b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    h
+}
+
+impl LlmGateway {
+    pub async fn select_bolt_provider(&self) -> Option<LlmProviderInput> {
+        let guard = self.inner.read().await;
+        let mut c: Vec<LlmProviderInput> = guard
+            .providers
+            .values()
+            .filter(|p| p.enabled && p.kind == ProviderKind::LocalCluster)
+            .cloned()
+            .collect();
+        c.sort_by_key(|p| (p.id != "nvidia-bolt", p.priority));
+        c.into_iter().next()
+    }
+
+    pub fn resolve_bolt_embed_model(&self, requested: Option<&str>) -> String {
+        requested
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+            .or_else(|| {
+                std::env::var("BITXU_BOLT_EMBED_MODEL")
+                    .ok()
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty())
+            })
+            .unwrap_or_else(|| "nomic-embed-text".into())
+    }
+
+    pub fn deterministic_local_embedding(text: &str, dims: usize) -> Vec<f32> {
+        let dims = dims.max(CONCEPT_DIMS + 16);
+        let hashed = dims - CONCEPT_DIMS;
+        let mut v = vec![0f32; dims];
+        let folded = fold_text(text);
+        let tokens: Vec<&str> = folded
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|t| !t.is_empty())
+            .collect();
+        for tok in tokens {
+            v[CONCEPT_DIMS + (fnv1a(tok) as usize % hashed)] += 1.0;
+            let padded = format!("^{tok}$");
+            let chars: Vec<char> = padded.chars().collect();
+            for n in [3usize, 4] {
+                if chars.len() >= n {
+                    for w in chars.windows(n) {
+                        let g: String = w.iter().collect();
+                        v[CONCEPT_DIMS + (fnv1a(&g) as usize % hashed)] += 0.3;
+                    }
+                }
+            }
+            for (ci, cluster) in CONCEPT_CLUSTERS.iter().enumerate() {
+                if cluster
+                    .iter()
+                    .any(|kw| tok.starts_with(kw) || (kw.len() >= 2 && tok.ends_with(kw)))
+                {
+                    v[ci % CONCEPT_DIMS] += 2.5;
+                }
+            }
+        }
+        let norm = v.iter().map(|x| x * x).sum::<f32>().sqrt();
+        if norm > 0.0 {
+            for x in v.iter_mut() {
+                *x /= norm;
+            }
+        }
+        v
+    }
+
+    pub async fn embed_texts_bolt(
+        &self,
+        inputs: &[String],
+        requested_model: Option<&str>,
+    ) -> EmbedBatchResult {
+        let model = self.resolve_bolt_embed_model(requested_model);
+        let provider = self.select_bolt_provider().await;
+        let provider_id = provider
+            .as_ref()
+            .map(|p| p.id.clone())
+            .unwrap_or_else(|| "nvidia-bolt".into());
+
+        if let Some(p) = provider.as_ref().filter(|p| !p.endpoint.starts_with("mock://")) {
+            let resp = reqwest::Client::new()
+                .post(format!("{}/embeddings", p.endpoint.trim_end_matches('/')))
+                .bearer_auth(&p.api_key)
+                .timeout(std::time::Duration::from_secs(5))
+                .json(&json!({ "model": model, "input": inputs }))
+                .send()
+                .await;
+            if let Ok(r) = resp {
+                if r.status().is_success() {
+                    if let Ok(val) = r.json::<Value>().await {
+                        let vectors: Vec<Vec<f32>> = val["data"]
+                            .as_array()
+                            .map(|arr| {
+                                arr.iter()
+                                    .map(|d| {
+                                        d["embedding"]
+                                            .as_array()
+                                            .map(|e| {
+                                                e.iter()
+                                                    .filter_map(|x| x.as_f64().map(|f| f as f32))
+                                                    .collect::<Vec<f32>>()
+                                            })
+                                            .unwrap_or_default()
+                                    })
+                                    .collect()
+                            })
+                            .unwrap_or_default();
+                        if vectors.len() == inputs.len() && vectors.iter().all(|v| !v.is_empty()) {
+                            let dims = vectors[0].len();
+                            return EmbedBatchResult {
+                                vectors,
+                                model,
+                                provider_id,
+                                backend: "nvidia_bolt_live".into(),
+                                dims,
+                                bolt_only: true,
+                            };
+                        }
+                    }
+                }
+            }
+        }
+
+        let vectors: Vec<Vec<f32>> = inputs
+            .iter()
+            .map(|t| Self::deterministic_local_embedding(t, LOCAL_EMBED_DIMS))
+            .collect();
+        EmbedBatchResult {
+            vectors,
+            model,
+            provider_id,
+            backend: "nvidia_bolt_local_fallback".into(),
+            dims: LOCAL_EMBED_DIMS,
+            bolt_only: true,
+        }
+    }
+
+    pub async fn complete_chat_bolt_only(
+        &self,
+        req: &ChatCompletionRequest,
+    ) -> Result<GatewayReply, String> {
+        let Some(provider) = self.select_bolt_provider().await else {
+            return Err("Cap proveïdor local NVIDIA BOLT actiu (LocalCluster requerit)".into());
+        };
+        self.run_provider(provider, req).await
+    }
+}
+
+async fn handle_embeddings(
+    State(gw): State<LlmGateway>,
+    Json(req): Json<EmbeddingRequest>,
+) -> Response {
+    let inputs: Vec<String> = match req.input {
+        EmbeddingInput::Single(s) => vec![s],
+        EmbeddingInput::Multiple(v) => v,
+    };
+    let res = gw.embed_texts_bolt(&inputs, req.model.as_deref()).await;
+    let data: Vec<Value> = res
+        .vectors
+        .iter()
+        .enumerate()
+        .map(|(i, e)| json!({ "object": "embedding", "index": i, "embedding": e }))
+        .collect();
+    (
+        StatusCode::OK,
+        Json(json!({
+            "object": "list",
+            "data": data,
+            "model": res.model,
+            "provider_id": res.provider_id,
+            "backend": res.backend,
+            "dims": res.dims,
+            "bolt_only": res.bolt_only,
+        })),
+    )
+        .into_response()
+}
+
 pub fn router(gateway: LlmGateway) -> Router {
     Router::new()
+        .route("/v1/embeddings", post(handle_embeddings))
         .route(
             "/api/llm/providers",
             get(handle_list_providers).post(handle_add_provider),
@@ -619,5 +870,66 @@ mod tests {
             .unwrap();
         assert_eq!(bolt_rep.provider_id, "nvidia-bolt");
         assert_eq!(bolt_rep.model, "nemotron-3.5-bolt:e4b");
+    }
+
+    fn cos(a: &[f32], b: &[f32]) -> f32 {
+        a.iter().zip(b).map(|(x, y)| x * y).sum()
+    }
+
+    #[tokio::test]
+    async fn bolt_only_embeddings_and_chat_never_use_cloud() {
+        let gw = LlmGateway::default();
+        gw.register_provider(LlmProviderInput {
+            id: "zr-cloud".into(),
+            name: "ZR".into(),
+            kind: ProviderKind::CloudZeroRetention,
+            model: "qwen-zr".into(),
+            endpoint: "mock://zr".into(),
+            api_key: "sk-secret-987654".into(),
+            priority: 1,
+            enabled: true,
+        })
+        .await
+        .unwrap();
+
+        let req = ChatCompletionRequest {
+            model: None,
+            messages: vec![ChatMessage::user("hola")],
+            tools: None,
+            tool_choice: None,
+            max_tokens: None,
+            temperature: None,
+        };
+        assert!(gw.complete_chat_bolt_only(&req).await.is_err());
+
+        let inputs = vec![
+            "Instal·lació plaques solars 6kW".to_string(),
+            "Factura fibra 1Gbps".to_string(),
+            "energia renovable".to_string(),
+        ];
+        let res = gw.embed_texts_bolt(&inputs, None).await;
+        assert!(res.bolt_only);
+        assert_eq!(res.provider_id, "nvidia-bolt");
+        assert_eq!(res.dims, LOCAL_EMBED_DIMS);
+        for v in &res.vectors {
+            let n: f32 = v.iter().map(|x| x * x).sum::<f32>().sqrt();
+            assert!((n - 1.0).abs() < 1e-3);
+        }
+        assert!(cos(&res.vectors[2], &res.vectors[0]) > cos(&res.vectors[2], &res.vectors[1]));
+
+        gw.register_provider(LlmProviderInput {
+            id: "nvidia-bolt".into(),
+            name: "BOLT".into(),
+            kind: ProviderKind::LocalCluster,
+            model: "nemotron-3.5-bolt:e4b".into(),
+            endpoint: "mock://bolt".into(),
+            api_key: "k".into(),
+            priority: 50,
+            enabled: true,
+        })
+        .await
+        .unwrap();
+        let rep = gw.complete_chat_bolt_only(&req).await.unwrap();
+        assert_eq!(rep.provider_id, "nvidia-bolt");
     }
 }

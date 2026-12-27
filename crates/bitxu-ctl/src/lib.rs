@@ -7,6 +7,7 @@ pub mod deployer;
 pub mod identity;
 pub mod marketplace;
 pub mod observability;
+pub mod rag;
 pub mod storage;
 pub mod tls;
 pub mod ui;
@@ -987,6 +988,10 @@ pub fn build_router(state: ControllerAppState) -> Router {
         .route("/api/agent/events/emit", post(agent_infra::handle_emit_event))
         .route("/api/search", get(agent_infra::handle_global_search))
         .route("/api/search/index", post(agent_infra::handle_global_index_push))
+        .route("/api/search/indices", get(rag::handle_list_search_indices))
+        .route("/api/rag/status", get(rag::handle_rag_status))
+        .route("/api/rag/query", post(rag::handle_rag_query))
+        .route("/api/rag/reindex", post(rag::handle_rag_reindex))
         .route("/api/setup/status", get(handle_setup_status))
         .route("/api/setup/complete", post(handle_setup_complete))
         .route("/api/cluster/status", get(handle_cluster_status))
@@ -1634,6 +1639,8 @@ fn is_mesh_token_allowed_path(path: &str) -> bool {
             | "/api/cluster/metrics"
             | "/api/agent/mcp/announce"
             | "/api/search/index"
+            | "/api/search/indices"
+            | "/api/rag/status"
             | "/mcp"
     )
 }
@@ -5151,14 +5158,38 @@ pub(crate) async fn execute_os_mcp_tool(
                     let q = args.get("q").and_then(Value::as_str).unwrap_or("");
                     let scope = args.get("scope").and_then(Value::as_str);
                     let module_id = args.get("module_id").and_then(Value::as_str);
+                    let index = args.get("index").and_then(Value::as_str);
+                    let mode = args.get("mode").and_then(Value::as_str);
                     let limit = args.get("limit").and_then(Value::as_u64).unwrap_or(20) as usize;
-                    let res = agent_infra::search_global_index_internal(state, q, scope, module_id, limit).await;
+                    let res = agent_infra::search_unified_internal(state, q, index, Some(mode.unwrap_or("hybrid")), scope, module_id, limit).await;
+                    Ok(json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&res).unwrap() }] }))
+                }
+                "rag_semantic_search" => {
+                    let q = args.get("q").and_then(Value::as_str).unwrap_or("");
+                    let scope = args.get("scope").and_then(Value::as_str);
+                    let module_id = args.get("module_id").and_then(Value::as_str);
+                    let index = args.get("index").and_then(Value::as_str);
+                    let limit = args.get("limit").and_then(Value::as_u64).unwrap_or(10) as usize;
+                    let res = agent_infra::search_unified_internal(state, q, index, Some("semantic"), scope, module_id, limit).await;
+                    Ok(json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&res).unwrap() }] }))
+                }
+                "rag_ask_bolt" => {
+                    let req = rag::RagQueryRequest {
+                        question: args.get("question").and_then(Value::as_str).unwrap_or("").to_string(),
+                        index: args.get("index").and_then(Value::as_str).map(str::to_string),
+                        scope: args.get("scope").and_then(Value::as_str).map(str::to_string),
+                        module_id: args.get("module_id").and_then(Value::as_str).map(str::to_string),
+                        top_k: args.get("top_k").and_then(Value::as_u64).map(|n| n as usize),
+                        mode: args.get("mode").and_then(Value::as_str).map(str::to_string),
+                    };
+                    let res = rag::rag_query_with_bolt(state, req).await;
                     Ok(json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&res).unwrap() }] }))
                 }
                 "index_global_document" => {
                     let id = args.get("id").and_then(Value::as_str).unwrap_or("");
                     let doc = agent_infra::GlobalIndexDoc {
                         id: id.to_string(),
+                        index: rag::sanitize_index_name(args.get("index").and_then(Value::as_str)),
                         title: args.get("title").and_then(Value::as_str).unwrap_or("").to_string(),
                         content: args.get("content").and_then(Value::as_str).unwrap_or("").to_string(),
                         module_id: args.get("module_id").and_then(Value::as_str).unwrap_or("mcp").to_string(),

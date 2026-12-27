@@ -390,11 +390,46 @@ pub(crate) fn os_core_mcp_tool_defs() -> Vec<Value> {
                 "type": "object",
                 "properties": {
                     "q": { "type": "string" },
+                    "index": { "type": "string" },
+                    "mode": { "type": "string", "enum": ["hybrid", "lexical", "semantic"] },
                     "scope": { "type": "string" },
                     "module_id": { "type": "string" },
                     "limit": { "type": "integer" }
                 },
                 "required": ["q"],
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "rag_semantic_search",
+            "description": "Cerca semàntica (RAG amb NVIDIA BOLT local) dins un índex unificat; mateix nom d'índex que Llull i S3.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "q": { "type": "string" },
+                    "index": { "type": "string" },
+                    "scope": { "type": "string" },
+                    "module_id": { "type": "string" },
+                    "limit": { "type": "integer" }
+                },
+                "required": ["q"],
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "rag_ask_bolt",
+            "description": "Respon una pregunta en llenguatge natural amb RAG híbrid (Llull + semàntic) i NVIDIA BOLT local, citant les fonts.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "question": { "type": "string" },
+                    "index": { "type": "string" },
+                    "mode": { "type": "string", "enum": ["hybrid", "lexical", "semantic"] },
+                    "scope": { "type": "string" },
+                    "module_id": { "type": "string" },
+                    "top_k": { "type": "integer" }
+                },
+                "required": ["question"],
                 "additionalProperties": false
             }
         }),
@@ -405,6 +440,7 @@ pub(crate) fn os_core_mcp_tool_defs() -> Vec<Value> {
                 "type": "object",
                 "properties": {
                     "id": { "type": "string" },
+                    "index": { "type": "string" },
                     "title": { "type": "string" },
                     "content": { "type": "string" },
                     "module_id": { "type": "string" },
@@ -1023,6 +1059,12 @@ pub(crate) async fn run_agent_instruction_internal(
                 true
             } else if low.contains("memòr") && t_low == "search_agent_memory" {
                 true
+            } else if (low.split(|c: char| !c.is_alphanumeric()).any(|w| w == "rag")
+                || low.contains("semàn")
+                || low.contains("bolt"))
+                && t_low == "rag_ask_bolt"
+            {
+                true
             } else if (low.contains("cerca") || low.contains("llull") || low.contains("índex"))
                 && t_low == "global_search"
             {
@@ -1040,6 +1082,8 @@ pub(crate) async fn run_agent_instruction_internal(
                     json!({ "node_id": "node-1" })
                 } else if t_low == "fs_list_files" {
                     json!({ "scope": scope })
+                } else if t_low == "rag_ask_bolt" {
+                    json!({ "question": instruction, "scope": scope })
                 } else if t_low == "search_agent_memory" || t_low == "global_search" {
                     json!({ "q": instruction, "scope": scope })
                 } else {

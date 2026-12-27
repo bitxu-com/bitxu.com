@@ -605,11 +605,56 @@ export interface GlobalSearchHit {
 }
 
 export interface GlobalSearchResponse {
-  engine: 'llull' | 'local_fallback';
+  engine: 'llull' | 'local_fallback' | 'bolt_rag';
+  rag_engine?: 'bolt_rag';
+  mode?: 'hybrid' | 'lexical' | 'semantic';
+  bolt_only?: boolean;
+  lexical_hits_count?: number;
+  semantic_hits_count?: number;
   index: string;
   query: string;
   total_hits: number;
   hits: GlobalSearchHit[];
+}
+
+export interface RagCitation {
+  ref: number;
+  id: string;
+  title?: string;
+  module_id?: string;
+  snippet: string;
+  score?: number;
+  matched_by?: string[];
+}
+
+export interface RagQueryResponse {
+  question: string;
+  index: string;
+  mode: string;
+  answer: string;
+  bolt_only: boolean;
+  provider_id: string;
+  model: string;
+  citations: RagCitation[];
+}
+
+export interface RagStatusResponse {
+  bolt_only: boolean;
+  bolt_provider: string | null;
+  bolt_model: string | null;
+  embed_model: string;
+  rag_chunks: number;
+  rag_docs: number;
+  vector_store: string;
+  default_index: string;
+}
+
+export interface SearchIndexRow {
+  index: string;
+  llull_docs: number | null;
+  local_docs: number;
+  rag_docs: number;
+  rag_chunks: number;
 }
 
 export interface AgentDiagnoseResponse {
@@ -1236,16 +1281,44 @@ export class BitxuControllerClient {
     return this.call('/api/agent/triggers');
   }
 
-  globalSearch(params: { q: string; scope?: string; module_id?: string; limit?: number }): Promise<GlobalSearchResponse> {
+  globalSearch(params: {
+    q: string;
+    scope?: string;
+    module_id?: string;
+    limit?: number;
+    index?: string;
+    mode?: 'hybrid' | 'lexical' | 'semantic';
+  }): Promise<GlobalSearchResponse> {
     const sp = new URLSearchParams({ q: params.q });
     if (params.scope) sp.set('scope', params.scope);
     if (params.module_id) sp.set('module_id', params.module_id);
     if (params.limit) sp.set('limit', String(params.limit));
+    if (params.index) sp.set('index', params.index);
+    if (params.mode) sp.set('mode', params.mode);
     return this.call(`/api/search?${sp.toString()}`);
+  }
+
+  ragStatus(): Promise<RagStatusResponse> {
+    return this.call('/api/rag/status');
+  }
+
+  ragQuery(body: {
+    question: string;
+    index?: string;
+    scope?: string;
+    top_k?: number;
+    mode?: 'hybrid' | 'lexical' | 'semantic';
+  }): Promise<RagQueryResponse> {
+    return this.call('/api/rag/query', { method: 'POST', body: JSON.stringify(body) });
+  }
+
+  listSearchIndices(): Promise<{ default_index: string; indices: SearchIndexRow[] }> {
+    return this.call('/api/search/indices');
   }
 
   indexGlobalDocument(body: {
     id: string;
+    index?: string;
     action?: 'INDEX' | 'DELETE';
     title?: string;
     content?: string;

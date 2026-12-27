@@ -419,3 +419,234 @@ async fn server_llull_global_index_auto_push_and_search_e2e() {
 
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[tokio::test]
+async fn hybrid_llull_and_bolt_rag_unified_index_isolation_e2e() {
+    use axum::{
+        extract::{Path as AxPath, Query},
+        routing::{get, post},
+        Json, Router,
+    };
+    use bitxu_ai::agent::AgentConnector;
+    use bitxu_ai::gateway::{LlmProviderInput, ProviderKind};
+    use std::collections::BTreeMap;
+    use std::sync::Mutex;
+
+    type Store = Arc<Mutex<BTreeMap<String, BTreeMap<String, Value>>>>;
+    let store_llull: Store = Arc::new(Mutex::new(BTreeMap::new()));
+    let st_idx = store_llull.clone();
+    let st_srch = store_llull.clone();
+    let mock_llull = Router::new()
+        .route(
+            "/v1/{index}/index",
+            post(move |AxPath(index): AxPath<String>, Json(body): Json<Value>| {
+                let st = st_idx.clone();
+                async move {
+                    let id = body["id"].as_str().unwrap_or_default().to_string();
+                    let mut g = st.lock().unwrap();
+                    let idx = g.entry(index).or_default();
+                    if body["action"] == "DELETE" {
+                        idx.remove(&id);
+                    } else {
+                        idx.insert(id, body["fields"].clone());
+                    }
+                    Json(json!({ "status": "ok" }))
+                }
+            }),
+        )
+        .route(
+            "/v1/{index}/search",
+            get(
+                move |AxPath(index): AxPath<String>, Query(q): Query<BTreeMap<String, String>>| {
+                    let st = st_srch.clone();
+                    async move {
+                        let needle = q.get("q").cloned().unwrap_or_default().to_lowercase();
+                        let tokens: Vec<&str> = needle.split_whitespace().filter(|t| t.len() >= 3).collect();
+                        let g = st.lock().unwrap();
+                        let hits: Vec<Value> = g
+                            .get(&index)
+                            .map(|docs| {
+                                docs.iter()
+                                    .filter(|(_, f)| {
+                                        let hay = format!("{} {}", f["title"], f["content"]).to_lowercase();
+                                        tokens.iter().any(|t| hay.contains(t))
+                                    })
+                                    .map(|(id, f)| json!({ "id": id, "score": 1.0, "fields": f }))
+                                    .collect()
+                            })
+                            .unwrap_or_default();
+                        Json(json!({ "index": index, "total_hits": hits.len(), "hits": hits }))
+                    }
+                },
+            ),
+        );
+    let ll_l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let ll_addr = ll_l.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(ll_l, mock_llull).await.unwrap() });
+
+    let tmp = std::env::temp_dir().join(format!("bitxu-hybrid-rag-e2e-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&tmp);
+    let store = Arc::new(BitxuStore::in_memory(Some(&tmp.join("state"))).unwrap());
+    let state = ControllerAppState::new("ctrl-rag", "rag.bitxu.home", None)
+        .with_store(store)
+        .await
+        .unwrap();
+    state
+        .ai
+        .agent
+        .import_connectors(vec![AgentConnector {
+            id: "llull_search".into(),
+            kind: "search_engine".into(),
+            status: "paired".into(),
+            endpoint: format!("http://{ll_addr}"),
+            auth_token: Some("llull-secret".into()),
+        }])
+        .await;
+    state
+        .ai
+        .gateway
+        .register_provider(LlmProviderInput {
+            id: "zr-cloud".into(),
+            name: "Cloud ZR".into(),
+            kind: ProviderKind::CloudZeroRetention,
+            model: "qwen-zr".into(),
+            endpoint: "mock://zr".into(),
+            api_key: "sk-zr-123456".into(),
+            priority: 1,
+            enabled: true,
+        })
+        .await
+        .unwrap();
+    state
+        .ai
+        .gateway
+        .register_provider(LlmProviderInput {
+            id: "nvidia-bolt".into(),
+            name: "NVIDIA BOLT".into(),
+            kind: ProviderKind::LocalCluster,
+            model: "nemotron-3.5-bolt:e4b".into(),
+            endpoint: "mock://bolt".into(),
+            api_key: "local".into(),
+            priority: 50,
+            enabled: true,
+        })
+        .await
+        .unwrap();
+
+    let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = l.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(l, build_router(state)).await.unwrap() });
+    let base = format!("http://{addr}");
+    let http = reqwest::Client::new();
+
+    // 1. Two different unified indexes
+    let p1: Value = http
+        .post(format!("{base}/api/search/index"))
+        .json(&json!({ "index": "bitxu-s3", "id": "s3:docs/plaques.txt", "title": "plaques.txt",
+            "content": "Instal·lació plaques solars 6kW casa Girona 2026", "module_id": "s3" }))
+        .send().await.unwrap().json().await.unwrap();
+    assert_eq!(p1["index"], "bitxu-s3");
+    assert_eq!(p1["pushed_to_llull"], true);
+    assert!(p1["rag_chunks_indexed"].as_u64().unwrap() >= 1);
+    assert_eq!(p1["bolt_only"], true);
+
+    let p2: Value = http
+        .post(format!("{base}/api/search/index"))
+        .json(&json!({ "index": "bitxu-mail", "id": "mail:m1", "title": "Factura fibra",
+            "content": "Factura fibra òptica 1Gbps 39.90 EUR", "module_id": "stalwart-mail" }))
+        .send().await.unwrap().json().await.unwrap();
+    assert_eq!(p2["index"], "bitxu-mail");
+
+    // Llull received each doc ONLY in its own index
+    {
+        let g = store_llull.lock().unwrap();
+        assert!(g["bitxu-s3"].contains_key("s3:docs/plaques.txt"));
+        assert!(!g["bitxu-s3"].contains_key("mail:m1"));
+        assert!(g["bitxu-mail"].contains_key("mail:m1"));
+    }
+
+    // 2. Zero cross-contamination on semantic / hybrid search
+    let s_sem: Value = http
+        .get(format!("{base}/api/search?index=bitxu-s3&mode=semantic&q=energia+renovable"))
+        .send().await.unwrap().json().await.unwrap();
+    assert_eq!(s_sem["engine"], "bolt_rag");
+    assert_eq!(s_sem["bolt_only"], true);
+    let ids: Vec<&str> = s_sem["hits"].as_array().unwrap().iter().filter_map(|h| h["id"].as_str()).collect();
+    assert_eq!(ids, vec!["s3:docs/plaques.txt"]);
+
+    let m_sem: Value = http
+        .get(format!("{base}/api/search?index=bitxu-mail&mode=semantic&q=internet+casa"))
+        .send().await.unwrap().json().await.unwrap();
+    let ids: Vec<&str> = m_sem["hits"].as_array().unwrap().iter().filter_map(|h| h["id"].as_str()).collect();
+    assert_eq!(ids, vec!["mail:m1"]);
+
+    let g_hyb: Value = http
+        .get(format!("{base}/api/search?index=bitxu-global&mode=hybrid&q=plaques"))
+        .send().await.unwrap().json().await.unwrap();
+    assert_eq!(g_hyb["total_hits"], 0);
+
+    let s_hyb: Value = http
+        .get(format!("{base}/api/search?index=bitxu-s3&mode=hybrid&q=plaques+solars"))
+        .send().await.unwrap().json().await.unwrap();
+    assert_eq!(s_hyb["engine"], "llull");
+    assert_eq!(s_hyb["rag_engine"], "bolt_rag");
+    assert_eq!(s_hyb["hits"][0]["id"], "s3:docs/plaques.txt");
+    assert_eq!(s_hyb["hits"][0]["matched_by"], json!(["llull", "bolt_rag"]));
+
+    // 3. Unified index listing
+    let idxs: Value = http.get(format!("{base}/api/search/indices")).send().await.unwrap().json().await.unwrap();
+    let rows = idxs["indices"].as_array().unwrap();
+    for name in ["bitxu-s3", "bitxu-mail"] {
+        let row = rows.iter().find(|r| r["index"] == name).unwrap_or_else(|| panic!("falta índex {name}"));
+        assert_eq!(row["rag_docs"], 1);
+        assert_eq!(row["llull_docs"], Value::Null); // mock Llull no exposa /v1/indices
+    }
+
+    // 4. BOLT-only RAG query (never the cloud provider)
+    let rag: Value = http
+        .post(format!("{base}/api/rag/query"))
+        .json(&json!({ "index": "bitxu-s3", "question": "Quanta potència solar tenim?" }))
+        .send().await.unwrap().json().await.unwrap();
+    assert_eq!(rag["bolt_only"], true);
+    assert_eq!(rag["provider_id"], "nvidia-bolt");
+    assert!(rag["citations"].as_array().unwrap().iter().any(|c| c["id"] == "s3:docs/plaques.txt"));
+    assert!(rag["citations"].as_array().unwrap().iter().all(|c| c["id"] != "mail:m1"));
+
+    // 5. MCP tools
+    for (tool, args) in [
+        ("rag_semantic_search", json!({ "q": "energia renovable", "index": "bitxu-s3" })),
+        ("rag_ask_bolt", json!({ "question": "Quanta potència solar tenim?", "index": "bitxu-s3" })),
+    ] {
+        let r: Value = http
+            .post(format!("{base}/mcp"))
+            .json(&json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "name": tool, "arguments": args } }))
+            .send().await.unwrap().json().await.unwrap();
+        assert!(
+            r["result"]["content"][0]["text"].as_str().unwrap_or_default().contains("s3:docs/plaques.txt"),
+            "eina MCP {tool}: {r}"
+        );
+    }
+
+    // 6. Synchronized delete removes from Llull AND RAG of that index only
+    let del: Value = http
+        .post(format!("{base}/api/search/index"))
+        .json(&json!({ "index": "bitxu-s3", "id": "s3:docs/plaques.txt", "action": "DELETE" }))
+        .send().await.unwrap().json().await.unwrap();
+    assert_eq!(del["pushed_to_llull"], true);
+    assert!(del["rag_chunks_deleted"].as_u64().unwrap() >= 1);
+    {
+        let g = store_llull.lock().unwrap();
+        assert!(g["bitxu-s3"].is_empty());
+        assert!(g["bitxu-mail"].contains_key("mail:m1"));
+    }
+    let after_s3: Value = http
+        .get(format!("{base}/api/search?index=bitxu-s3&mode=semantic&q=energia+renovable"))
+        .send().await.unwrap().json().await.unwrap();
+    assert_eq!(after_s3["total_hits"], 0);
+    let after_mail: Value = http
+        .get(format!("{base}/api/search?index=bitxu-mail&mode=semantic&q=internet+casa"))
+        .send().await.unwrap().json().await.unwrap();
+    assert_eq!(after_mail["total_hits"], 1);
+
+    let _ = fs::remove_dir_all(&tmp);
+}

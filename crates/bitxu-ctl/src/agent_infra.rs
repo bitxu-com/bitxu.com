@@ -183,6 +183,8 @@ pub struct AgentFileEntry {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GlobalIndexDoc {
     pub id: String,
+    #[serde(default = "crate::rag::default_index_string")]
+    pub index: String,
     pub title: String,
     pub content: String,
     pub module_id: String,
@@ -196,7 +198,7 @@ pub struct GlobalIndexDoc {
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
-struct AgentInfraInner {
+pub(crate) struct AgentInfraInner {
     approvals: Vec<AgentApprovalRecord>,
     allowlist: BTreeMap<String, ChannelSenderEntry>,
     sessions: BTreeMap<String, AgentSessionRecord>,
@@ -204,12 +206,14 @@ struct AgentInfraInner {
     triggers: BTreeMap<String, AgentTriggerRule>,
     events: Vec<AgentEventRecord>,
     #[serde(default)]
-    global_index: BTreeMap<String, GlobalIndexDoc>,
+    pub(crate) global_index: BTreeMap<String, GlobalIndexDoc>,
+    #[serde(default)]
+    pub(crate) rag_chunks: BTreeMap<String, crate::rag::RagChunkRecord>,
 }
 
 #[derive(Clone)]
 pub struct AgentInfraState {
-    inner: Arc<RwLock<AgentInfraInner>>,
+    pub(crate) inner: Arc<RwLock<AgentInfraInner>>,
     files_root: Arc<RwLock<PathBuf>>,
     share_secret: Arc<Vec<u8>>,
 }
@@ -815,6 +819,7 @@ pub async fn fs_write_file_internal(
         state,
         GlobalIndexDoc {
             id: format!("file:{}", entry.key),
+            index: crate::rag::sanitize_index_name(None),
             title: rel_str.clone(),
             content: index_content,
             module_id: "s3".into(),
@@ -943,7 +948,7 @@ pub async fn fs_delete_file_internal(
             .await
         {
             if resp.status().is_success() {
-                let _ = delete_global_doc_internal(state, &format!("file:{scope_clean}/{zone_clean}/{rel_str}")).await;
+                let _ = delete_global_doc_internal(state, None, &format!("file:{scope_clean}/{zone_clean}/{rel_str}")).await;
                 return Ok("rack_s3".into());
             }
         }
@@ -955,7 +960,7 @@ pub async fn fs_delete_file_internal(
         return Err(format!("Fitxer no trobat: {scope_clean}/{zone_clean}/{rel_str}"));
     }
     fs::remove_file(target).map_err(|e| e.to_string())?;
-    let _ = delete_global_doc_internal(state, &format!("file:{scope_clean}/{zone_clean}/{rel_str}")).await;
+    let _ = delete_global_doc_internal(state, None, &format!("file:{scope_clean}/{zone_clean}/{rel_str}")).await;
     Ok("local_sovereign".into())
 }
 
@@ -1680,6 +1685,7 @@ pub(crate) async fn handle_create_memory(
         &state,
         GlobalIndexDoc {
             id: format!("mem:{}", entry.id),
+            index: crate::rag::sanitize_index_name(None),
             title: entry.title.clone(),
             content: entry.content.clone(),
             module_id: "memory".into(),
@@ -1944,21 +1950,19 @@ fn url_encode_param(input: &str) -> String {
     out
 }
 
-pub async fn index_global_doc_internal(
-    state: &ControllerAppState,
-    doc: GlobalIndexDoc,
-) -> Value {
+pub async fn index_global_doc_internal(state: &ControllerAppState, mut doc: GlobalIndexDoc) -> Value {
+    doc.index = crate::rag::sanitize_index_name(Some(&doc.index));
     let doc_id = doc.id.clone();
+    let idx = doc.index.clone();
     {
         let mut g = state.agent_infra.inner.write().await;
-        g.global_index.insert(doc_id.clone(), doc.clone());
+        g.global_index
+            .insert(crate::rag::composite_doc_key(&idx, &doc_id), doc.clone());
     }
     let mut pushed_to_llull = false;
-    let mut index_name = "bitxu-global".to_string();
     let mut llull_error: Option<String> = None;
 
-    if let Some((base, idx, tok)) = resolve_llull_target(state).await {
-        index_name = idx.clone();
+    if let Some((base, _default_idx, tok)) = resolve_llull_target(state).await {
         let url = format!("{base}/v1/{idx}/index");
         let payload = json!({
             "id": doc.id,
@@ -1971,6 +1975,7 @@ pub async fn index_global_doc_internal(
                 "scope": doc.scope,
                 "zone": doc.zone,
                 "path": doc.path,
+                "index": idx,
             }
         });
         let mut req = state.http_client.post(&url).json(&payload);
@@ -1984,24 +1989,35 @@ pub async fn index_global_doc_internal(
         }
     }
 
+    let (chunks, model, backend) = crate::rag::upsert_document_rag(state, &doc).await;
+
     json!({
         "ok": true,
         "id": doc_id,
         "action": "INDEX",
-        "index": index_name,
+        "index": idx,
         "pushed_to_llull": pushed_to_llull,
         "llull_error": llull_error,
+        "rag_chunks_indexed": chunks,
+        "rag_embed_model": model,
+        "rag_embed_backend": backend,
+        "bolt_only": true,
     })
 }
 
-pub async fn delete_global_doc_internal(state: &ControllerAppState, doc_id: &str) -> Value {
+pub async fn delete_global_doc_internal(
+    state: &ControllerAppState,
+    index: Option<&str>,
+    doc_id: &str,
+) -> Value {
+    let idx = crate::rag::sanitize_index_name(index);
     {
-        state.agent_infra.inner.write().await.global_index.remove(doc_id);
+        let mut g = state.agent_infra.inner.write().await;
+        g.global_index
+            .remove(&crate::rag::composite_doc_key(&idx, doc_id));
     }
     let mut pushed_to_llull = false;
-    let mut index_name = "bitxu-global".to_string();
-    if let Some((base, idx, tok)) = resolve_llull_target(state).await {
-        index_name = idx.clone();
+    if let Some((base, _default_idx, tok)) = resolve_llull_target(state).await {
         let url = format!("{base}/v1/{idx}/index");
         let mut req = state
             .http_client
@@ -2014,17 +2030,20 @@ pub async fn delete_global_doc_internal(state: &ControllerAppState, doc_id: &str
             pushed_to_llull = resp.status().is_success();
         }
     }
+    let rag_deleted = crate::rag::delete_document_rag(state, &idx, doc_id).await;
     json!({
         "ok": true,
         "id": doc_id,
         "action": "DELETE",
-        "index": index_name,
+        "index": idx,
         "pushed_to_llull": pushed_to_llull,
+        "rag_chunks_deleted": rag_deleted,
     })
 }
 
-pub async fn search_global_index_internal(
+async fn lexical_search_index(
     state: &ControllerAppState,
+    idx: &str,
     query: &str,
     scope: Option<&str>,
     module_id: Option<&str>,
@@ -2035,7 +2054,7 @@ pub async fn search_global_index_internal(
     let scope_norm = scope.filter(|s| !s.trim().is_empty()).map(sanitize_scope);
     let mod_norm = module_id.filter(|s| !s.trim().is_empty()).map(|s| s.trim().to_ascii_lowercase());
 
-    if let Some((base, idx, tok)) = resolve_llull_target(state).await {
+    if let Some((base, _default_idx, tok)) = resolve_llull_target(state).await {
         let url = format!(
             "{base}/v1/{idx}/search?q={}&fuzzy=true&hits_per_page={max_hits}",
             url_encode_param(q_trim)
@@ -2078,7 +2097,7 @@ pub async fn search_global_index_internal(
         }
     }
 
-    // Fallback: lexical search over the local mirror in agent_infra
+    // Fallback: lexical search over the local mirror (strictly the same index)
     let terms: Vec<String> = q_trim
         .to_lowercase()
         .split(|c: char| !c.is_alphanumeric())
@@ -2089,6 +2108,7 @@ pub async fn search_global_index_internal(
     let mut scored: Vec<(usize, &GlobalIndexDoc)> = g
         .global_index
         .values()
+        .filter(|d| d.index == idx)
         .filter(|d| scope_norm.as_deref().is_none_or(|sc| d.scope == sc))
         .filter(|d| {
             mod_norm
@@ -2126,17 +2146,99 @@ pub async fn search_global_index_internal(
         .collect();
     json!({
         "engine": "local_fallback",
-        "index": "bitxu-global",
+        "index": idx,
         "query": q_trim,
         "total_hits": hits.len(),
         "hits": hits,
     })
 }
 
+pub async fn search_unified_internal(
+    state: &ControllerAppState,
+    query: &str,
+    index: Option<&str>,
+    mode: Option<&str>,
+    scope: Option<&str>,
+    module_id: Option<&str>,
+    limit: usize,
+) -> Value {
+    let idx = crate::rag::sanitize_index_name(index);
+    let m = match mode.map(|s| s.trim().to_ascii_lowercase()).as_deref() {
+        Some("lexical") => "lexical",
+        Some("semantic") => "semantic",
+        _ => "hybrid",
+    };
+    let max_hits = limit.clamp(1, 50);
+    let q_trim = query.trim();
+
+    let mut lexical_engine = "local_fallback".to_string();
+    let mut lex_hits: Vec<Value> = Vec::new();
+    if m != "semantic" {
+        let lex = lexical_search_index(state, &idx, q_trim, scope, module_id, max_hits).await;
+        lexical_engine = lex["engine"].as_str().unwrap_or("local_fallback").to_string();
+        lex_hits = lex["hits"].as_array().cloned().unwrap_or_default();
+    }
+    let mut sem_hits: Vec<Value> = Vec::new();
+    if m != "lexical" {
+        let sem = crate::rag::semantic_search_index(state, &idx, q_trim, scope, module_id, max_hits).await;
+        sem_hits = sem["hits"].as_array().cloned().unwrap_or_default();
+    }
+    let (lex_n, sem_n) = (lex_hits.len(), sem_hits.len());
+
+    match m {
+        "lexical" => json!({
+            "engine": lexical_engine,
+            "mode": "lexical",
+            "index": idx,
+            "query": q_trim,
+            "total_hits": lex_n,
+            "hits": lex_hits,
+        }),
+        "semantic" => json!({
+            "engine": "bolt_rag",
+            "mode": "semantic",
+            "bolt_only": true,
+            "index": idx,
+            "query": q_trim,
+            "total_hits": sem_n,
+            "hits": sem_hits,
+        }),
+        _ => {
+            let fused = crate::rag::fuse_hybrid_rrf(&idx, lex_hits, sem_hits, max_hits);
+            json!({
+                "engine": lexical_engine,
+                "rag_engine": "bolt_rag",
+                "mode": "hybrid",
+                "bolt_only": true,
+                "index": idx,
+                "query": q_trim,
+                "lexical_hits_count": lex_n,
+                "semantic_hits_count": sem_n,
+                "total_hits": fused.len(),
+                "hits": fused,
+            })
+        }
+    }
+}
+
+pub async fn search_global_index_internal(
+    state: &ControllerAppState,
+    query: &str,
+    scope: Option<&str>,
+    module_id: Option<&str>,
+    limit: usize,
+) -> Value {
+    search_unified_internal(state, query, None, Some("hybrid"), scope, module_id, limit).await
+}
+
 #[derive(Debug, Default, Deserialize)]
 pub(crate) struct GlobalSearchQuery {
     #[serde(default)]
     q: String,
+    #[serde(default)]
+    index: Option<String>,
+    #[serde(default)]
+    mode: Option<String>,
     #[serde(default)]
     scope: Option<String>,
     #[serde(default)]
@@ -2150,9 +2252,11 @@ pub(crate) async fn handle_global_search(
     Query(q): Query<GlobalSearchQuery>,
 ) -> Json<Value> {
     Json(
-        search_global_index_internal(
+        search_unified_internal(
             &state,
             &q.q,
+            q.index.as_deref(),
+            q.mode.as_deref(),
             q.scope.as_deref(),
             q.module_id.as_deref(),
             q.limit.unwrap_or(20),
@@ -2164,6 +2268,8 @@ pub(crate) async fn handle_global_search(
 #[derive(Debug, Deserialize)]
 pub(crate) struct GlobalIndexPushBody {
     id: String,
+    #[serde(default)]
+    index: Option<String>,
     #[serde(default = "default_index_action")]
     action: String,
     #[serde(default)]
@@ -2206,12 +2312,13 @@ pub(crate) async fn handle_global_index_push(
     }
     let action = body.action.trim().to_ascii_uppercase();
     let res = if action == "DELETE" {
-        delete_global_doc_internal(&state, id).await
+        delete_global_doc_internal(&state, body.index.as_deref(), id).await
     } else {
         index_global_doc_internal(
             &state,
             GlobalIndexDoc {
                 id: id.to_string(),
+                index: crate::rag::sanitize_index_name(body.index.as_deref()),
                 title: body.title,
                 content: body.content,
                 module_id: body.module_id,

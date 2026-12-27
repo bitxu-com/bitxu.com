@@ -67,7 +67,10 @@ spec:
             - name: OLLAMA_NUM_PARALLEL
               value: "1"
             - name: OLLAMA_MAX_LOADED_MODELS
-              value: "1"
+              value: "2"
+            # Model d'embeddings local per al RAG semàntic (coexisteix amb BOLT dins els 6Gi).
+            - name: BITXU_BOLT_EMBED_MODEL
+              value: "nomic-embed-text"
             - name: OLLAMA_MAX_QUEUE
               value: "32"
             - name: OLLAMA_KEEP_ALIVE
@@ -81,7 +84,7 @@ spec:
                 command:
                   - /bin/sh
                   - -c
-                  - "(sleep 5 && ollama pull ${BITXU_BOLT_SOURCE_MODEL} && printf 'FROM %s\nPARAMETER num_ctx %s\n' \"${BITXU_BOLT_SOURCE_MODEL}\" \"${OLLAMA_CONTEXT_LENGTH:-65536}\" > /tmp/Modelfile.bolt && ollama create ${BITXU_DEFAULT_BOLT_MODEL:-nemotron-3.5-bolt:e4b} -f /tmp/Modelfile.bolt >/tmp/bolt-pull.log 2>&1) &"
+                  - "(sleep 5 && ollama pull ${BITXU_BOLT_SOURCE_MODEL} && printf 'FROM %s\nPARAMETER num_ctx %s\n' \"${BITXU_BOLT_SOURCE_MODEL}\" \"${OLLAMA_CONTEXT_LENGTH:-65536}\" > /tmp/Modelfile.bolt && ollama create ${BITXU_DEFAULT_BOLT_MODEL:-nemotron-3.5-bolt:e4b} -f /tmp/Modelfile.bolt >/tmp/bolt-pull.log 2>&1; ollama pull ${BITXU_BOLT_EMBED_MODEL:-nomic-embed-text} >>/tmp/bolt-pull.log 2>&1) &"
           readinessProbe:
             httpGet:
               path: /v1/models

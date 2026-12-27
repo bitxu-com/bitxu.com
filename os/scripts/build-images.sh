@@ -43,7 +43,7 @@ assert (root / "os/k8s/core-postgres.yaml").is_file()
 bolt_yaml = (root / "os/k8s/core-bolt.yaml")
 assert bolt_yaml.is_file()
 bolt_text = bolt_yaml.read_text()
-for needle in ('memory: "6Gi"', "OLLAMA_CONTEXT_LENGTH", "OLLAMA_FLASH_ATTENTION", "OLLAMA_KV_CACHE_TYPE", "OLLAMA_NUM_PARALLEL"):
+for needle in ('memory: "6Gi"', "OLLAMA_CONTEXT_LENGTH", "OLLAMA_FLASH_ATTENTION", "OLLAMA_KV_CACHE_TYPE", "OLLAMA_NUM_PARALLEL", "BITXU_BOLT_EMBED_MODEL"):
     assert needle in bolt_text, f"Falta configuració BOLT <=6Gi '{needle}' a {bolt_yaml}"
 agent_yaml = (root / "os/k8s/core-agent.yaml")
 assert agent_yaml.is_file()
