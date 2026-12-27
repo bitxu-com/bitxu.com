@@ -368,6 +368,12 @@ pub fn render_dashboard_html() -> &'static str {
       </section>
 
       <section class="card">
+        <h2>Aprovacions Humanes i Repositori de Fitxers Agèntic</h2>
+        <div id="agent-approvals-list" style="margin-bottom:10px;"></div>
+        <div id="agent-files-list" style="margin-bottom:10px;"></div>
+      </section>
+
+      <section class="card">
         <h2>Instància Autònoma, Anywhere (*.is.bitxu.com) i CA Domèstica</h2>
         <div id="instance-summary" class="banner">Carregant...</div>
         <div id="tls-summary" class="meta" style="margin-bottom:10px;"></div>
@@ -827,7 +833,7 @@ pub fn render_dashboard_html() -> &'static str {
     }
 
     async function refresh() {
-      const [status, health, metrics, appsData, catalogData, mpData, updatesData, nodesData, usersData, dnsData, auditData, sovData, llmData, connData, mcpRegData, instData, tlsData, bkTargetsData, bkPoliciesData, bkHistoryData, meshData, meshRxData, boltBpData] = await Promise.all([
+      const [status, health, metrics, appsData, catalogData, mpData, updatesData, nodesData, usersData, dnsData, auditData, sovData, llmData, connData, mcpRegData, instData, tlsData, bkTargetsData, bkPoliciesData, bkHistoryData, meshData, meshRxData, boltBpData, approvalsData, agentFilesData] = await Promise.all([
         api('/api/cluster/status'),
         api('/api/cluster/health'),
         api('/api/cluster/metrics').catch(() => null),
@@ -850,7 +856,9 @@ pub fn render_dashboard_html() -> &'static str {
         api('/api/backups/history').catch(() => ({ history: [] })),
         api('/api/mesh/clusters').catch(() => ({ clusters: [] })),
         api('/api/mesh/backups/list').catch(() => ({ replicas: [] })),
-        api('/api/agent/multi-cluster-blueprint').catch(() => null)
+        api('/api/agent/multi-cluster-blueprint').catch(() => null),
+        api('/api/agent/approvals?status=pending').catch(() => ({ approvals: [], pending_count: 0 })),
+        api('/api/agent/files?scope=personal&zone=all').catch(() => ({ files: [], backend: 'local_sovereign' }))
       ]);
 
       document.getElementById('auth-box').style.display = 'none';
@@ -1020,6 +1028,16 @@ pub fn render_dashboard_html() -> &'static str {
         '<div class="list-item"><div><strong>' + esc(ev.action) + '</strong> <code>' + esc(ev.server_id) + '</code> <span class="meta">' + esc(ev.summary) + '</span></div>' +
         '<span class="pill">' + esc(ev.tools_count) + ' eines</span></div>'
       ).join('') || '<p class="meta">Cap anunci recent.</p>';
+      document.getElementById('agent-approvals-list').innerHTML = (approvalsData.approvals || []).map(a =>
+        '<div class="list-item"><div><strong>' + esc(a.server_id + '.' + a.tool_name) + '</strong> <span class="pill warn">' + esc(a.risk_level) + '</span>' +
+        '<div class="meta">' + esc(a.source_channel) + ' · ' + esc(a.scope) + ' · ' + esc(a.reason) + '</div></div>' +
+        '<div class="row"><button onclick="postAction(\'/api/agent/approvals/' + esc(a.id) + '/approve\', {})">Aprovar</button>' +
+        '<button class="danger" onclick="postAction(\'/api/agent/approvals/' + esc(a.id) + '/reject\', {})">Rebutjar</button></div></div>'
+      ).join('') || '<p class="meta">Cap acció pendent d\'aprovació.</p>';
+      document.getElementById('agent-files-list').innerHTML = (agentFilesData.files || []).map(f =>
+        '<div class="list-item"><div><strong>/' + esc(f.zone + '/' + f.path) + '</strong> <span class="meta">' + esc(f.size_bytes) + ' B · ' + esc(agentFilesData.backend || '') + '</span></div>' +
+        '<span class="pill">' + esc(f.scope) + '</span></div>'
+      ).join('') || '<p class="meta">Cap fitxer al Repositori Agèntic.</p>';
       if (instData) {
         document.getElementById('instance-summary').innerHTML =
           '<strong>Instància:</strong> <code>' + esc(instData.instance_id) + '</code> · Perfil: <span class="pill ok">' + esc(instData.profile) + '</span> · ' +

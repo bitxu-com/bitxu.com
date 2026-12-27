@@ -10,7 +10,10 @@ import {
 } from 'react-native';
 import { Dictionary } from '../i18n';
 import {
+  AgentApprovalItem,
   AgentConnectorItem,
+  AgentFileEntry,
+  AgentFileZone,
   ApiError,
   AppBackupPolicyItem,
   AuditResponse,
@@ -42,7 +45,7 @@ import {
 import { palette, radius } from '../theme';
 import { MinimalistPhoneScreen } from './MinimalistPhoneScreen';
 
-type DashboardTab = 'overview' | 'apps' | 'monitor' | 'logs' | 'nodes' | 'users' | 'ai' | 'backups' | 'sovereignty';
+type DashboardTab = 'overview' | 'apps' | 'files' | 'monitor' | 'logs' | 'nodes' | 'users' | 'ai' | 'backups' | 'sovereignty';
 
 interface DashboardScreenProps {
   controllerUrl: string;
@@ -140,6 +143,16 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   const [mcpAnnouncements, setMcpAnnouncements] = useState<McpAnnouncementItem[]>([]);
   const [simMcpId, setSimMcpId] = useState('');
   const [simMcpName, setSimMcpName] = useState('');
+  const [approvals, setApprovals] = useState<AgentApprovalItem[]>([]);
+  const [filesScope, setFilesScope] = useState('personal');
+  const [filesZone, setFilesZone] = useState<AgentFileZone>('inbox');
+  const [filesSearch, setFilesSearch] = useState('');
+  const [filesList, setFilesList] = useState<AgentFileEntry[]>([]);
+  const [filesBackend, setFilesBackend] = useState('local_sovereign');
+  const [newFilePath, setNewFilePath] = useState('');
+  const [newFileContent, setNewFileContent] = useState('');
+  const [filePreview, setFilePreview] = useState<string | null>(null);
+  const [shareLinkOut, setShareLinkOut] = useState<string | null>(null);
 
   const loadFilteredLogs = useCallback(
     async (ns = logNsFilter, lvl = logLevelFilter, q = logQueryFilter) => {
@@ -185,6 +198,8 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
         meshRes,
         boltBpRes,
         mcpRegRes,
+        approvalsRes,
+        filesRes,
       ] = await Promise.all([
         client.getInstanceInfo(),
         client.getClusterStatus(),
@@ -220,6 +235,14 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
         client.listMeshClusters().catch(() => ({ clusters: [] })),
         client.getMultiClusterBlueprint().catch(() => null),
         client.getAgentMcpRegistry().catch(() => ({ servers: [], announcements: [], total_tools: 0 })),
+        client.listAgentApprovals('pending').catch(() => ({ approvals: [], pending_count: 0 })),
+        client
+          .listAgentFiles({
+            scope: filesScope.trim() || 'personal',
+            zone: filesZone,
+            q: filesSearch.trim() || undefined,
+          })
+          .catch(() => ({ backend: 'local_sovereign', scope: 'personal', zones: ['inbox', 'scratch', 'shared'] as AgentFileZone[], files: [] })),
       ]);
       setAuthNeeded(false);
       setInstance(instRes);
@@ -252,6 +275,9 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
       setBoltBlueprint(boltBpRes);
       setMcpServers(mcpRegRes.servers);
       setMcpAnnouncements(mcpRegRes.announcements);
+      setApprovals(approvalsRes.approvals);
+      setFilesList(filesRes.files);
+      setFilesBackend(filesRes.backend);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         setAuthNeeded(true);
@@ -261,7 +287,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [client, logNsFilter, logLevelFilter, logQueryFilter, mpSearch, mpCategory]);
+  }, [client, logNsFilter, logLevelFilter, logQueryFilter, mpSearch, mpCategory, filesScope, filesZone, filesSearch]);
 
   useEffect(() => {
     refreshAll();
@@ -415,11 +441,12 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           [
             ['overview', t.tabOverview],
             ['apps', t.tabApps],
+            ['files', t.tabFiles],
             ['monitor', t.tabMonitor],
             ['logs', t.tabLogs],
             ['nodes', t.tabNodes],
             ['users', t.tabUsers],
-            ['ai', t.tabAi],
+            ['ai', approvals.length > 0 ? `${t.tabAi} (${approvals.length})` : t.tabAi],
             ['backups', t.tabBackups],
             ['sovereignty', t.tabSovereignty],
           ] as Array<[DashboardTab, string]>
@@ -511,6 +538,166 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                     </View>
                   ))
                 )}
+              </View>
+            </View>
+          )}
+
+          {tab === 'files' && (
+            <View style={styles.section}>
+              <View style={styles.card}>
+                <View style={styles.rowBetween}>
+                  <Text style={styles.cardTitle}>{t.filesTitle}</Text>
+                  <View style={styles.statusBadge}>
+                    <Text style={styles.statusBadgeText}>{filesBackend}</Text>
+                  </View>
+                </View>
+                <View style={styles.nodeBtns}>
+                  {(['inbox', 'scratch', 'shared'] as AgentFileZone[]).map((z) => (
+                    <TouchableOpacity
+                      key={z}
+                      style={[styles.smallBtn, filesZone === z && styles.roleActive]}
+                      onPress={() => setFilesZone(z)}
+                    >
+                      <Text style={styles.smallBtnText}>/{z}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <TextInput
+                  style={styles.input}
+                  value={filesScope}
+                  onChangeText={setFilesScope}
+                  placeholder="Àmbit (ex: personal, llar, feina)"
+                  placeholderTextColor={palette.inkMuted}
+                  autoCapitalize="none"
+                />
+                <TextInput
+                  style={styles.input}
+                  value={filesSearch}
+                  onChangeText={setFilesSearch}
+                  placeholder={t.filesSearchPlaceholder}
+                  placeholderTextColor={palette.inkMuted}
+                />
+                {filesList.length === 0 ? (
+                  <Text style={styles.mutedText}>{t.filesEmpty}</Text>
+                ) : (
+                  filesList.map((f) => (
+                    <View key={f.key} style={styles.listRow}>
+                      <Text style={styles.boldText}>{f.path}</Text>
+                      <Text style={styles.mutedText}>
+                        /{f.zone} · {f.size_bytes} B · {f.mime_type}
+                      </Text>
+                      <View style={styles.nodeBtns}>
+                        <TouchableOpacity
+                          style={styles.smallBtn}
+                          onPress={async () => {
+                            try {
+                              const r = await client.readAgentFile({
+                                scope: f.scope,
+                                zone: f.zone,
+                                path: f.path,
+                              });
+                              setFilePreview(r.content_text ?? `[Binari: ${f.size_bytes} B]`);
+                            } catch (e) {
+                              setFilePreview(e instanceof Error ? e.message : String(e));
+                            }
+                          }}
+                        >
+                          <Text style={styles.smallBtnText}>{t.filesReadBtn}</Text>
+                        </TouchableOpacity>
+                        {f.zone !== 'shared' && (
+                          <TouchableOpacity
+                            style={styles.smallBtn}
+                            onPress={() =>
+                              runAction(`mv-${f.key}`, () =>
+                                client.moveAgentFile({
+                                  scope: f.scope,
+                                  from_zone: f.zone,
+                                  from_path: f.path,
+                                  to_zone: 'shared',
+                                  to_path: f.path,
+                                }),
+                              )
+                            }
+                          >
+                            <Text style={styles.smallBtnText}>{t.filesPromoteBtn}</Text>
+                          </TouchableOpacity>
+                        )}
+                        <TouchableOpacity
+                          style={styles.smallBtn}
+                          onPress={async () => {
+                            try {
+                              const sl = await client.createAgentFileShareLink({
+                                scope: f.scope,
+                                zone: f.zone,
+                                path: f.path,
+                              });
+                              setShareLinkOut(`${controllerUrl}${sl.url}`);
+                            } catch (e) {
+                              setShareLinkOut(e instanceof Error ? e.message : String(e));
+                            }
+                          }}
+                        >
+                          <Text style={styles.smallBtnText}>{t.filesShareBtn}</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={styles.smallDangerBtn}
+                          onPress={() =>
+                            runAction(`del-file-${f.key}`, () =>
+                              client.deleteAgentFile({
+                                scope: f.scope,
+                                zone: f.zone,
+                                path: f.path,
+                              }),
+                            )
+                          }
+                        >
+                          <Text style={styles.smallDangerText}>{t.deleteBtn}</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  ))
+                )}
+                {filePreview && <Text style={styles.alertLine}>{filePreview}</Text>}
+                {shareLinkOut && <Text style={styles.linkMono}>{shareLinkOut}</Text>}
+              </View>
+
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>{t.filesWriteBtn} (/{filesZone})</Text>
+                <TextInput
+                  style={styles.input}
+                  value={newFilePath}
+                  onChangeText={setNewFilePath}
+                  placeholder="ex: nota-factura.md"
+                  placeholderTextColor={palette.inkMuted}
+                  autoCapitalize="none"
+                />
+                <TextInput
+                  style={styles.input}
+                  value={newFileContent}
+                  onChangeText={setNewFileContent}
+                  placeholder="Contingut del fitxer..."
+                  placeholderTextColor={palette.inkMuted}
+                  multiline
+                />
+                <TouchableOpacity
+                  style={styles.primaryBtn}
+                  onPress={() => {
+                    if (!newFilePath.trim()) return;
+                    runAction('write-agent-file', async () => {
+                      await client.writeAgentFile({
+                        scope: filesScope.trim() || 'personal',
+                        zone: filesZone,
+                        path: newFilePath.trim(),
+                        content_text: newFileContent,
+                        source: 'mobile',
+                      });
+                      setNewFilePath('');
+                      setNewFileContent('');
+                    });
+                  }}
+                >
+                  <Text style={styles.primaryBtnText}>{t.filesWriteBtn}</Text>
+                </TouchableOpacity>
               </View>
             </View>
           )}
@@ -1206,6 +1393,48 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                     </Text>
                   </View>
                 ))}
+              </View>
+
+              {/* Human Approvals Queue */}
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>
+                  {t.approvalsTitle} ({approvals.length})
+                </Text>
+                {approvals.length === 0 ? (
+                  <Text style={styles.mutedText}>{t.approvalsEmpty}</Text>
+                ) : (
+                  approvals.map((a) => (
+                    <View key={a.id} style={styles.listRow}>
+                      <Text style={styles.boldText}>
+                        {a.server_id}.{a.tool_name} [{a.risk_level}]
+                      </Text>
+                      <Text style={styles.mutedText}>
+                        {a.source_channel} · {a.scope} · {a.reason}
+                      </Text>
+                      <Text style={styles.linkMono}>{JSON.stringify(a.arguments)}</Text>
+                      <View style={styles.nodeBtns}>
+                        <TouchableOpacity
+                          style={styles.primaryBtn}
+                          disabled={busyAction === `apr-${a.id}`}
+                          onPress={() =>
+                            runAction(`apr-${a.id}`, () => client.approveAgentAction(a.id))
+                          }
+                        >
+                          <Text style={styles.primaryBtnText}>{t.approveBtn}</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={styles.smallDangerBtn}
+                          disabled={busyAction === `rej-${a.id}`}
+                          onPress={() =>
+                            runAction(`rej-${a.id}`, () => client.rejectAgentAction(a.id))
+                          }
+                        >
+                          <Text style={styles.smallDangerText}>{t.rejectBtn}</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  ))
+                )}
               </View>
 
               {/* Agent Chat & Voice Turn */}

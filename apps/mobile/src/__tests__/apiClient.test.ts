@@ -371,4 +371,101 @@ describe('BitxuControllerClient JWT & Observability/Catalog endpoints', () => {
     const diag = await client.diagnoseClusterWithAgent();
     expect(diag.status).toBe('healthy');
   });
+
+  it('manages persistent human approvals and agentic file repository', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            pending_count: 1,
+            approvals: [
+              {
+                id: 'apr-1',
+                status: 'pending',
+                server_id: 'bitxu-os-core',
+                tool_name: 'fs_delete_file',
+                risk_level: 'destructive',
+                arguments: { zone: 'shared', path: 'old.txt' },
+                reason: 'Cal aprovació',
+                source_channel: 'telegram',
+                scope: 'personal',
+                created_at: '2026-12-27T00:00:00Z',
+                expires_at: '2026-12-30T00:00:00Z',
+              },
+            ],
+          }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            approval: {
+              id: 'apr-1',
+              status: 'approved',
+              server_id: 'bitxu-os-core',
+              tool_name: 'fs_delete_file',
+              risk_level: 'destructive',
+              arguments: { zone: 'shared', path: 'old.txt' },
+              reason: 'Cal aprovació',
+              source_channel: 'telegram',
+              scope: 'personal',
+              created_at: '2026-12-27T00:00:00Z',
+              expires_at: '2026-12-30T00:00:00Z',
+            },
+          }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 201,
+        text: async () =>
+          JSON.stringify({
+            backend: 'rack_s3',
+            ingested_event: true,
+            file: {
+              scope: 'llar',
+              zone: 'inbox',
+              path: 'nota.md',
+              key: 'llar/inbox/nota.md',
+              size_bytes: 5,
+              sha256: 'abc',
+              mime_type: 'text/markdown; charset=utf-8',
+              modified_at: '2026-12-27T00:00:00Z',
+            },
+          }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 201,
+        text: async () =>
+          JSON.stringify({
+            token: 'tok.sig',
+            url: '/api/agent/files/share/tok.sig',
+            expires_at: '2026-12-27T01:00:00Z',
+          }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const client = new BitxuControllerClient('http://127.0.0.1:8080', 'tok');
+    const list = await client.listAgentApprovals('pending');
+    expect(list.pending_count).toBe(1);
+    const approved = await client.approveAgentAction('apr-1', 'ok');
+    expect(approved.approval.status).toBe('approved');
+    const written = await client.writeAgentFile({
+      scope: 'llar',
+      zone: 'inbox',
+      path: 'nota.md',
+      content_text: 'hola!',
+    });
+    expect(written.ingested_event).toBe(true);
+    const share = await client.createAgentFileShareLink({
+      scope: 'llar',
+      zone: 'inbox',
+      path: 'nota.md',
+    });
+    expect(share.url).toContain('/api/agent/files/share/');
+  });
 });

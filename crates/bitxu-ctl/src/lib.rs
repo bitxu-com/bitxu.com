@@ -1,3 +1,4 @@
+pub mod agent_infra;
 pub mod agent_orchestrator;
 pub mod auth;
 pub mod backup;
@@ -176,6 +177,7 @@ pub struct ControllerAppState {
     pub marketplace: MarketplaceState,
     pub backups: Arc<backup::BackupManager>,
     pub ai: AiState,
+    pub agent_infra: agent_infra::AgentInfraState,
     pub sync: SyncState,
     pub store: Option<Arc<BitxuStore>>,
     pub state_dir: Option<PathBuf>,
@@ -302,6 +304,7 @@ impl ControllerAppState {
             marketplace: MarketplaceState::from_env(),
             backups: Arc::new(backup::BackupManager::from_env()),
             ai,
+            agent_infra: agent_infra::AgentInfraState::default(),
             sync: SyncState::new(instance_id, profile),
             store: None,
             state_dir: None,
@@ -353,6 +356,7 @@ impl ControllerAppState {
     pub async fn with_state_dir(mut self, state_dir: PathBuf) -> Self {
         let _ = std::fs::create_dir_all(state_dir.join("onboarding"));
         self.backups = Arc::new(backup::BackupManager::from_env_with_state_dir(&state_dir));
+        self.agent_infra.set_state_dir(&state_dir).await;
         self.state_dir = Some(state_dir);
         self.apply_bootstrap_sentinel_if_present().await;
         self
@@ -364,6 +368,7 @@ impl ControllerAppState {
             if let Some(dir) = store.state_dir() {
                 let _ = std::fs::create_dir_all(dir.join("onboarding"));
                 self.backups = Arc::new(backup::BackupManager::from_env_with_state_dir(dir));
+                self.agent_infra.set_state_dir(dir).await;
                 self.state_dir = Some(dir.to_path_buf());
             }
         }
@@ -422,6 +427,8 @@ impl ControllerAppState {
         let _ = store.set_encrypted_json("backup_targets", &bk_targets).await;
         let bk_policies = self.backups.export_policies_and_history().await;
         let _ = store.set_kv_json("backup_policies", &bk_policies).await;
+        let infra_snap = self.agent_infra.export_snapshot().await;
+        let _ = store.set_kv_json("agent_infra", &infra_snap).await;
     }
 
     pub async fn restore_from_store(&self) -> Result<(), String> {
@@ -506,6 +513,9 @@ impl ControllerAppState {
             self.backups
                 .import_policies_and_history(&bk_policies)
                 .await?;
+        }
+        if let Some(infra_val) = store.get_kv_json("agent_infra").await? {
+            self.agent_infra.import_snapshot(&infra_val).await?;
         }
         Ok(())
     }
@@ -880,6 +890,60 @@ pub fn build_router(state: ControllerAppState) -> Router {
         )
         .route("/api/agent/run", post(agent_orchestrator::handle_agent_run))
         .route("/api/agent/diagnose", post(agent_orchestrator::handle_agent_diagnose))
+        .route("/api/agent/approvals", get(agent_infra::handle_list_approvals))
+        .route(
+            "/api/agent/approvals/{id}/approve",
+            post(agent_infra::handle_approve_action),
+        )
+        .route(
+            "/api/agent/approvals/{id}/reject",
+            post(agent_infra::handle_reject_action),
+        )
+        .route(
+            "/api/agent/files",
+            get(agent_infra::handle_list_agent_files).delete(agent_infra::handle_delete_agent_file),
+        )
+        .route("/api/agent/files/read", get(agent_infra::handle_read_agent_file))
+        .route("/api/agent/files/write", post(agent_infra::handle_write_agent_file))
+        .route("/api/agent/files/move", post(agent_infra::handle_move_agent_file))
+        .route(
+            "/api/agent/files/share-link",
+            post(agent_infra::handle_create_share_link),
+        )
+        .route(
+            "/api/agent/files/share/{token}",
+            get(agent_infra::handle_download_shared_file),
+        )
+        .route("/api/agent/inbound", post(agent_infra::handle_agent_inbound))
+        .route("/api/agent/sessions", get(agent_infra::handle_list_sessions))
+        .route("/api/agent/sessions/{id}", get(agent_infra::handle_get_session))
+        .route(
+            "/api/agent/channels/allowlist",
+            get(agent_infra::handle_list_allowlist).post(agent_infra::handle_upsert_allowlist),
+        )
+        .route(
+            "/api/agent/channels/allowlist/{channel}/{sender_id}",
+            delete(agent_infra::handle_delete_allowlist),
+        )
+        .route(
+            "/api/agent/memory",
+            get(agent_infra::handle_list_memory).post(agent_infra::handle_create_memory),
+        )
+        .route("/api/agent/memory/search", get(agent_infra::handle_list_memory))
+        .route(
+            "/api/agent/triggers",
+            get(agent_infra::handle_list_triggers).post(agent_infra::handle_create_trigger),
+        )
+        .route(
+            "/api/agent/triggers/{id}",
+            delete(agent_infra::handle_delete_trigger),
+        )
+        .route(
+            "/api/agent/triggers/{id}/run",
+            post(agent_infra::handle_run_trigger),
+        )
+        .route("/api/agent/events", get(agent_infra::handle_list_events))
+        .route("/api/agent/events/emit", post(agent_infra::handle_emit_event))
         .route("/api/setup/status", get(handle_setup_status))
         .route("/api/setup/complete", post(handle_setup_complete))
         .route("/api/cluster/status", get(handle_cluster_status))
@@ -934,6 +998,9 @@ pub fn build_router(state: ControllerAppState) -> Router {
 }
 
 fn is_public_auth_allowlisted(path: &str) -> bool {
+    if path.starts_with("/api/agent/files/share/") {
+        return true;
+    }
     matches!(
         path,
         "/"
@@ -4933,6 +5000,108 @@ pub(crate) async fn execute_os_mcp_tool(
                         "registered_mcps": servers,
                     });
                     Ok(json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&payload).unwrap() }] }))
+                }
+                "fs_list_files" | "fs_search_files" => {
+                    let scope = args.get("scope").and_then(Value::as_str);
+                    let zone = args.get("zone").and_then(Value::as_str);
+                    let q = args.get("q").and_then(Value::as_str);
+                    match agent_infra::fs_list_files_internal(state, scope, zone, q).await {
+                        Ok((backend, files)) => Ok(json!({
+                            "content": [{ "type": "text", "text": serde_json::to_string_pretty(&json!({ "backend": backend, "files": files })).unwrap() }]
+                        })),
+                        Err(e) => Ok(json!({ "isError": true, "content": [{ "type": "text", "text": e }] })),
+                    }
+                }
+                "fs_read_file" => {
+                    let scope = args.get("scope").and_then(Value::as_str).unwrap_or("personal");
+                    let zone = args.get("zone").and_then(Value::as_str).unwrap_or("shared");
+                    let path = args.get("path").and_then(Value::as_str).unwrap_or("");
+                    match agent_infra::fs_read_file_internal(state, scope, zone, path).await {
+                        Ok((backend, file, bytes)) => {
+                            let payload = json!({
+                                "backend": backend,
+                                "file": file,
+                                "content_text": std::str::from_utf8(&bytes).ok(),
+                            });
+                            Ok(json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&payload).unwrap() }] }))
+                        }
+                        Err(e) => Ok(json!({ "isError": true, "content": [{ "type": "text", "text": e }] })),
+                    }
+                }
+                "fs_write_file" => {
+                    use base64::Engine as _;
+                    let scope = args.get("scope").and_then(Value::as_str).unwrap_or("personal");
+                    let zone = args.get("zone").and_then(Value::as_str).unwrap_or("scratch");
+                    let path = args.get("path").and_then(Value::as_str).unwrap_or("");
+                    let bytes = if let Some(b64) = args.get("content_base64").and_then(Value::as_str) {
+                        base64::engine::general_purpose::STANDARD.decode(b64).unwrap_or_default()
+                    } else {
+                        args.get("content_text").and_then(Value::as_str).unwrap_or("").as_bytes().to_vec()
+                    };
+                    match agent_infra::fs_write_file_internal(state, scope, zone, path, &bytes, "mcp", true).await {
+                        Ok((backend, file)) => Ok(json!({
+                            "content": [{ "type": "text", "text": serde_json::to_string_pretty(&json!({ "backend": backend, "file": file })).unwrap() }]
+                        })),
+                        Err(e) => Ok(json!({ "isError": true, "content": [{ "type": "text", "text": e }] })),
+                    }
+                }
+                "fs_move_file" => {
+                    let scope = args.get("scope").and_then(Value::as_str).unwrap_or("personal");
+                    let from_zone = args.get("from_zone").and_then(Value::as_str).unwrap_or("inbox");
+                    let from_path = args.get("from_path").and_then(Value::as_str).unwrap_or("");
+                    let to_zone = args.get("to_zone").and_then(Value::as_str).unwrap_or("shared");
+                    let to_path = args.get("to_path").and_then(Value::as_str).unwrap_or("");
+                    match agent_infra::fs_move_file_internal(state, scope, from_zone, from_path, to_zone, to_path).await {
+                        Ok((backend, file)) => Ok(json!({
+                            "content": [{ "type": "text", "text": serde_json::to_string_pretty(&json!({ "backend": backend, "file": file })).unwrap() }]
+                        })),
+                        Err(e) => Ok(json!({ "isError": true, "content": [{ "type": "text", "text": e }] })),
+                    }
+                }
+                "fs_create_share_link" => {
+                    let scope = args.get("scope").and_then(Value::as_str).unwrap_or("personal");
+                    let zone = args.get("zone").and_then(Value::as_str).unwrap_or("shared");
+                    let path = args.get("path").and_then(Value::as_str).unwrap_or("");
+                    let ttl = args.get("ttl_secs").and_then(Value::as_u64).unwrap_or(3600);
+                    let (token, exp) = state.agent_infra.sign_share_token(scope, zone, path, ttl).await;
+                    let payload = json!({
+                        "token": token,
+                        "url": format!("/api/agent/files/share/{token}"),
+                        "expires_at": exp,
+                    });
+                    Ok(json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&payload).unwrap() }] }))
+                }
+                "fs_delete_file" => {
+                    let scope = args.get("scope").and_then(Value::as_str).unwrap_or("personal");
+                    let zone = args.get("zone").and_then(Value::as_str).unwrap_or("scratch");
+                    let path = args.get("path").and_then(Value::as_str).unwrap_or("");
+                    match agent_infra::fs_delete_file_internal(state, scope, zone, path).await {
+                        Ok(backend) => Ok(json!({
+                            "content": [{ "type": "text", "text": serde_json::to_string_pretty(&json!({ "deleted": true, "backend": backend })).unwrap() }]
+                        })),
+                        Err(e) => Ok(json!({ "isError": true, "content": [{ "type": "text", "text": e }] })),
+                    }
+                }
+                "list_pending_approvals" => {
+                    let items = state.agent_infra.list_approvals(Some("pending")).await;
+                    Ok(json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&items).unwrap() }] }))
+                }
+                "search_agent_memory" => {
+                    let q = args.get("q").and_then(Value::as_str).unwrap_or("");
+                    let scope = args.get("scope").and_then(Value::as_str);
+                    let items = state.agent_infra.search_memory(q, scope, 20).await;
+                    Ok(json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&items).unwrap() }] }))
+                }
+                "save_agent_memory" => {
+                    let scope = args.get("scope").and_then(Value::as_str).unwrap_or("personal");
+                    let title = args.get("title").and_then(Value::as_str).unwrap_or("");
+                    let content = args.get("content").and_then(Value::as_str).unwrap_or("");
+                    let entry = state.agent_infra.add_memory(scope, "note", title, content, vec![], Some("mcp".into())).await;
+                    Ok(json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&entry).unwrap() }] }))
+                }
+                "list_agent_triggers" => {
+                    let items = state.agent_infra.list_triggers().await;
+                    Ok(json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&items).unwrap() }] }))
                 }
                 unknown => Err((-32602, format!("Eina MCP desconeguda: {unknown}"))),
             }

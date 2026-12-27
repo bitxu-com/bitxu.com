@@ -196,6 +196,24 @@ async fn main() {
             });
         }
     }
+    let sched_state = state.clone();
+    tokio::spawn(async move {
+        let mut tick = tokio::time::interval(std::time::Duration::from_secs(60));
+        loop {
+            tick.tick().await;
+            for rule in sched_state.agent_infra.due_schedule_triggers().await {
+                if let Err(err) = bitxu_ctl::agent_infra::fire_trigger_internal(
+                    &sched_state,
+                    &rule.id,
+                    &format!("schedule:{}", rule.id),
+                )
+                .await
+                {
+                    tracing::warn!(trigger_id = %rule.id, %err, "Trigger programat fallit");
+                }
+            }
+        }
+    });
     let listener = tokio::net::TcpListener::bind(&addr)
         .await
         .expect("No s'ha pogut obrir el port de bitxu-ctl");

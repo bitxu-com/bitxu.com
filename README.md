@@ -28,6 +28,10 @@
 | [ADR-0006](./docs/adr/0006-autonomous-instances-and-peer-federation.md) | Instàncies autònomes (`home`, `vps`, `managed`), federació opcional per parells i Packs de Sobirania |
 | [ADR-0007](./docs/adr/0007-namespace-standard-observability-and-pluggable-apps.md) | Estàndard de Namespaces (`bitxu-system` + `mod-<id>`), PostgreSQL central i logging (`VictoriaLogs + Fluent Bit`) |
 | [ADR-0008](./docs/adr/0008-module-updater-github-autodiscovery-and-marketplace.md) | Actualitzador de mòduls, autodescobriment GitHub (`bitxu-mod-<id>`), onboarding efímer i Marketplace |
+| [ADR-0009](./docs/adr/0009-cluster-backup-and-restore.md) | Backup del clúster (PostgreSQL + claus xifrades Zero-Knowledge i dades de mòduls via Longhorn) |
+| [ADR-0010](./docs/adr/0010-s3-backup-targets-quotas-and-rack-s3.md) | Destins S3 per app (`filesystem_name`), quotes Stripe Managed S3 (`bitxu-backup-service`) i mòdul S3 al rack (`bitxu-mod-s3`) |
+| [ADR-0011](./docs/adr/0011-mcp-first-os-and-integrated-autonomous-agent.md) | Sistema operatiu MCP-First, auto-registre per mòdul i Agent Autònom integrat |
+| [ADR-0012](./docs/adr/0012-agentic-infrastructure-files-channels-and-approvals.md) | Infraestructura Agèntica unificada: fitxers sobre S3, `stalwart-mail` (Rust + JMAP/MIME), canals bidireccionals, Scheduler/Event Bus i aprovacions mòbils |
 | [module-authoring.md](./docs/module-authoring.md) | Guia pràctica per crear mòduls a partir de les plantilles oficials (`bitxu-mod-mediateca` i `bitxu-mod-subscripcions`) |
 
 ## Inici Ràpid i Proves Locals

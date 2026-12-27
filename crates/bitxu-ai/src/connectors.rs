@@ -120,9 +120,38 @@ async fn send_smtp_email(endpoint: &str, auth_token: Option<&str>, args: &Value)
     }
 
     let safe_body = body.replace("\r\n.", "\r\n..");
-    let msg_payload = format!(
-        "From: <{from}>\r\nTo: <{to}>\r\nSubject: {subject}\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n{safe_body}\r\n.\r\n"
-    );
+    let attachments = args.get("attachments").and_then(Value::as_array);
+    let msg_payload = if let Some(atts) = attachments.filter(|a| !a.is_empty()) {
+        let boundary = "----BitxuMimeBoundary7MA4YWxkTrZu0gW";
+        let mut out = format!(
+            "From: <{from}>\r\nTo: <{to}>\r\nSubject: {subject}\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"{boundary}\"\r\n\r\n--{boundary}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n{safe_body}\r\n"
+        );
+        for att in atts {
+            let filename = att
+                .get("filename")
+                .and_then(Value::as_str)
+                .unwrap_or("attachment.bin");
+            let mime = att
+                .get("mime_type")
+                .and_then(Value::as_str)
+                .unwrap_or("application/octet-stream");
+            let b64 = if let Some(raw_b64) = att.get("content_base64").and_then(Value::as_str) {
+                raw_b64.to_string()
+            } else {
+                let txt = att.get("content_text").and_then(Value::as_str).unwrap_or("");
+                STANDARD.encode(txt.as_bytes())
+            };
+            out.push_str(&format!(
+                "--{boundary}\r\nContent-Type: {mime}; name=\"{filename}\"\r\nContent-Transfer-Encoding: base64\r\nContent-Disposition: attachment; filename=\"{filename}\"\r\n\r\n{b64}\r\n"
+            ));
+        }
+        out.push_str(&format!("--{boundary}--\r\n.\r\n"));
+        out
+    } else {
+        format!(
+            "From: <{from}>\r\nTo: <{to}>\r\nSubject: {subject}\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n{safe_body}\r\n.\r\n"
+        )
+    };
     wh.write_all(msg_payload.as_bytes())
         .await
         .map_err(|e| e.to_string())?;
@@ -217,6 +246,94 @@ pub async fn execute_connector(connector: &AgentConnector, args: &Value) -> Resu
                 .unwrap_or_else(|_| json!({ "raw_excerpt": text.chars().take(1000).collect::<String>() })))
         }
         "email_smtp" => send_smtp_email(&connector.endpoint, connector.auth_token.as_deref(), args).await,
+        "email_jmap" | "jmap_mail" => {
+            // Stalwart Mail Server native JMAP API over HTTPS/TLS
+            let base = connector.endpoint.trim_end_matches('/');
+            let jmap_url = if base.ends_with("/jmap") {
+                base.to_string()
+            } else {
+                format!("{base}/jmap")
+            };
+            let action = args.get("action").and_then(Value::as_str).unwrap_or("list");
+            let account_id = args.get("account_id").and_then(Value::as_str).unwrap_or("default");
+            let limit = args.get("limit").and_then(Value::as_u64).unwrap_or(20);
+            let method_calls = match action {
+                "send" => {
+                    let from = args.get("from").and_then(Value::as_str).unwrap_or("bitxu@bitxu.home");
+                    let to = args
+                        .get("to")
+                        .and_then(Value::as_str)
+                        .ok_or_else(|| "Falta el destinatari 'to' per enviar correu JMAP".to_string())?;
+                    let subject = args.get("subject").and_then(Value::as_str).unwrap_or("Missatge des de Bitxu");
+                    let body_txt = args.get("body").and_then(Value::as_str).unwrap_or("");
+                    json!([
+                        [
+                            "Email/set",
+                            {
+                                "accountId": account_id,
+                                "create": {
+                                    "draft1": {
+                                        "from": [{ "email": from }],
+                                        "to": [{ "email": to }],
+                                        "subject": subject,
+                                        "textBody": [{ "partId": "1", "type": "text/plain" }],
+                                        "bodyValues": { "1": { "value": body_txt } }
+                                    }
+                                }
+                            },
+                            "c1"
+                        ],
+                        [
+                            "EmailSubmission/set",
+                            {
+                                "accountId": account_id,
+                                "create": {
+                                    "sub1": { "emailId": "#draft1" }
+                                }
+                            },
+                            "c2"
+                        ]
+                    ])
+                }
+                _ => json!([
+                    [
+                        "Email/query",
+                        {
+                            "accountId": account_id,
+                            "sort": [{ "property": "receivedAt", "isAscending": false }],
+                            "limit": limit
+                        },
+                        "q1"
+                    ],
+                    [
+                        "Email/get",
+                        {
+                            "accountId": account_id,
+                            "#ids": { "resultOf": "q1", "name": "Email/query", "path": "/ids" },
+                            "properties": ["id", "from", "to", "subject", "receivedAt", "preview", "hasAttachment"]
+                        },
+                        "g1"
+                    ]
+                ]),
+            };
+            let mut req = client.post(&jmap_url).json(&json!({
+                "using": ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail", "urn:ietf:params:jmap:submission"],
+                "methodCalls": method_calls,
+            }));
+            if let Some(ref tok) = connector.auth_token {
+                req = req.bearer_auth(tok);
+            }
+            let resp = req
+                .send()
+                .await
+                .map_err(|e| format!("Error connectant JMAP a '{jmap_url}': {e}"))?;
+            if !resp.status().is_success() {
+                return Err(format!("JMAP ha retornat HTTP {}", resp.status()));
+            }
+            resp.json::<Value>()
+                .await
+                .map_err(|e| format!("Resposta JMAP invàlida: {e}"))
+        }
         "messaging" => {
             let text = args
                 .get("text")

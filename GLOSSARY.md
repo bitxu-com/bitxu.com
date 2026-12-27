@@ -79,8 +79,16 @@ Punt únic d'accés simplificat on la persona propietària registra les seves cl
 _Avoid_: Router d'IA complex, proveïdor únic, motor encastat
 
 **Infraestructura Agèntica**:
-Capa base de memòria estructurada, cerca pròpia, correu i missatgeria que permet a qualsevol agent operar sobre dades sobiranes sota permisos explícits.
+Capa base de memòria estructurada, fitxers sobirans, cerca pròpia, correu, missatgeria i activadors proactius que permet a qualsevol agent operar sobre dades sobiranes sota permisos explícits.
 _Avoid_: Lògica d'agent aïllada, integracions soltes, connector sense governança
+
+**Repositori de Fitxers Agèntic**:
+Espai sobirà estructurat per Àmbit on la persona i l'Agent Sobirà intercanvien entrades, esborranys temporals i fitxers consolidats sota permisos explícits.
+_Avoid_: Disc compartit genèric, carpeta del sistema, núvol d'arxius
+
+**Aprovació Humana**:
+Confirmació explícita i auditable de la persona propietària abans que l'Agent Sobirà executi una acció externa, irreversible o destructiva.
+_Avoid_: Confirmació implícita, execució silenciosa, bypass automàtic
 
 **Agent Sobirà**:
 Assistent conversacional i de veu que raona a través de la Passarel·la LLM i actua exclusivament mitjançant la Infraestructura Agèntica i les seves automatitzacions.

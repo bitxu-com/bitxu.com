@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "id": "stalwart-mail",
   "name": "Bitxu Mail (Stalwart Mail Server)",
   "description": "Servidor de correu sobirà tot-en-un en Rust (SMTP, IMAP, JMAP) amb DKIM/DMARC i antispam.",
@@ -54,6 +54,42 @@
     ]
   },
   "provides_mcp": true,
+  "mcp": {
+    "enabled": true,
+    "transport": "jsonrpc_http",
+    "path": "/mcp",
+    "service_name": "stalwart-mail-mcp",
+    "port": 8081,
+    "auth_mode": "mesh_token",
+    "capabilities": ["mail", "smtp", "imap", "jmap", "caldav", "carddav", "health"],
+    "health_tool": "stalwart_mail_health",
+    "default_tools": [
+      {
+        "name": "stalwart_mail_health",
+        "description": "Comprova la salut del servidor de correu Stalwart (SMTP/IMAP/JMAP).",
+        "mutating": false,
+        "risk_level": "read"
+      },
+      {
+        "name": "list_mail_messages",
+        "description": "Llista missatges recents via JMAP/IMAP dins d'una bústia.",
+        "mutating": false,
+        "risk_level": "read"
+      },
+      {
+        "name": "read_mail_message",
+        "description": "Llegeix un correu i les referències dels seus adjunts.",
+        "mutating": false,
+        "risk_level": "read"
+      },
+      {
+        "name": "send_mail_message",
+        "description": "Envia un correu electrònic autenticat via SMTP/JMAP amb suport d'adjunts MIME.",
+        "mutating": true,
+        "risk_level": "write"
+      }
+    ]
+  },
   "supported_profiles": [
     "vps",
     "managed",

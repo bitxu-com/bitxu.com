@@ -168,6 +168,18 @@ export interface Dictionary {
   diagnoseClusterBtn: string;
   runAutonomousBtn: string;
   mcpAnnouncementsTitle: string;
+  tabFiles: string;
+  approvalsTitle: string;
+  approvalsEmpty: string;
+  approveBtn: string;
+  rejectBtn: string;
+  filesTitle: string;
+  filesSearchPlaceholder: string;
+  filesEmpty: string;
+  filesWriteBtn: string;
+  filesPromoteBtn: string;
+  filesShareBtn: string;
+  filesReadBtn: string;
 }
 
 const strings: Record<Locale, Dictionary> = {
@@ -339,6 +351,18 @@ const strings: Record<Locale, Dictionary> = {
     diagnoseClusterBtn: 'Diagnosticar Clúster',
     runAutonomousBtn: 'Executar Agent (MCP)',
     mcpAnnouncementsTitle: 'Presentacions recents a l’Agent',
+    tabFiles: 'Fitxers',
+    approvalsTitle: 'Aprovacions Humanes pendents',
+    approvalsEmpty: 'No hi ha cap acció pendent d’aprovació.',
+    approveBtn: 'Aprovar',
+    rejectBtn: 'Rebutjar',
+    filesTitle: 'Repositori de Fitxers Agèntic',
+    filesSearchPlaceholder: 'Cercar fitxers per nom o contingut...',
+    filesEmpty: 'Cap fitxer en aquesta zona.',
+    filesWriteBtn: 'Desar fitxer',
+    filesPromoteBtn: 'Passar a /shared',
+    filesShareBtn: 'Enllaç temporal',
+    filesReadBtn: 'Llegir',
   },
   es: {
     appTagline: 'Soberanía digital sin fricción',
@@ -508,6 +532,18 @@ const strings: Record<Locale, Dictionary> = {
     diagnoseClusterBtn: 'Diagnosticar Clúster',
     runAutonomousBtn: 'Ejecutar Agente (MCP)',
     mcpAnnouncementsTitle: 'Presentaciones recientes al Agente',
+    tabFiles: 'Archivos',
+    approvalsTitle: 'Aprobaciones Humanas pendientes',
+    approvalsEmpty: 'No hay ninguna acción pendiente de aprobación.',
+    approveBtn: 'Aprobar',
+    rejectBtn: 'Rechazar',
+    filesTitle: 'Repositorio de Archivos Agéntico',
+    filesSearchPlaceholder: 'Buscar archivos por nombre o contenido...',
+    filesEmpty: 'No hay archivos en esta zona.',
+    filesWriteBtn: 'Guardar archivo',
+    filesPromoteBtn: 'Pasar a /shared',
+    filesShareBtn: 'Enlace temporal',
+    filesReadBtn: 'Leer',
   },
   en: {
     appTagline: 'Frictionless digital sovereignty',
@@ -677,6 +713,18 @@ const strings: Record<Locale, Dictionary> = {
     diagnoseClusterBtn: 'Diagnose Cluster',
     runAutonomousBtn: 'Run Agent (MCP)',
     mcpAnnouncementsTitle: 'Recent Agent Introductions',
+    tabFiles: 'Files',
+    approvalsTitle: 'Pending Human Approvals',
+    approvalsEmpty: 'No actions waiting for approval.',
+    approveBtn: 'Approve',
+    rejectBtn: 'Reject',
+    filesTitle: 'Agentic File Repository',
+    filesSearchPlaceholder: 'Search files by name or content...',
+    filesEmpty: 'No files in this zone.',
+    filesWriteBtn: 'Save file',
+    filesPromoteBtn: 'Move to /shared',
+    filesShareBtn: 'Share link',
+    filesReadBtn: 'Read',
   },
 };
 

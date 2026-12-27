@@ -245,18 +245,160 @@ pub(crate) fn os_core_mcp_tool_defs() -> Vec<Value> {
             "description": "Executa una auditoria integral de salut del clúster, nodes, logs d'error i eines health_tool de tots els mòduls MCP registrats.",
             "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
         }),
+        json!({
+            "name": "fs_list_files",
+            "description": "Llista fitxers del Repositori de Fitxers Agèntic (/inbox, /scratch, /shared) per Àmbit.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "scope": { "type": "string" },
+                    "zone": { "type": "string", "enum": ["inbox", "scratch", "shared", "all"] },
+                    "q": { "type": "string" }
+                },
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "fs_read_file",
+            "description": "Llegeix el contingut d'un fitxer dins /inbox, /scratch o /shared.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "scope": { "type": "string" },
+                    "zone": { "type": "string", "enum": ["inbox", "scratch", "shared"] },
+                    "path": { "type": "string" }
+                },
+                "required": ["zone", "path"],
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "fs_search_files",
+            "description": "Cerca fitxers per nom o contingut dins el Repositori de Fitxers Agèntic.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "scope": { "type": "string" },
+                    "q": { "type": "string" }
+                },
+                "required": ["q"],
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "fs_write_file",
+            "description": "Escriu un fitxer de text o base64 a /inbox, /scratch o /shared.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "scope": { "type": "string" },
+                    "zone": { "type": "string", "enum": ["inbox", "scratch", "shared"] },
+                    "path": { "type": "string" },
+                    "content_text": { "type": "string" },
+                    "content_base64": { "type": "string" }
+                },
+                "required": ["zone", "path"],
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "fs_move_file",
+            "description": "Mou o promou un fitxer entre zones (ex: de /inbox o /scratch cap a /shared).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "scope": { "type": "string" },
+                    "from_zone": { "type": "string", "enum": ["inbox", "scratch", "shared"] },
+                    "from_path": { "type": "string" },
+                    "to_zone": { "type": "string", "enum": ["inbox", "scratch", "shared"] },
+                    "to_path": { "type": "string" }
+                },
+                "required": ["from_zone", "from_path", "to_zone", "to_path"],
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "fs_create_share_link",
+            "description": "Genera un enllaç temporal signat HMAC per compartir un fitxer.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "scope": { "type": "string" },
+                    "zone": { "type": "string", "enum": ["inbox", "scratch", "shared"] },
+                    "path": { "type": "string" },
+                    "ttl_secs": { "type": "integer" }
+                },
+                "required": ["zone", "path"],
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "fs_delete_file",
+            "description": "Esborra un fitxer del Repositori de Fitxers Agèntic (acció destructiva).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "scope": { "type": "string" },
+                    "zone": { "type": "string", "enum": ["inbox", "scratch", "shared"] },
+                    "path": { "type": "string" }
+                },
+                "required": ["zone", "path"],
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "list_pending_approvals",
+            "description": "Llista les accions de l'Agent pendents d'Aprovació Humana.",
+            "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
+        }),
+        json!({
+            "name": "search_agent_memory",
+            "description": "Cerca memòria episòdica i fitxers indexats de l'Agent Sobirà.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "q": { "type": "string" },
+                    "scope": { "type": "string" }
+                },
+                "required": ["q"],
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "save_agent_memory",
+            "description": "Desa un fet o nota a la memòria unificada de l'Agent Sobirà.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "scope": { "type": "string" },
+                    "title": { "type": "string" },
+                    "content": { "type": "string" }
+                },
+                "required": ["title", "content"],
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "list_agent_triggers",
+            "description": "Llista les regles del Scheduler i l'Event Bus agèntic.",
+            "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
+        }),
     ]
 }
 
 fn risk_for_os_tool(name: &str) -> (bool, &'static str) {
     match name {
-        "shutdown_node" => (true, "destructive"),
+        "shutdown_node" | "fs_delete_file" => (true, "destructive"),
         "approve_node"
         | "create_user"
         | "add_peer"
         | "configure_app_backup"
         | "run_app_backup"
-        | "replicate_app_backups_to_peer" => (true, "write"),
+        | "replicate_app_backups_to_peer"
+        | "fs_write_file"
+        | "fs_move_file"
+        | "fs_create_share_link"
+        | "save_agent_memory" => (true, "write"),
         _ => (false, "read"),
     }
 }
@@ -706,6 +848,7 @@ struct AgentToolTraceEntry {
 
 #[derive(Debug, Clone, Serialize)]
 struct PendingApprovalEntry {
+    id: String,
     server_id: String,
     tool_name: String,
     risk_level: String,
@@ -751,7 +894,7 @@ fn resolve_tool_table(
     (openai_tools, table)
 }
 
-async fn invoke_registered_mcp_tool(
+pub(crate) async fn invoke_registered_mcp_tool(
     state: &ControllerAppState,
     server_id: &str,
     tool_name: &str,
@@ -783,14 +926,42 @@ pub(crate) async fn handle_agent_run(
         )
             .into_response();
     }
+    let payload = run_agent_instruction_internal(
+        &state,
+        &instruction,
+        body.model.as_deref(),
+        body.max_steps,
+        body.auto_approve_writes.unwrap_or(false),
+        body.simulate.unwrap_or(false),
+        "api",
+        "personal",
+    )
+    .await;
+    let status = if payload.get("error").and_then(Value::as_str) == Some("llm_gateway_error") {
+        StatusCode::BAD_GATEWAY
+    } else {
+        StatusCode::OK
+    };
+    (status, Json(payload)).into_response()
+}
 
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn run_agent_instruction_internal(
+    state: &ControllerAppState,
+    instruction: &str,
+    model: Option<&str>,
+    max_steps_opt: Option<usize>,
+    auto_approve: bool,
+    simulate: bool,
+    source_channel: &str,
+    scope: &str,
+) -> Value {
     let servers = state.ai.registry.list_servers_raw().await;
     let (openai_tools, tool_table) = resolve_tool_table(&servers);
-    let max_steps = body.max_steps.unwrap_or(6).clamp(1, 12);
-    let auto_approve = body.auto_approve_writes.unwrap_or(false);
-    let selected_provider = state.ai.gateway.select_provider(body.model.as_deref()).await;
+    let max_steps = max_steps_opt.unwrap_or(6).clamp(1, 12);
+    let selected_provider = state.ai.gateway.select_provider(model).await;
 
-    let use_deterministic = body.simulate.unwrap_or(false)
+    let use_deterministic = simulate
         || selected_provider
             .as_ref()
             .is_none_or(|p| p.endpoint.starts_with("mock://"));
@@ -811,6 +982,14 @@ pub(crate) async fn handle_agent_run(
                 && (t_low == "cluster_status" || t_low == "list_mesh_clusters" || t_low == "list_registered_mcps")
             {
                 true
+            } else if (low.contains("fitxer") || low.contains("inbox") || low.contains("arxiu"))
+                && t_low == "fs_list_files"
+            {
+                true
+            } else if low.contains("aprov") && t_low == "list_pending_approvals" {
+                true
+            } else if low.contains("memòr") && t_low == "search_agent_memory" {
+                true
             } else if low.contains("log") && t_low == "query_cluster_logs" {
                 true
             } else if (low.contains("cpu") || low.contains("ram") || low.contains("mètri")) && t_low == "cluster_metrics" {
@@ -822,6 +1001,10 @@ pub(crate) async fn handle_agent_run(
             if matched {
                 let args = if t_low == "shutdown_node" {
                     json!({ "node_id": "node-1" })
+                } else if t_low == "fs_list_files" {
+                    json!({ "scope": scope })
+                } else if t_low == "search_agent_memory" {
+                    json!({ "q": instruction, "scope": scope })
                 } else {
                     json!({})
                 };
@@ -843,12 +1026,26 @@ pub(crate) async fn handle_agent_run(
         for (idx, (srv_id, tool, args)) in planned.into_iter().enumerate() {
             let needs_approval = (tool.mutating || tool.risk_level != "read") && !auto_approve;
             if needs_approval {
+                let reason = "Acció de modificació/destructiva aturada fins a Aprovació Humana".to_string();
+                let persisted = state
+                    .agent_infra
+                    .enqueue_approval(
+                        srv_id.clone(),
+                        tool.name.clone(),
+                        tool.risk_level.clone(),
+                        args.clone(),
+                        reason.clone(),
+                        source_channel.into(),
+                        scope.into(),
+                    )
+                    .await;
                 pending.push(PendingApprovalEntry {
+                    id: persisted.id.clone(),
                     server_id: srv_id.clone(),
                     tool_name: tool.name.clone(),
                     risk_level: tool.risk_level.clone(),
                     arguments: args.clone(),
-                    reason: "Acció de modificació/destructiva aturada sense auto_approve_writes=true".into(),
+                    reason,
                 });
                 trace.push(AgentToolTraceEntry {
                     step: idx + 1,
@@ -857,11 +1054,11 @@ pub(crate) async fn handle_agent_run(
                     openai_name: format!("{}__{}", sanitize_openai_ident(&srv_id), sanitize_openai_ident(&tool.name)),
                     arguments: args,
                     status: "pending_approval".into(),
-                    result: json!({ "blocked": true, "requires_confirmation": true }),
+                    result: json!({ "blocked": true, "requires_confirmation": true, "approval_id": persisted.id }),
                 });
                 continue;
             }
-            let out = invoke_registered_mcp_tool(&state, &srv_id, &tool.name, args.clone()).await;
+            let out = invoke_registered_mcp_tool(state, &srv_id, &tool.name, args.clone()).await;
             let (status, val) = match out {
                 Ok(v) => ("ok".into(), v),
                 Err(e) => ("error".into(), json!({ "error": e })),
@@ -889,20 +1086,16 @@ pub(crate) async fn handle_agent_run(
             }
         );
 
-        return (
-            StatusCode::OK,
-            Json(json!({
-                "reply": reply,
-                "mode": "deterministic_local",
-                "provider_used": selected_provider.as_ref().map(|p| p.id.as_str()).unwrap_or("bitxu-local-planner"),
-                "model": selected_provider.as_ref().map(|p| p.model.as_str()).unwrap_or("local-mcp-planner"),
-                "steps": trace.len(),
-                "tool_trace": trace,
-                "pending_approvals": pending,
-                "servers_consulted": servers.iter().map(|s| s.server_id.clone()).collect::<Vec<_>>(),
-            })),
-        )
-            .into_response();
+        return json!({
+            "reply": reply,
+            "mode": "deterministic_local",
+            "provider_used": selected_provider.as_ref().map(|p| p.id.as_str()).unwrap_or("bitxu-local-planner"),
+            "model": selected_provider.as_ref().map(|p| p.model.as_str()).unwrap_or("local-mcp-planner"),
+            "steps": trace.len(),
+            "tool_trace": trace,
+            "pending_approvals": pending,
+            "servers_consulted": servers.iter().map(|s| s.server_id.clone()).collect::<Vec<_>>(),
+        });
     }
 
     // Live OpenAI tool_calls loop (NVIDIA BOLT or any 0-retention OpenAI provider)
@@ -912,10 +1105,10 @@ pub(crate) async fn handle_agent_run(
         .collect();
     let mut messages = vec![
         ChatMessage::system(format!(
-            "Ets l'Agent Autònom de Bitxu OS. Pots operar el clúster i tots els mòduls mitjançant les eines MCP registrades: {}. Respon sempre en català basant-te únicament en les dades obtingudes de les eines.",
+            "Ets l'Agent Autònom de Bitxu OS (àmbit: {scope}, canal: {source_channel}). Pots operar el clúster i tots els mòduls mitjançant les eines MCP registrades: {}. Respon sempre en català basant-te únicament en les dades obtingudes de les eines.",
             server_summary.join(", ")
         )),
-        ChatMessage::user(instruction.clone()),
+        ChatMessage::user(instruction.to_string()),
     ];
 
     let mut trace = Vec::new();
@@ -926,7 +1119,7 @@ pub(crate) async fn handle_agent_run(
 
     for step in 1..=max_steps {
         let req = ChatCompletionRequest {
-            model: body.model.clone(),
+            model: model.map(str::to_string),
             messages: messages.clone(),
             tools: if openai_tools.is_empty() {
                 None
@@ -940,11 +1133,7 @@ pub(crate) async fn handle_agent_run(
         let rep = match state.ai.gateway.complete_chat(&req).await {
             Ok(r) => r,
             Err(e) => {
-                return (
-                    StatusCode::BAD_GATEWAY,
-                    Json(json!({ "error": "llm_gateway_error", "message": e })),
-                )
-                    .into_response();
+                return json!({ "error": "llm_gateway_error", "message": e });
             }
         };
         provider_used = rep.provider_id.clone();
@@ -991,17 +1180,33 @@ pub(crate) async fn handle_agent_run(
                 (tool_spec.mutating || tool_spec.risk_level != "read" || infer_mutating_from_name(&tool_spec.name))
                     && !auto_approve;
             if needs_approval {
+                let reason = "Acció mutating/destructiva bloquejada fins a Aprovació Humana".to_string();
+                let persisted = state
+                    .agent_infra
+                    .enqueue_approval(
+                        srv_id.clone(),
+                        tool_spec.name.clone(),
+                        tool_spec.risk_level.clone(),
+                        parsed_args.clone(),
+                        reason.clone(),
+                        source_channel.into(),
+                        scope.into(),
+                    )
+                    .await;
                 let p_entry = PendingApprovalEntry {
+                    id: persisted.id.clone(),
                     server_id: srv_id.clone(),
                     tool_name: tool_spec.name.clone(),
                     risk_level: tool_spec.risk_level.clone(),
                     arguments: parsed_args.clone(),
-                    reason: "Acció mutating/destructiva bloquejada fins a confirmació explícita".into(),
+                    reason,
                 };
                 pending.push(p_entry);
                 let block_msg = json!({
                     "blocked": true,
-                    "reason": "Cal confirmació de l'usuari (auto_approve_writes=true)",
+                    "requires_confirmation": true,
+                    "approval_id": persisted.id,
+                    "reason": "Cal confirmació humana (GET/POST /api/agent/approvals)",
                     "tool": tool_spec.name,
                 });
                 trace.push(AgentToolTraceEntry {
@@ -1017,7 +1222,7 @@ pub(crate) async fn handle_agent_run(
                 continue;
             }
 
-            let out = invoke_registered_mcp_tool(&state, &srv_id, &tool_spec.name, parsed_args.clone()).await;
+            let out = invoke_registered_mcp_tool(state, &srv_id, &tool_spec.name, parsed_args.clone()).await;
             let (st, res_val) = match out {
                 Ok(v) => ("ok".into(), v),
                 Err(e) => ("error".into(), json!({ "error": e })),
@@ -1047,20 +1252,16 @@ pub(crate) async fn handle_agent_run(
         }
     }
 
-    (
-        StatusCode::OK,
-        Json(json!({
-            "reply": final_reply,
-            "mode": "llm_tool_loop",
-            "provider_used": provider_used,
-            "model": model_used,
-            "steps": trace.len(),
-            "tool_trace": trace,
-            "pending_approvals": pending,
-            "servers_consulted": servers.iter().map(|s| s.server_id.clone()).collect::<Vec<_>>(),
-        })),
-    )
-        .into_response()
+    json!({
+        "reply": final_reply,
+        "mode": "llm_tool_loop",
+        "provider_used": provider_used,
+        "model": model_used,
+        "steps": trace.len(),
+        "tool_trace": trace,
+        "pending_approvals": pending,
+        "servers_consulted": servers.iter().map(|s| s.server_id.clone()).collect::<Vec<_>>(),
+    })
 }
 
 pub(crate) async fn handle_agent_diagnose(State(state): State<ControllerAppState>) -> Json<Value> {

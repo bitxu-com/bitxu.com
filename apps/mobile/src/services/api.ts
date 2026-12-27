@@ -516,12 +516,78 @@ export interface AgentRunResponse {
     status: string;
   }[];
   pending_approvals: {
+    id?: string;
     server_id: string;
     tool_name: string;
     risk_level: string;
     reason: string;
   }[];
   servers_consulted: string[];
+}
+
+export interface AgentApprovalItem {
+  id: string;
+  status: 'pending' | 'approved' | 'rejected' | 'expired';
+  server_id: string;
+  tool_name: string;
+  risk_level: string;
+  arguments: Record<string, unknown>;
+  reason: string;
+  source_channel: string;
+  scope: string;
+  created_at: string;
+  expires_at: string;
+  decided_at?: string | null;
+  decision_note?: string | null;
+  execution_result?: Record<string, unknown> | null;
+}
+
+export type AgentFileZone = 'inbox' | 'scratch' | 'shared';
+
+export interface AgentFileEntry {
+  scope: string;
+  zone: AgentFileZone;
+  path: string;
+  key: string;
+  size_bytes: number;
+  sha256: string;
+  mime_type: string;
+  modified_at: string;
+}
+
+export interface AgentFilesListResponse {
+  backend: string;
+  scope: string;
+  zones: AgentFileZone[];
+  files: AgentFileEntry[];
+}
+
+export interface AgentFileReadResponse {
+  backend: string;
+  file: AgentFileEntry;
+  content_text?: string | null;
+  content_base64?: string | null;
+}
+
+export interface AgentShareLinkResponse {
+  token: string;
+  url: string;
+  expires_at: string;
+}
+
+export interface AgentTriggerItem {
+  id: string;
+  name: string;
+  kind: 'schedule' | 'event';
+  event_type?: string | null;
+  interval_secs?: number | null;
+  scope: string;
+  instruction: string;
+  max_steps: number;
+  max_tokens: number;
+  cooldown_secs: number;
+  enabled: boolean;
+  fire_count: number;
 }
 
 export interface AgentDiagnoseResponse {
@@ -1063,6 +1129,89 @@ export class BitxuControllerClient {
       method: 'POST',
       body: JSON.stringify({}),
     });
+  }
+
+  listAgentApprovals(status?: string): Promise<{ approvals: AgentApprovalItem[]; pending_count: number }> {
+    const qs = status ? `?status=${encodeURIComponent(status)}` : '';
+    return this.call(`/api/agent/approvals${qs}`);
+  }
+
+  approveAgentAction(id: string, note?: string): Promise<{ approval: AgentApprovalItem }> {
+    return this.call(`/api/agent/approvals/${encodeURIComponent(id)}/approve`, {
+      method: 'POST',
+      body: JSON.stringify({ note }),
+    });
+  }
+
+  rejectAgentAction(id: string, note?: string): Promise<{ approval: AgentApprovalItem }> {
+    return this.call(`/api/agent/approvals/${encodeURIComponent(id)}/reject`, {
+      method: 'POST',
+      body: JSON.stringify({ note }),
+    });
+  }
+
+  listAgentFiles(params?: { scope?: string; zone?: AgentFileZone | 'all'; q?: string }): Promise<AgentFilesListResponse> {
+    const sp = new URLSearchParams();
+    if (params?.scope) sp.set('scope', params.scope);
+    if (params?.zone) sp.set('zone', params.zone);
+    if (params?.q) sp.set('q', params.q);
+    const qs = sp.toString();
+    return this.call(`/api/agent/files${qs ? `?${qs}` : ''}`);
+  }
+
+  readAgentFile(params: { scope?: string; zone: AgentFileZone; path: string }): Promise<AgentFileReadResponse> {
+    const sp = new URLSearchParams({ zone: params.zone, path: params.path });
+    if (params.scope) sp.set('scope', params.scope);
+    return this.call(`/api/agent/files/read?${sp.toString()}`);
+  }
+
+  writeAgentFile(body: {
+    scope?: string;
+    zone: AgentFileZone;
+    path: string;
+    content_text?: string;
+    content_base64?: string;
+    source?: string;
+  }): Promise<{ backend: string; file: AgentFileEntry; ingested_event: boolean }> {
+    return this.call('/api/agent/files/write', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  }
+
+  moveAgentFile(body: {
+    scope?: string;
+    from_zone: AgentFileZone;
+    from_path: string;
+    to_zone: AgentFileZone;
+    to_path: string;
+  }): Promise<{ backend: string; file: AgentFileEntry }> {
+    return this.call('/api/agent/files/move', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  }
+
+  deleteAgentFile(params: { scope?: string; zone: AgentFileZone; path: string }): Promise<{ deleted: boolean }> {
+    const sp = new URLSearchParams({ zone: params.zone, path: params.path });
+    if (params.scope) sp.set('scope', params.scope);
+    return this.call(`/api/agent/files?${sp.toString()}`, { method: 'DELETE' });
+  }
+
+  createAgentFileShareLink(body: {
+    scope?: string;
+    zone: AgentFileZone;
+    path: string;
+    ttl_secs?: number;
+  }): Promise<AgentShareLinkResponse> {
+    return this.call('/api/agent/files/share-link', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  }
+
+  listAgentTriggers(): Promise<{ triggers: AgentTriggerItem[] }> {
+    return this.call('/api/agent/triggers');
   }
 
   resetDemo(): Promise<void> {
