@@ -662,6 +662,23 @@ impl ControllerAppState {
                 "smtp",
                 format!("smtp://mail.{}:587", self.dns_domain),
             )),
+            "channels" => {
+                let status = if installed { "paired" } else { "unpaired" };
+                let base_url = primary_host
+                    .clone()
+                    .unwrap_or_else(|| format!("https://channels.{}", self.dns_domain));
+                let _ = self
+                    .ai
+                    .agent
+                    .set_connector_status("telegram", status, Some(format!("{base_url}/webhooks/telegram")))
+                    .await;
+                let _ = self
+                    .ai
+                    .agent
+                    .set_connector_status("whatsapp", status, Some(format!("{base_url}/webhooks/whatsapp")))
+                    .await;
+                None
+            }
             _ => None,
         };
         if let Some((conn_id, ep)) = mapped {

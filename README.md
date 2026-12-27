@@ -87,7 +87,9 @@ cargo test --workspace
 - **Plantilles de Mòduls (`bitxu-com/bitxu-mod-*`)**:
   - [bitxu-com/bitxu-mod-mediateca](https://github.com/bitxu-com/bitxu-mod-mediateca) — Mediateca Sobirana (`mod-mediateca`, plantilla GitHub oficial amb pod efímer d'onboarding).
   - [bitxu-com/bitxu-mod-subscripcions](https://github.com/bitxu-com/bitxu-mod-subscripcions) — Subscripcions Offline (`mod-subscripcions`, plantilla GitHub oficial amb pod efímer d'onboarding).
-  - [bitxu-com/bitxu-mod-s3](https://github.com/bitxu-com/bitxu-mod-s3) — Bitxu S3 Vault (`mod-s3`, mòdul S3 plugable al rack amb navegador web de fitxers).
+  - [bitxu-com/bitxu-mod-s3](https://github.com/bitxu-com/bitxu-mod-s3) — Bitxu S3 Vault (`mod-s3`, mòdul S3 plugable al rack amb navegador web de fitxers i Repositori de Fitxers Agèntic `/inbox`, `/scratch`, `/shared`).
+  - [bitxu-com/bitxu-mod-channels](https://github.com/bitxu-com/bitxu-mod-channels) — Bitxu Channels (`mod-channels`, ponts bidireccionals de Telegram, WhatsApp, Matrix i Signal cap a `POST /api/agent/inbound`).
+  - [bitxu-com/bitxu-mod-sandbox](https://github.com/bitxu-com/bitxu-mod-sandbox) — Bitxu Sandbox (`mod-sandbox`, entorn d'execució *rootless* efímer sense xarxa externa amb `/inbox` només lectura i `/scratch`).
 - **Servei de Backups Gestionats (`bitxu-com/bitxu-backup-service`)**: [github.com/bitxu-com/bitxu-backup-service](https://github.com/bitxu-com/bitxu-backup-service) — backend opcional de pagament per capacitat (Stripe + quota dura + retenció GFS) per a còpies Zero-Knowledge fora de casa.
 
 ## Seguretat, Contribució i Llicència
