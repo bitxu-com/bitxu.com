@@ -2,9 +2,12 @@ use crate::storage::BitxuStore;
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use bitxu_sync::{decrypt_zero_knowledge, encrypt_zero_knowledge, EncryptedBackupBundle};
 use chrono::{DateTime, Datelike, Duration, Utc};
+use hmac::{Hmac, Mac};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashSet};
+use std::fmt::Write as _;
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -1652,15 +1655,9 @@ impl BackupManager {
                     .bucket
                     .as_deref()
                     .ok_or_else(|| BackupEngineError::Validation("Falta bucket S3".into()))?;
-                let put_url = format!("{ep}/{bucket}/{object_key}");
-                let mut req = http.put(&put_url).body(body);
-                if let (Some(ak), Some(sk)) = (&target.access_key, &target.secret_key) {
-                    req = req
-                        .header("X-Bitxu-Access-Key", ak)
-                        .header("X-Bitxu-Secret-Key", sk);
-                } else if let Some(sk) = &target.secret_key {
-                    req = req.bearer_auth(sk);
-                }
+                let put_url = format!("{ep}/{bucket}/{}", s3_encode_uri(object_key.trim_start_matches('/'), false));
+                let payload_hash = s3_sha256_hex(&body);
+                let req = apply_s3_auth(http.put(&put_url), "PUT", &put_url, &[], &payload_hash, target).body(body);
                 let resp = req
                     .send()
                     .await
@@ -1987,6 +1984,203 @@ fn prune_local_app_dir(dir: &Path, retention: &RetentionPolicy) -> usize {
     count
 }
 
+fn s3_hex(bytes: &[u8]) -> String {
+    let mut s = String::with_capacity(bytes.len() * 2);
+    for b in bytes {
+        let _ = write!(&mut s, "{b:02x}");
+    }
+    s
+}
+
+fn s3_sha256_hex(data: &[u8]) -> String {
+    s3_hex(&Sha256::digest(data))
+}
+
+fn s3_hmac_sha256(key: &[u8], data: &[u8]) -> Vec<u8> {
+    let mut mac = Hmac::<Sha256>::new_from_slice(key).expect("HMAC accepts any key length");
+    mac.update(data);
+    mac.finalize().into_bytes().to_vec()
+}
+
+fn s3_encode_uri(input: &str, encode_slash: bool) -> String {
+    let mut out = String::with_capacity(input.len());
+    for b in input.bytes() {
+        let unreserved = b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~');
+        if unreserved || (!encode_slash && b == b'/') {
+            out.push(b as char);
+        } else {
+            let _ = write!(&mut out, "%{b:02X}");
+        }
+    }
+    out
+}
+
+fn s3_should_use_sigv4(target: &BackupTarget) -> bool {
+    let has_keys = target.access_key.is_some() && target.secret_key.is_some();
+    if !has_keys {
+        return false;
+    }
+    let ep = target.endpoint.as_deref().unwrap_or("");
+    target.region.as_deref().is_some_and(|r| !r.trim().is_empty())
+        || ep.contains("your-objectstorage.com")
+        || ep.starts_with("https://")
+}
+
+fn build_s3_sigv4_authorization(
+    method: &str,
+    url_no_query: &str,
+    query_params: &[(&str, &str)],
+    payload_sha256: &str,
+    region: &str,
+    access_key: &str,
+    secret_key: &str,
+    now: DateTime<Utc>,
+) -> Option<(String, String, String)> {
+    let (scheme, rest) = if let Some(r) = url_no_query.strip_prefix("https://") {
+        ("https", r)
+    } else if let Some(r) = url_no_query.strip_prefix("http://") {
+        ("http", r)
+    } else {
+        return None;
+    };
+    let no_q = rest.split('?').next().unwrap_or(rest);
+    let (authority, path) = match no_q.find('/') {
+        Some(idx) => (&no_q[..idx], &no_q[idx..]),
+        None => (no_q, "/"),
+    };
+    let host = if let Some((h, p)) = authority.rsplit_once(':') {
+        if (scheme == "https" && p == "443") || (scheme == "http" && p == "80") {
+            h.to_string()
+        } else {
+            authority.to_string()
+        }
+    } else {
+        authority.to_string()
+    };
+    let mut enc_params: Vec<(String, String)> = query_params
+        .iter()
+        .map(|(k, v)| (s3_encode_uri(k, true), s3_encode_uri(v, true)))
+        .collect();
+    enc_params.sort();
+    let canonical_query = enc_params
+        .iter()
+        .map(|(k, v)| format!("{k}={v}"))
+        .collect::<Vec<_>>()
+        .join("&");
+    let amz_date = now.format("%Y%m%dT%H%M%SZ").to_string();
+    let date_stamp = now.format("%Y%m%d").to_string();
+    let canonical_uri = s3_encode_uri(if path.is_empty() { "/" } else { path }, false);
+    let canonical_headers = format!(
+        "host:{host}\nx-amz-content-sha256:{payload_sha256}\nx-amz-date:{amz_date}\n"
+    );
+    let signed_headers = "host;x-amz-content-sha256;x-amz-date";
+    let canonical_request = format!(
+        "{}\n{}\n{}\n{}\n{}\n{}",
+        method.to_ascii_uppercase(),
+        canonical_uri,
+        canonical_query,
+        canonical_headers,
+        signed_headers,
+        payload_sha256
+    );
+    let scope = format!("{date_stamp}/{region}/s3/aws4_request");
+    let string_to_sign = format!(
+        "AWS4-HMAC-SHA256\n{amz_date}\n{scope}\n{}",
+        s3_sha256_hex(canonical_request.as_bytes())
+    );
+    let k_date = s3_hmac_sha256(format!("AWS4{secret_key}").as_bytes(), date_stamp.as_bytes());
+    let k_region = s3_hmac_sha256(&k_date, region.as_bytes());
+    let k_service = s3_hmac_sha256(&k_region, b"s3");
+    let k_signing = s3_hmac_sha256(&k_service, b"aws4_request");
+    let sig = s3_hex(&s3_hmac_sha256(&k_signing, string_to_sign.as_bytes()));
+    let auth = format!(
+        "AWS4-HMAC-SHA256 Credential={access_key}/{scope}, SignedHeaders={signed_headers}, Signature={sig}"
+    );
+    Some((host, amz_date, auth))
+}
+
+fn apply_s3_auth(
+    mut req: reqwest::RequestBuilder,
+    method: &str,
+    url_no_query: &str,
+    query_params: &[(&str, &str)],
+    payload_sha256: &str,
+    target: &BackupTarget,
+) -> reqwest::RequestBuilder {
+    if s3_should_use_sigv4(target) {
+        if let (Some(ak), Some(sk)) = (&target.access_key, &target.secret_key) {
+            let region = target
+                .region
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or("fsn1");
+            if let Some((host, amz_date, auth)) = build_s3_sigv4_authorization(
+                method,
+                url_no_query,
+                query_params,
+                payload_sha256,
+                region,
+                ak,
+                sk,
+                Utc::now(),
+            ) {
+                req = req
+                    .header("Host", host)
+                    .header("x-amz-date", amz_date)
+                    .header("x-amz-content-sha256", payload_sha256)
+                    .header("Authorization", auth);
+                return req;
+            }
+        }
+    }
+    if let (Some(ak), Some(sk)) = (&target.access_key, &target.secret_key) {
+        req = req
+            .header("X-Bitxu-Access-Key", ak)
+            .header("X-Bitxu-Secret-Key", sk);
+    } else if let Some(sk) = &target.secret_key {
+        req = req.bearer_auth(sk);
+    }
+    req
+}
+
+fn parse_s3_xml_list_entries(xml: &str) -> Vec<(String, DateTime<Utc>)> {
+    let mut entries = Vec::new();
+    let mut rest = xml;
+    while let Some(start) = rest.find("<Contents>") {
+        let after = &rest[start + 10..];
+        let Some(end) = after.find("</Contents>") else {
+            break;
+        };
+        let block = &after[..end];
+        let key = block.find("<Key>").and_then(|ks| {
+            let ka = &block[ks + 5..];
+            ka.find("</Key>").map(|ke| {
+                ka[..ke]
+                    .replace("&amp;", "&")
+                    .replace("&lt;", "<")
+                    .replace("&gt;", ">")
+                    .replace("&quot;", "\"")
+                    .replace("&apos;", "'")
+            })
+        });
+        let ts = block
+            .find("<LastModified>")
+            .and_then(|ls| {
+                let la = &block[ls + 14..];
+                la.find("</LastModified>").map(|le| &la[..le])
+            })
+            .and_then(|s| DateTime::parse_from_rfc3339(s.trim()).ok())
+            .map(|dt| dt.with_timezone(&Utc))
+            .unwrap_or_else(Utc::now);
+        if let Some(k) = key {
+            entries.push((k, ts));
+        }
+        rest = &after[end + 11..];
+    }
+    entries
+}
+
 async fn prune_remote_s3(
     http: &reqwest::Client,
     endpoint: &str,
@@ -1995,44 +2189,45 @@ async fn prune_remote_s3(
     target: &BackupTarget,
     retention: &RetentionPolicy,
 ) -> usize {
-    let list_url = format!("{endpoint}/{bucket}?list-type=2&prefix={prefix}");
-    let mut req = http.get(list_url).header("Accept", "application/json");
-    if let (Some(ak), Some(sk)) = (&target.access_key, &target.secret_key) {
-        req = req
-            .header("X-Bitxu-Access-Key", ak)
-            .header("X-Bitxu-Secret-Key", sk);
-    } else if let Some(sk) = &target.secret_key {
-        req = req.bearer_auth(sk);
+    let list_base = format!("{endpoint}/{bucket}");
+    let query = [("list-type", "2"), ("prefix", prefix)];
+    let list_url = format!("{list_base}?list-type=2&prefix={}", s3_encode_uri(prefix, true));
+    let empty_hash = s3_sha256_hex(b"");
+    let mut req = http.get(&list_url);
+    if !s3_should_use_sigv4(target) {
+        req = req.header("Accept", "application/json");
     }
+    req = apply_s3_auth(req, "GET", &list_base, &query, &empty_hash, target);
     let Ok(resp) = req.send().await else { return 0 };
     if !resp.status().is_success() {
         return 0;
     }
-    let Ok(val) = resp.json::<Value>().await else { return 0 };
-    let Some(arr) = val.get("objects").and_then(Value::as_array) else { return 0 };
-
-    let mut entries = Vec::new();
-    for obj in arr {
-        let Some(k) = obj.get("key").and_then(Value::as_str) else { continue };
-        let ts = obj
-            .get("last_modified")
-            .and_then(Value::as_str)
-            .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
-            .map(|dt| dt.with_timezone(&Utc))
-            .unwrap_or_else(Utc::now);
-        entries.push((k.to_string(), ts));
-    }
+    let Ok(raw_body) = resp.text().await else { return 0 };
+    let entries: Vec<(String, DateTime<Utc>)> =
+        if let Ok(val) = serde_json::from_str::<Value>(&raw_body) {
+            let Some(arr) = val.get("objects").and_then(Value::as_array) else {
+                return 0;
+            };
+            arr.iter()
+                .filter_map(|obj| {
+                    let k = obj.get("key").and_then(Value::as_str)?;
+                    let ts = obj
+                        .get("last_modified")
+                        .and_then(Value::as_str)
+                        .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
+                        .map(|dt| dt.with_timezone(&Utc))
+                        .unwrap_or_else(Utc::now);
+                    Some((k.to_string(), ts))
+                })
+                .collect()
+        } else {
+            parse_s3_xml_list_entries(&raw_body)
+        };
     let to_del = select_keys_to_prune(&entries, retention);
     let mut deleted = 0usize;
     for k in to_del {
-        let mut dreq = http.delete(format!("{endpoint}/{bucket}/{k}"));
-        if let (Some(ak), Some(sk)) = (&target.access_key, &target.secret_key) {
-            dreq = dreq
-                .header("X-Bitxu-Access-Key", ak)
-                .header("X-Bitxu-Secret-Key", sk);
-        } else if let Some(sk) = &target.secret_key {
-            dreq = dreq.bearer_auth(sk);
-        }
+        let del_url = format!("{endpoint}/{bucket}/{}", s3_encode_uri(k.trim_start_matches('/'), false));
+        let dreq = apply_s3_auth(http.delete(&del_url), "DELETE", &del_url, &[], &empty_hash, target);
         if let Ok(r) = dreq.send().await {
             if r.status().is_success() {
                 deleted += 1;
@@ -2122,5 +2317,32 @@ mod tests {
         assert_eq!(pruned.len(), 8);
         assert!(!pruned.contains(&"snap-0".to_string()));
         assert!(!pruned.contains(&"snap-1".to_string()));
+    }
+
+    #[test]
+    fn hetzner_sigv4_headers_and_xml_list_parsing_work() {
+        let ts = chrono::TimeZone::with_ymd_and_hms(&Utc, 2026, 12, 27, 15, 0, 0).unwrap();
+        let (host, date, auth) = build_s3_sigv4_authorization(
+            "PUT",
+            "https://fsn1.your-objectstorage.com/bitxu-vault/app/fs/snap.bitxubak",
+            &[],
+            &s3_sha256_hex(b"payload"),
+            "fsn1",
+            "HZAK",
+            "HZSK",
+            ts,
+        )
+        .unwrap();
+        assert_eq!(host, "fsn1.your-objectstorage.com");
+        assert_eq!(date, "20261227T150000Z");
+        assert!(auth.starts_with(
+            "AWS4-HMAC-SHA256 Credential=HZAK/20261227/fsn1/s3/aws4_request, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature="
+        ));
+
+        let xml = r#"<?xml version="1.0" encoding="UTF-8"?><ListBucketResult><Contents><Key>app/fs/a.bitxubak</Key><LastModified>2026-12-27T10:00:00Z</LastModified></Contents><Contents><Key>app/fs/b&amp;c.bitxubak</Key><LastModified>2026-12-26T10:00:00Z</LastModified></Contents></ListBucketResult>"#;
+        let parsed = parse_s3_xml_list_entries(xml);
+        assert_eq!(parsed.len(), 2);
+        assert_eq!(parsed[0].0, "app/fs/a.bitxubak");
+        assert_eq!(parsed[1].0, "app/fs/b&c.bitxubak");
     }
 }

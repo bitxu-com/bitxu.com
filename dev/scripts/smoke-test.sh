@@ -79,31 +79,25 @@ docker compose -f "$ROOT_DIR/dev/docker-compose.yml" config -q
 docker compose -f "$ROOT_DIR/dev/docker-compose.k3s.yml" config -q
 echo "   ✓ Compose manifests vàlids"
 
-echo "==> [6/8] Validant web pública bitxu.com, manifests k8s/web i deploy-web.sh (sense CDNs externs, CA/ES/EN)..."
+echo "==> [6/8] Validant web pública bitxu.com (sense CDNs externs, 8 idiomes) i apps/mobile/..."
 python3 - "$ROOT_DIR" <<'PY'
 import sys
 from pathlib import Path
 
 root = Path(sys.argv[1])
 web = root / "web"
-for f in ("index.html", "styles.css", "catalog-data.js", "app.js", "Dockerfile", "nginx.conf"):
+for f in ("index.html", "styles.css", "catalog-data.js", "sovereignty-fx.js", "app.js", "Dockerfile", "nginx.conf"):
     assert (web / f).is_file(), f"Falta web/{f}"
 html = (web / "index.html").read_text()
 assert "https://" not in html and "http://" not in html, "web/index.html no pot carregar recursos externs"
 app_js = (web / "app.js").read_text()
-for lang in ("ca:", "es:", "en:"):
+for lang in ("en:", "zh:", "hi:", "es:", "fr:", "pt:", "de:", "ca:"):
     assert lang in app_js, f"Falta idioma {lang} a web/app.js"
-for k8s_f in ("k8s/web/01-deployment-service.yaml", "k8s/web/02-ingress.yaml"):
-    assert (root / k8s_f).is_file(), f"Falta {k8s_f}"
-ing = (root / "k8s/web/02-ingress.yaml").read_text()
-assert "host: bitxu.com" in ing and "host: www.bitxu.com" in ing and "letsencrypt-prod" in ing
-print("   ✓ web/ i k8s/web/ verificats (CA/ES/EN, zero CDNs)")
+print("   ✓ web/ verificat (EN/ZH/HI/ES/FR/PT/DE/CA, zero CDNs)")
 for f in ("package.json", "app.json", "eas.json", "src/App.tsx"):
     assert (root / "apps/mobile" / f).is_file(), f"Falta apps/mobile/{f}"
 print("   ✓ apps/mobile/ i eas.json presents")
 PY
-"$ROOT_DIR/deploy-web.sh" --dry-run
-"$ROOT_DIR/deploy-anywhere.sh" --dry-run
 
 echo "==> [7/8] Validant GLOSSARY.md, MANIFESTO.md i enllaços interns Markdown..."
 python3 - "$ROOT_DIR" <<'PY'

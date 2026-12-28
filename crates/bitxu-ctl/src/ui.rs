@@ -1092,7 +1092,7 @@ pub fn render_dashboard_html() -> &'static str {
         const diskBadge = t.disk_meta ? '<span class="pill ok">' + esc((t.disk_meta.transport || 'USB').toUpperCase()) + ' ' + esc(t.disk_meta.device_path || '') + '</span>' : '';
         const browserBtn = t.browser_url ? '<a class="btn sec" href="' + esc(t.browser_url) + '" target="_blank">Obrir Navegador S3</a>' : '';
         const mgBtns = t.kind === 'bitxu_managed_s3'
-          ? '<select id="plan-sel-' + safe + '" style="margin-bottom:0;"><option value="tier-100gb">100 GB</option><option value="tier-500gb">500 GB</option><option value="tier-1tb">1 TB</option></select>' +
+          ? '<select id="plan-sel-' + safe + '" style="margin-bottom:0;"><option value="tier-free">2 GB · Gratis</option><option value="tier-1tb">1 TB · 7,90 €</option><option value="tier-5tb">5 TB · 24 €</option><option value="tier-10tb">10 TB · 45 €</option><option value="tier-20tb">20 TB · 89 €</option><option value="tier-66tb">66 TB · 590 €</option><option value="tier-154tb">154 TB · 950 €</option></select>' +
             '<button class="sec" onclick="upgradeManagedPlan(\'' + esc(t.id) + '\')">Stripe Pla</button>' +
             '<button class="sec" onclick="postAction(\'/api/backups/targets/' + esc(t.id) + '/quota\', {}, \'GET\')">Quota</button>'
           : '';

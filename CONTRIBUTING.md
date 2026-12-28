@@ -21,7 +21,7 @@ Això verifica automàticament:
 2. `cargo test --workspace` (sense warnings).
 3. Validació dels perfils `Bitxu OS` (ARM64) i `bitxu-vps` (`amd64`/`arm64`).
 4. Simulador end-to-end (`bitxu-sim --once`) i auditoria SHA-256.
-5. Validació de `web/` (sense CDNs externs, `CA/ES/EN`) i `./deploy-web.sh --dry-run`.
+5. Validació de `web/` (sense CDNs externs, 8 idiomes: `EN/ZH/HI/ES/FR/PT/DE/CA`).
 6. Higiene conceptual de [GLOSSARY.md](./GLOSSARY.md) i [MANIFESTO.md](./MANIFESTO.md) (lliures d'argot d'implementació) + tots els enllaços interns Markdown.
 
 ## Regles de Qualitat

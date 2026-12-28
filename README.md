@@ -47,9 +47,8 @@
 | [os/](./os/README.md) | Perfils declaratius ARM64 (`bitxu-os-controller`, `bitxu-os-node`) i perfil VPS `amd64`/`arm64` (`os/bitxu-vps/`) |
 | [dev/](./dev/docker-compose.yml) | Sandbox local (`CoreDNS`, `LLDAP`, `mock-module-repo` amb 18 manifests + 3 Packs, 16 Helm charts i scripts) |
 | [apps/mobile/](./apps/mobile/README.md) | App mòbil i web (React Native + Expo + TypeScript): onboarding Wi-Fi → Bluetooth BLE → espera + recuperació d'errors → tauler de gestió |
-| [web/](./web/index.html) | Web pública de `bitxu.com` (CA/ES/EN, selector de topologies, calculadora d'estalvi i 3 Packs) amb [Dockerfile](./web/Dockerfile) i [nginx.conf](./web/nginx.conf) |
-| [k8s/web/](./k8s/web/02-ingress.yaml) | Manifests Kubernetes (`bitxu-web`, Ingress Traefik + `letsencrypt-prod` per `bitxu.com` i `www.bitxu.com`) i [deploy-web.sh](./deploy-web.sh) |
-| [k8s/anywhere/](./k8s/anywhere/README.md) | Manifests Kubernetes per a la superfície Anywhere (`*.is.bitxu.com`, PostgreSQL `pgvector`, Llull, WireGuard relay) i [deploy-anywhere.sh](./deploy-anywhere.sh) |
+| [web/](./web/index.html) | Web pública de `bitxu.com` (8 idiomes: EN/ZH/HI/ES/FR/PT/DE/CA, Nucli Sobirà interactiu, onboarding 4 passos i preus lineals) amb [Dockerfile](./web/Dockerfile) i [nginx.conf](./web/nginx.conf) |
+| **Desplegament (privat)** | Els scripts de desplegament de producció, manifests K8s (`web/`, `anywhere/`, `backup-service/`), gestió dinàmica del tallafocs (`hostctl`) i pipelines CI/CD viuen estrictament aïllats al repositori privat `bitxu-com/bitxu-deploy`. L'autoallotjament públic segueix disponible a [os/bitxu-vps/](./os/README.md). |
 
 ```bash
 # Executar el simulador en directe (Orange Pi 4 Pro 4 GB + Raspberry Pi 4B 4 GB + App de Prova)
@@ -74,10 +73,8 @@ cargo test --workspace
 # Validació completa (18 manifests, 3 Packs, tests Rust, perfils Bitxu OS/VPS, simulador i Compose)
 ./dev/scripts/smoke-test.sh
 
-# Desplegament de la web pública a bitxu.com dins el teu clúster
-./deploy-web.sh --dry-run
-# Exemple real amb variables d'entorn (sense secrets al repositori):
-# BITXU_SSH_HOST=my-cluster BITXU_CLUSTER_IP=203.0.113.10 ./deploy-web.sh
+# Nota de seguretat: el desplegament a producció (scripts, k8s i pipelines)
+# viu aïllat al repositori privat bitxu-com/bitxu-deploy.
 ```
 
 ## Repositoris Germans (Codi Obert / Source-Available)

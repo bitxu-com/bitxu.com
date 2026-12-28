@@ -1,70 +1,346 @@
 <!doctype html>
-<html lang="ca">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>bitXu.com — Sobirania Digital Modular</title>
-  <link rel="stylesheet" href="./styles.css" />
+  <title>bitXu.com — Own Your Context. Own Your Data. Own Your Value.</title>
+  <link rel="stylesheet" href="./styles.css?v=20261228c" />
 </head>
 <body>
   <header class="topbar">
     <div class="container topbar-inner">
       <a class="brand" href="#top"><span class="brand-mark"></span> bitXu.com</a>
       <nav class="nav">
-        <a href="#topologies" id="t-nav-topologies">Topologies</a>
-        <a href="#packs" id="t-nav-packs">Packs</a>
+        <a href="#manifesto" id="t-nav-manifesto">Why bitXu</a>
+        <a href="#audiences" id="t-nav-audiences">For Who</a>
+        <a href="#roadmap" id="t-nav-roadmap">Roadmap</a>
+        <a href="#preus" id="t-nav-pricing">Pricing</a>
+        <a href="#onboarding" id="t-nav-onboarding">Start Free</a>
         <a href="#substitucio" id="t-nav-oss">Open Source</a>
-        <a href="#under-the-hood" id="t-nav-arch">Arquitectura</a>
-        <div class="lang-switch" id="lang-switch" aria-label="Idioma">
-          <button data-lang="ca" class="active">CA</button>
-          <button data-lang="es">ES</button>
-          <button data-lang="en">EN</button>
+        <div class="lang-dropdown" id="lang-dropdown">
+          <button type="button" class="lang-trigger" id="lang-trigger" aria-haspopup="listbox" aria-expanded="false" aria-label="Language">
+            <span id="lang-current-label">EN · English</span>
+            <span class="lang-caret" aria-hidden="true">▾</span>
+          </button>
+          <div class="lang-popover" id="lang-popover" role="listbox" hidden></div>
         </div>
       </nav>
     </div>
   </header>
 
   <main id="top">
-    <div class="container">
-      <div class="hero">
-        <span class="eyebrow" id="t-eyebrow"></span>
-        <h1 id="t-h1"></h1>
-        <p class="hero-sub" id="t-hero-sub"></p>
-        <div class="cta-row">
-          <a class="btn btn-primary" href="#packs" id="t-cta-primary"></a>
-          <a class="btn btn-secondary" href="#under-the-hood" id="t-cta-secondary"></a>
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <span class="eyebrow" id="t-eyebrow"></span>
+          <h1 id="t-h1"></h1>
+          <p class="hero-sub" id="t-hero-sub"></p>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="#onboarding" id="t-cta-primary"></a>
+            <a class="btn btn-secondary" href="#manifesto" id="t-cta-secondary"></a>
+          </div>
+          <div class="hero-trust-row">
+            <span class="hero-trust-pill" id="t-hero-pill-1"></span>
+            <span class="hero-trust-pill" id="t-hero-pill-2"></span>
+            <span class="hero-trust-pill" id="t-hero-pill-3"></span>
+          </div>
         </div>
 
-        <div class="topo-box" id="topologies">
-          <h3 style="margin:0 0 12px;" id="t-topo-title"></h3>
-          <div class="tabs">
-            <button class="tab-btn active" id="btn-topo-home"></button>
-            <button class="tab-btn" id="btn-topo-vps"></button>
-            <button class="tab-btn" id="btn-topo-hybrid"></button>
+        <div class="fx-stage" id="fx-stage">
+          <div class="fx-head">
+            <div class="fx-mode-tabs" role="tablist" aria-label="Sovereignty simulation">
+              <button type="button" class="fx-tab active" data-fx-mode="sovereign" id="btn-fx-sovereign"></button>
+              <button type="button" class="fx-tab" data-fx-mode="captive" id="btn-fx-captive"></button>
+            </div>
+            <div class="fx-telemetry" id="fx-telemetry"></div>
           </div>
-          <div class="chip-row" style="margin-top:0;margin-bottom:10px;">
-            <span class="chip ok" id="topo-domain"></span>
-            <span class="chip" id="topo-ble"></span>
+
+          <div class="fx-canvas-wrap">
+            <canvas id="sovereignty-canvas" aria-label="Interactive Sovereign Context Core visualization"></canvas>
           </div>
-          <p id="topo-summary" style="margin:0;color:var(--muted);"></p>
-          <div class="chip-row" id="topo-steps"></div>
+
+          <div class="fx-foot">
+            <div class="fx-actions">
+              <button type="button" class="fx-btn" id="btn-fx-unplug"></button>
+              <button type="button" class="fx-btn ghost" id="btn-fx-swap"></button>
+            </div>
+            <span class="fx-hint" id="t-fx-hint"></span>
+          </div>
         </div>
       </div>
+    </section>
 
-      <section id="problema">
-        <h2 id="t-prob-title"></h2>
-        <p class="section-lead" id="t-prob-lead"></p>
-        <div class="grid-3">
-          <article class="card"><h3 id="prob-h-0"></h3><p id="prob-p-0"></p></article>
-          <article class="card"><h3 id="prob-h-1"></h3><p id="prob-p-1"></p></article>
-          <article class="card"><h3 id="prob-h-2"></h3><p id="prob-p-2"></p></article>
+    <section class="manifesto-section" id="manifesto">
+      <div class="container" data-reveal>
+        <span class="eyebrow eyebrow-dark" id="t-man-eyebrow"></span>
+        <h2 id="t-man-title"></h2>
+        <p class="manifesto-lead" id="t-man-lead"></p>
+
+        <div class="oligarch-strip">
+          <span class="oligarch-pill">Meta · Zuckerberg</span>
+          <span class="oligarch-pill">Google · Page</span>
+          <span class="oligarch-pill">xAI · Musk</span>
+          <span class="oligarch-pill">OpenAI · Altman</span>
+          <span class="oligarch-pill">Anthropic · Amodei</span>
+          <span class="oligarch-pill note" id="t-man-pill-note"></span>
         </div>
-      </section>
 
-      <section id="packs">
-        <h2 id="t-packs-title"></h2>
-        <p class="section-lead" id="t-packs-lead"></p>
-        <div class="grid-3" id="packs-grid"></div>
+        <div class="manifesto-cards">
+          <article class="m-card">
+            <span class="m-card-num">01</span>
+            <h3 id="t-man-c1-h"></h3>
+            <p id="t-man-c1-p"></p>
+          </article>
+          <article class="m-card">
+            <span class="m-card-num">02</span>
+            <h3 id="t-man-c2-h"></h3>
+            <p id="t-man-c2-p"></p>
+          </article>
+          <article class="m-card">
+            <span class="m-card-num">03</span>
+            <h3 id="t-man-c3-h"></h3>
+            <p id="t-man-c3-p"></p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="why-section" id="why-different">
+      <div class="container" data-reveal>
+        <span class="eyebrow" id="t-why-eyebrow"></span>
+        <h2 id="t-why-title"></h2>
+        <p class="section-lead" id="t-why-lead"></p>
+        <div class="why-grid" id="why-grid"></div>
+      </div>
+    </section>
+
+    <section id="audiences">
+      <div class="container" data-reveal>
+        <span class="eyebrow" id="t-aud-eyebrow"></span>
+        <h2 id="t-aud-title"></h2>
+        <p class="section-lead" id="t-aud-lead"></p>
+        <div class="audience-grid" id="audience-grid"></div>
+      </div>
+    </section>
+
+    <section class="roadmap-section" id="roadmap">
+      <div class="container" data-reveal>
+        <span class="eyebrow" id="t-road-eyebrow"></span>
+        <h2 id="t-road-title"></h2>
+        <p class="section-lead" id="t-road-lead"></p>
+        <div class="roadmap-grid" id="roadmap-grid"></div>
+      </div>
+    </section>
+
+    <section id="onboarding">
+      <div class="container" data-reveal>
+        <span class="eyebrow" id="t-ob-eyebrow"></span>
+        <h2 id="t-ob-title"></h2>
+        <p class="section-lead" id="t-ob-lead"></p>
+
+        <div class="ob-shell">
+          <div class="ob-stepper" id="ob-stepper" role="tablist" aria-label="Onboarding"></div>
+
+          <div class="ob-panel" id="ob-step-1">
+            <h3 class="ob-step-title" id="t-ob-s1-title"></h3>
+            <p class="ob-step-sub" id="t-ob-s1-sub"></p>
+
+            <div class="grid-3 ob-pledges">
+              <article class="pledge-card">
+                <div class="pledge-tag" id="t-ob-p1-tag"></div>
+                <h4 id="t-ob-p1-h"></h4>
+                <p id="t-ob-p1-p"></p>
+              </article>
+              <article class="pledge-card">
+                <div class="pledge-tag" id="t-ob-p2-tag"></div>
+                <h4 id="t-ob-p2-h"></h4>
+                <p id="t-ob-p2-p"></p>
+              </article>
+              <article class="pledge-card">
+                <div class="pledge-tag" id="t-ob-p3-tag"></div>
+                <h4 id="t-ob-p3-h"></h4>
+                <p id="t-ob-p3-p"></p>
+              </article>
+            </div>
+
+            <div class="ob-form-grid">
+              <div class="ob-field">
+                <label for="ob-email" id="t-ob-email-lbl"></label>
+                <input id="ob-email" type="email" autocomplete="email" placeholder="you@domain.com" />
+              </div>
+              <div class="ob-field">
+                <label for="ob-slug" id="t-ob-slug-lbl"></label>
+                <div class="ob-slug-wrap">
+                  <input id="ob-slug" type="text" autocomplete="off" placeholder="my-home" />
+                  <span class="ob-slug-suffix">.is.bitxu.com</span>
+                </div>
+                <div class="ob-hint" id="ob-slug-preview"></div>
+              </div>
+            </div>
+            <div class="ob-error" id="ob-error-1" hidden></div>
+
+            <div class="ob-license-note" id="t-ob-license-note"></div>
+
+            <div class="ob-actions">
+              <span></span>
+              <button type="button" class="btn btn-primary" id="btn-ob-next-1"></button>
+            </div>
+          </div>
+
+          <div class="ob-panel" id="ob-step-2" hidden>
+            <h3 class="ob-step-title" id="t-ob-s2-title"></h3>
+            <p class="ob-step-sub" id="t-ob-s2-sub"></p>
+
+            <div class="ob-quota-banner">
+              <div class="ob-quota-head">
+                <strong id="t-ob-quota-head"></strong>
+                <span class="chip ok" id="t-ob-quota-badge"></span>
+              </div>
+              <div class="calc-bar" aria-hidden="true">
+                <div class="calc-bar-fill" style="width:8%;"></div>
+              </div>
+              <div class="calc-meta" id="t-ob-quota-meta"></div>
+            </div>
+
+            <div class="grid-3 ob-paths">
+              <button type="button" class="path-card" data-path="free" id="ob-path-free">
+                <div class="chip-row" style="margin-top:0;margin-bottom:8px;">
+                  <span class="chip ok" id="t-ob-path-free-chip"></span>
+                </div>
+                <h4 id="t-ob-path-free-h"></h4>
+                <div class="path-price" id="t-ob-path-free-price"></div>
+                <p id="t-ob-path-free-p"></p>
+              </button>
+
+              <button type="button" class="path-card" data-path="cloud" id="ob-path-cloud">
+                <div class="chip-row" style="margin-top:0;margin-bottom:8px;">
+                  <span class="chip ok" id="t-ob-path-cloud-chip"></span>
+                </div>
+                <h4 id="t-ob-path-cloud-h"></h4>
+                <div class="path-price" id="t-ob-path-cloud-price"></div>
+                <p id="t-ob-path-cloud-p"></p>
+              </button>
+
+              <button type="button" class="path-card" data-path="selfhost" id="ob-path-selfhost">
+                <div class="chip-row" style="margin-top:0;margin-bottom:8px;">
+                  <span class="chip" id="t-ob-path-self-chip"></span>
+                </div>
+                <h4 id="t-ob-path-self-h"></h4>
+                <div class="path-price" id="t-ob-path-self-price"></div>
+                <p id="t-ob-path-self-p"></p>
+              </button>
+            </div>
+
+            <div class="ob-subpanel" id="ob-cloud-selector" hidden>
+              <div class="ob-plan-label" id="t-ob-plan-select-lbl" style="font-size:13px;font-weight:700;color:var(--ink);"></div>
+              <div class="ob-plan-pills" id="ob-plan-pills"></div>
+              <div class="calc-meta" id="t-ob-s3-eu-note"></div>
+            </div>
+
+            <div class="ob-subpanel" id="ob-selfhost-box" hidden>
+              <h4 style="margin:0 0 8px;" id="t-ob-selfhost-h"></h4>
+              <p class="calc-meta" style="margin:0 0 10px;" id="t-ob-selfhost-p"></p>
+              <pre style="margin:0 0 10px;">./os/bitxu-vps/install-vps.sh --domain yourdomain.com --pack pack-llar</pre>
+              <div class="chip-row" style="margin-top:0;">
+                <a class="btn btn-secondary" id="ob-github-link" target="_blank" rel="noopener noreferrer"></a>
+              </div>
+            </div>
+
+            <div class="ob-actions">
+              <button type="button" class="btn btn-secondary" id="btn-ob-back-2"></button>
+              <button type="button" class="btn btn-primary" id="btn-ob-next-2"></button>
+            </div>
+          </div>
+
+          <div class="ob-panel" id="ob-step-3" hidden>
+            <h3 class="ob-step-title" id="t-ob-s3-title"></h3>
+            <p class="ob-step-sub" id="t-ob-s3-sub"></p>
+
+            <div class="ob-goals-grid" id="ob-goals-grid"></div>
+
+            <div class="ob-rec-box" id="ob-rec-box">
+              <div class="ob-rec-item">
+                <span class="calc-storage-label" id="t-ob-rec-pack-lbl"></span>
+                <strong id="ob-rec-pack"></strong>
+              </div>
+              <div class="ob-rec-item">
+                <span class="calc-storage-label" id="t-ob-rec-space-lbl"></span>
+                <strong id="ob-rec-space"></strong>
+              </div>
+              <div class="ob-rec-item">
+                <span class="calc-storage-label" id="t-ob-rec-save-lbl"></span>
+                <strong style="color:var(--sage);" id="ob-rec-save"></strong>
+              </div>
+            </div>
+
+            <h4 style="margin:20px 0 8px;" id="t-ob-res-title"></h4>
+            <p class="calc-meta" style="margin:0 0 12px;" id="t-ob-res-sub"></p>
+            <div class="ob-res-grid" id="ob-res-grid"></div>
+
+            <div class="ob-actions">
+              <button type="button" class="btn btn-secondary" id="btn-ob-back-3"></button>
+              <button type="button" class="btn btn-primary" id="btn-ob-finish"></button>
+            </div>
+          </div>
+
+          <div class="ob-panel" id="ob-step-4" hidden>
+            <div class="chip-row" style="margin-top:0;margin-bottom:10px;">
+              <span class="chip ok" id="ob-done-badge"></span>
+              <span class="chip" id="ob-done-mode-badge"></span>
+            </div>
+            <h3 class="ob-step-title" id="t-ob-s4-title"></h3>
+            <p class="ob-step-sub" id="t-ob-s4-sub"></p>
+
+            <div class="ob-summary-grid">
+              <div class="calc-box">
+                <div class="calc-box-title" id="t-ob-sum-space-lbl"></div>
+                <div class="calc-big" style="color:var(--ink);" id="ob-sum-endpoint"></div>
+                <div class="calc-sub" id="ob-sum-plan"></div>
+                <div class="calc-bar" style="margin-top:6px;" aria-hidden="true">
+                  <div class="calc-bar-fill" style="width:4%;"></div>
+                </div>
+                <div class="calc-meta" id="ob-sum-quota"></div>
+              </div>
+
+              <div class="calc-box highlight">
+                <div class="calc-box-head">
+                  <span class="calc-box-title" id="t-ob-zk-lbl"></span>
+                  <span class="chip ok" style="font-size:11px;padding:2px 8px;" id="t-ob-zk-chip"></span>
+                </div>
+                <code class="zk-key" id="ob-zk-key"></code>
+                <div class="calc-meta" id="t-ob-zk-warn"></div>
+                <div class="cta-row" style="margin:8px 0 0;">
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-zk-copy"></button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-zk-download"></button>
+                </div>
+              </div>
+            </div>
+
+            <div class="ob-next-bar">
+              <button type="button" class="btn btn-primary" id="btn-ob-upgrade"></button>
+              <a class="btn btn-secondary" id="ob-done-download" target="_blank" rel="noopener noreferrer"></a>
+              <button type="button" class="btn btn-secondary" id="btn-ob-restart"></button>
+            </div>
+            <div class="calc-meta" id="ob-upgrade-feedback" style="margin-top:8px;"></div>
+
+            <div class="ob-checklist">
+              <h4 style="margin:0 0 10px;" id="t-ob-check-title"></h4>
+              <label class="ob-check-item"><input type="checkbox" /> <span id="t-ob-check-1"></span></label>
+              <label class="ob-check-item"><input type="checkbox" /> <span id="t-ob-check-2"></span></label>
+              <label class="ob-check-item"><input type="checkbox" /> <span id="t-ob-check-3"></span></label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="preus">
+      <div class="container" data-reveal>
+        <span class="eyebrow" id="t-pricing-eyebrow"></span>
+        <h2 id="t-pricing-title"></h2>
+        <p class="section-lead" id="t-pricing-lead"></p>
+        <div class="pricing-grid" id="pricing-grid"></div>
+        <div class="ob-license-note" style="margin-top:18px;" id="t-pricing-selfhost-note"></div>
 
         <div class="calc-card" id="calc-card">
           <div class="calc-header">
@@ -86,26 +362,26 @@
           <div class="calc-compare">
             <div class="calc-box">
               <div class="calc-box-title" id="t-calc-bt-title"></div>
-              <div class="calc-big" id="calc-bt-user">20,00 €/usuari/mes</div>
-              <div class="calc-sub" id="calc-bt-total">Total: 200 €/mes (2400 €/any)</div>
+              <div class="calc-big" id="calc-bt-user">20.00 €/user/mo</div>
+              <div class="calc-sub" id="calc-bt-total">Total seats: 200 €/mo (2400 €/yr)</div>
               <div class="calc-meta" id="t-calc-bt-note"></div>
             </div>
 
             <div class="calc-box">
               <div class="calc-box-title" id="t-calc-bx-title"></div>
-              <div class="calc-big" style="color:var(--ink);" id="calc-bx-user">4,50 €/usuari/mes</div>
-              <div class="calc-sub" id="calc-bx-total">Total: 45 €/mes (540 €/any)</div>
+              <div class="calc-big" style="color:var(--ink);" id="calc-bx-user">2.79 €/user/mo</div>
+              <div class="calc-sub" id="calc-bx-total">Total: 27.90 €/mo (334.80 €/yr)</div>
               <div class="calc-meta" id="calc-bx-breakdown"></div>
             </div>
 
             <div class="calc-box highlight">
               <div class="calc-box-head">
                 <span class="calc-box-title" id="t-calc-save-title"></span>
-                <span class="calc-badge" id="calc-save-pct">-78%</span>
+                <span class="calc-badge" id="calc-save-pct">-86%</span>
               </div>
-              <div class="calc-big" style="color:var(--sage);" id="calc-save-user">15,50 €/usuari/mes</div>
-              <div class="calc-sub" style="color:var(--sage);font-weight:700;" id="calc-save-month">155 €/mes estalviats</div>
-              <div class="calc-meta" id="calc-save-year">1860 €/any estalviats</div>
+              <div class="calc-big" style="color:var(--sage);" id="calc-save-user">17.21 €/user/mo</div>
+              <div class="calc-sub" style="color:var(--sage);font-weight:700;" id="calc-save-month">172.10 €/mo saved</div>
+              <div class="calc-meta" id="calc-save-year">2065.20 €/yr saved</div>
             </div>
           </div>
 
@@ -113,7 +389,7 @@
             <div class="calc-storage-grid">
               <div>
                 <div class="calc-storage-label" id="t-calc-gb-needed-lbl"></div>
-                <strong id="calc-gb-needed">540 GB</strong>
+                <strong id="calc-gb-needed">500 GB</strong>
                 <div class="calc-meta" id="calc-gb-formula"></div>
               </div>
               <div>
@@ -123,75 +399,104 @@
               </div>
               <div>
                 <div class="calc-storage-label" id="t-calc-gb-free-lbl"></div>
-                <strong id="calc-gb-free">460 GB</strong>
-                <div class="calc-meta" id="calc-gb-pct">54% ocupat</div>
+                <strong id="calc-gb-free">500 GB</strong>
+                <div class="calc-meta" id="calc-gb-pct">50% used</div>
               </div>
             </div>
             <div class="calc-bar" aria-hidden="true">
-              <div class="calc-bar-fill" id="calc-gb-bar-fill" style="width:54%;"></div>
+              <div class="calc-bar-fill" id="calc-gb-bar-fill" style="width:50%;"></div>
             </div>
           </div>
 
           <div class="calc-disclaimer" id="t-calc-disclaimer"></div>
         </div>
-      </section>
+      </div>
+    </section>
 
-      <section id="substitucio">
+    <section id="packs">
+      <div class="container" data-reveal>
+        <h2 id="t-packs-title"></h2>
+        <p class="section-lead" id="t-packs-lead"></p>
+        <div class="grid-3" id="packs-grid"></div>
+
+        <div class="topo-box" id="topologies">
+          <h3 style="margin:0 0 12px;" id="t-topo-title"></h3>
+          <div class="tabs">
+            <button type="button" class="tab-btn active" id="btn-topo-home"></button>
+            <button type="button" class="tab-btn" id="btn-topo-vps"></button>
+            <button type="button" class="tab-btn" id="btn-topo-hybrid"></button>
+          </div>
+          <div class="chip-row" style="margin-top:0;margin-bottom:10px;">
+            <span class="chip ok" id="topo-domain"></span>
+            <span class="chip" id="topo-ble"></span>
+          </div>
+          <p id="topo-summary" style="margin:0;color:var(--muted);"></p>
+          <div class="chip-row" id="topo-steps"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="substitucio">
+      <div class="container" data-reveal>
         <h2 id="t-repl-title"></h2>
         <p class="section-lead" id="t-repl-lead"></p>
-        <table>
-          <thead>
-            <tr>
-              <th id="t-repl-th-area">Àmbit</th>
-              <th>Big Tech</th>
-              <th>bitXu</th>
-              <th id="t-repl-th-oss">Motor Open Source</th>
-            </tr>
-          </thead>
-          <tbody id="repl-tbody"></tbody>
-        </table>
-      </section>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th id="t-repl-th-area">Domain</th>
+                <th>Big Tech</th>
+                <th>bitXu</th>
+                <th id="t-repl-th-oss">Open Source Engine</th>
+              </tr>
+            </thead>
+            <tbody id="repl-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
 
-      <section id="comparativa">
+    <section id="comparativa">
+      <div class="container" data-reveal>
         <h2 id="t-comp-title"></h2>
-        <table>
-          <thead>
-            <tr>
-              <th id="t-comp-th-dim">Dimensió</th>
-              <th id="t-comp-th-bt">Núvol Tradicional (Big Tech)</th>
-              <th id="t-comp-th-bx">Ecosistema bitXu</th>
-            </tr>
-          </thead>
-          <tbody id="comp-tbody"></tbody>
-        </table>
-      </section>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th id="t-comp-th-dim">Dimension</th>
+                <th id="t-comp-th-bt">Traditional Cloud (Big Tech)</th>
+                <th id="t-comp-th-bx">bitXu Ecosystem</th>
+              </tr>
+            </thead>
+            <tbody id="comp-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
 
-      <section id="horitzo">
-        <h2 id="t-horizon-title"></h2>
-        <p class="section-lead" id="t-horizon-copy"></p>
-      </section>
-
-      <section id="under-the-hood">
+    <section id="under-the-hood">
+      <div class="container" data-reveal>
         <h2 id="t-tech-title"></h2>
         <div class="grid-2">
           <article class="card">
-            <h3 id="t-tech-h1">Arquitectura Agnòstica de Destí</h3>
+            <h3 id="t-tech-h1"></h3>
             <p id="t-tech-p1"></p>
           </article>
           <article class="card">
-            <h3 id="t-tech-h2">Desplegament VPS en 1 comanda</h3>
-            <pre id="t-tech-cmd">./os/bitxu-vps/install-vps.sh --domain empresa.cat --pack pack-pime</pre>
+            <h3 id="t-tech-h2"></h3>
+            <pre id="t-tech-cmd">./os/bitxu-vps/install-vps.sh --domain company.com --pack pack-pime</pre>
           </article>
         </div>
-      </section>
-    </div>
+      </div>
+    </section>
   </main>
 
   <footer>
-    <div class="container" id="t-footer">bitXu.com — Posem les coses al seu lloc. Desconnectar està a les teves mans.</div>
+    <div class="container" id="t-footer">bitXu.com — Create your context. Control your data. Own your value.</div>
   </footer>
 
-  <script src="./catalog-data.js"></script>
-  <script src="./app.js"></script>
+  <script src="./catalog-data.js?v=20261228c"></script>
+  <script src="./sovereignty-fx.js?v=20261228c"></script>
+  <script src="./app.js?v=20261228c"></script>
 </body>
 </html>
