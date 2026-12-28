@@ -400,6 +400,238 @@ async fn per_app_filesystem_s3_backups_rack_discovery_and_managed_quota_flow() {
 }
 
 #[tokio::test]
+async fn managed_stripe_billing_portal_pdf_invoices_and_backup_only_zero_downtime_e2e() {
+    let tmp = std::env::temp_dir().join(format!("bitxu-billing-proxy-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&tmp);
+    let http = reqwest::Client::new();
+
+    // Mock bitxu-backup-service returning billing, portal, PDF invoice, storage-box status, and 402 on S3 PUT
+    let mg_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mg_addr = mg_listener.local_addr().unwrap();
+    let mg_app = Router::new()
+        .route(
+            "/api/billing/subscription",
+            get(|| async {
+                Json(json!({
+                    "plan_id": "tier-5tb",
+                    "service_role": "backup_only",
+                    "subscription_status": "past_due_grace",
+                    "pre_billing_anchor_day": 25,
+                    "grace_period_days": 5,
+                    "storage_box_type": "bx21",
+                    "storage_box_location": "hel1",
+                    "grace_deadline_at": "2026-12-30T09:00:00Z"
+                }))
+            }),
+        )
+        .route(
+            "/api/billing/portal",
+            post(|Json(b): Json<Value>| async move {
+                (
+                    StatusCode::CREATED,
+                    Json(json!({
+                        "mode": "stripe_live",
+                        "return_url": b["return_url"],
+                        "portal_url": "https://billing.stripe.com/p/session/test_portal"
+                    })),
+                )
+            }),
+        )
+        .route(
+            "/api/billing/invoices",
+            get(|| async {
+                Json(json!({
+                    "invoices": [{
+                        "invoice_id": "in_proxy_01",
+                        "number": "BITXU-2026-0099",
+                        "status": "paid",
+                        "amount_paid_cents": 2400,
+                        "currency": "eur"
+                    }]
+                }))
+            }),
+        )
+        .route(
+            "/api/billing/invoices/{id}/pdf",
+            get(|| async {
+                (
+                    StatusCode::OK,
+                    [("content-type", "application/pdf")],
+                    b"%PDF-1.4\n%%EOF\n".to_vec(),
+                )
+            }),
+        )
+        .route(
+            "/api/storage-box/status",
+            get(|| async {
+                Json(json!({
+                    "provisioned": true,
+                    "service_role": "backup_only",
+                    "storage_box_type": "bx21",
+                    "location": "hel1"
+                }))
+            }),
+        )
+        .route(
+            "/s3/{bucket}/{*key}",
+            put(|| async {
+                (
+                    StatusCode::PAYMENT_REQUIRED,
+                    Json(json!({
+                        "error": "subscription_inactive",
+                        "service_role": "backup_only",
+                        "message": "Storage Box deprovisioned zero-risk"
+                    })),
+                )
+            }),
+        );
+    tokio::spawn(async move {
+        axum::serve(mg_listener, mg_app).await.unwrap();
+    });
+
+    let store = Arc::new(BitxuStore::in_memory(Some(&tmp.join("state"))).unwrap());
+    let state = ControllerAppState::new("ctrl-billing", "bitxu.localhost", None)
+        .with_store(store)
+        .await
+        .unwrap();
+    state
+        .register_vps_host(NodeInventory {
+            node_id: "node-1".into(),
+            hostname: "node-1".into(),
+            role: NodeRole::Controller,
+            arch: Arch::Arm64,
+            cpu_cores: 4.0,
+            ram_mb: 8192,
+            disk_gb: 256.0,
+            accelerators: vec![],
+        })
+        .await;
+
+    let ctl_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let ctl = format!("http://{}", ctl_listener.local_addr().unwrap());
+    let state_for_check = state.clone();
+    tokio::spawn(async move {
+        axum::serve(ctl_listener, build_router(state)).await.unwrap();
+    });
+
+    // Register BitxuManagedS3 target
+    let add = http
+        .post(format!("{ctl}/api/backups/targets"))
+        .json(&json!({
+            "id": "bitxu-managed",
+            "name": "Bitxu Backup S3 5 TB",
+            "kind": "bitxu_managed_s3",
+            "endpoint": format!("http://{mg_addr}"),
+            "bucket": "bitxu-laia",
+            "instance_token": "bxb_proxy_tok"
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(add.status(), StatusCode::CREATED);
+
+    // Backup-Only Invariant: BitxuManagedS3 must NEVER be returned as primary live app storage!
+    let providers = bitxu_ctl::storage_resolver::discover_storage_providers(&state_for_check).await;
+    assert!(!providers.iter().any(|p| p.id == "bitxu-managed"));
+    assert!(bitxu_ctl::storage_resolver::is_external_backup_only_kind(
+        bitxu_ctl::backup::BackupTargetKind::BitxuManagedS3
+    ));
+
+    // Proxy subscription, portal, invoices, PDF, and storage-box status
+    let sub: Value = http
+        .get(format!("{ctl}/api/backups/managed/subscription?target_id=bitxu-managed"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(sub["plan_id"], json!("tier-5tb"));
+    assert_eq!(sub["service_role"], json!("backup_only"));
+    assert_eq!(sub["subscription_status"], json!("past_due_grace"));
+
+    let portal: Value = http
+        .post(format!("{ctl}/api/backups/managed/portal"))
+        .json(&json!({ "target_id": "bitxu-managed", "return_url": "http://127.0.0.1" }))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(
+        portal["portal_url"],
+        json!("https://billing.stripe.com/p/session/test_portal")
+    );
+
+    let invs: Value = http
+        .get(format!("{ctl}/api/backups/managed/invoices?target_id=bitxu-managed"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(invs["invoices"][0]["number"], json!("BITXU-2026-0099"));
+
+    let pdf_resp = http
+        .get(format!("{ctl}/api/backups/managed/invoices/in_proxy_01/pdf?target_id=bitxu-managed"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(pdf_resp.status(), StatusCode::OK);
+    assert_eq!(
+        pdf_resp.headers().get("content-type").unwrap().to_str().unwrap(),
+        "application/pdf"
+    );
+    assert!(pdf_resp.bytes().await.unwrap().starts_with(b"%PDF-"));
+
+    let sb: Value = http
+        .get(format!("{ctl}/api/backups/managed/storage-box?target_id=bitxu-managed"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(sb["storage_box_type"], json!("bx21"));
+
+    // Unpaid backup returns 402 with backup-only zero-downtime notice while cluster remains operational
+    http.put(format!("{ctl}/api/backups/policies/bitxu-core"))
+        .json(&json!({
+            "enabled": true,
+            "target_id": "bitxu-managed",
+            "filesystem_name": "bitxu-core-state",
+            "periodicity": "daily",
+            "retention": { "keep_daily": 3, "keep_weekly": 1, "keep_monthly": 1 }
+        }))
+        .send()
+        .await
+        .unwrap();
+    let bk_err = http
+        .post(format!("{ctl}/api/backups/run/bitxu-core"))
+        .json(&json!({ "passphrase": "sovereign-passphrase" }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(bk_err.status(), StatusCode::PAYMENT_REQUIRED);
+    let bk_err_json: Value = bk_err.json().await.unwrap();
+    assert!(bk_err_json["message"]
+        .as_str()
+        .unwrap()
+        .contains("100% operatius"));
+
+    let health = http
+        .get(format!("{ctl}/api/cluster/health"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(health.status(), StatusCode::OK);
+
+    let _ = fs::remove_dir_all(&tmp);
+}
+
+#[tokio::test]
 async fn multi_site_cluster_mesh_usb_disk_sync_and_bolt_default_llm_e2e() {
     let tmp = std::env::temp_dir().join(format!("bitxu-mesh-bolt-test-{}", std::process::id()));
     let _ = fs::remove_dir_all(&tmp);

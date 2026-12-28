@@ -18,6 +18,7 @@
       navAudiences: "For Who",
       navRoadmap: "Roadmap",
       navPricing: "Pricing",
+      navMarketplace: "Marketplace",
       navOnboarding: "Start Free",
       navOss: "Open Source",
       eyebrow: "Sovereign Context Infrastructure · Home, VPS or EU Cloud",
@@ -216,7 +217,31 @@
       decimalSep: ".",
       moUnit: "€/mo",
       yrUnit: "€/yr",
-      savedFmt: "€{amount}/mo"
+      savedFmt: "€{amount}/mo",
+      mpEyebrow: "Hardware & Software Marketplace · Coming Soon",
+      mpTitle: "Plug-in local servers and certified software cards",
+      mpLead: "Recurring services (like 5/10/20 TB Hetzner S3 backups) stay separate from hardware. Here you will buy your base local server and pre-configured cards from bitXu and third-party software makers — slide a card in and disconnect.",
+      mpLayerServices: "Layer 1 · Recurring services: 5/10/20 TB Hetzner S3 backups",
+      mpLayerHardware: "Layer 2 · Hardware + Software Cards: Coming Soon",
+      mpFilterAll: "All (8)",
+      mpFilterServer: "Local Server",
+      mpFilterStorage: "Photos & S3 Storage",
+      mpFilterMedia: "Movies & Music",
+      mpFilterBusiness: "Business & SMB",
+      mpFilterAi: "Local AI",
+      mpComingSoon: "Coming Soon",
+      mpReplacesLbl: "Replaces:",
+      mpHardwareLbl: "Hardware profile",
+      mpMakerOfficial: "bitXu Hardware",
+      mpMakerThirdParty: "Third-Party Maker",
+      mpCardBtn: "Coming Soon · Preview only",
+      mpPartnerBadge: "For Software Makers · Coming Soon",
+      mpPartnerTitle: "Sell your software pre-integrated inside a local Bitxu server",
+      mpPartnerDesc: "Invoicing, payroll, clinics, media, or AI — no PCB design and no inventory risk. Package your Bitxu Module onto a certified hardware profile and let users plug it straight into their server.",
+      mpStep1: "Publish your bitxu-module.json targeting a certified profile (Storage, SMB, Media, or AI/NPU).",
+      mpStep2: "EU hardware assemblers build and flash to order (CE compliance & hardware warranty handled).",
+      mpStep3: "Automatic split via Stripe Connect: hardware assembler + software maker + Bitxu fee.",
+      mpPartnerNote: "Zero lock-in promise: even if a vendor stops operating, customers keep the physical hardware running open Bitxu OS."
     },
     zh: {
       docTitle: "bitXu.com — 掌控你的上下文、数据与价值",
@@ -225,6 +250,7 @@
       navAudiences: "适用人群",
       navRoadmap: "路线图",
       navPricing: "价格",
+      navMarketplace: "硬件市场",
       navOnboarding: "免费开始",
       navOss: "开源替代",
       eyebrow: "主权上下文基础设施 · 家庭、VPS 或欧盟云",
@@ -423,7 +449,31 @@
       decimalSep: ".",
       moUnit: "€/月",
       yrUnit: "€/年",
-      savedFmt: "€{amount}/月"
+      savedFmt: "€{amount}/月",
+      mpEyebrow: "软硬件一体市场 · Coming Soon",
+      mpTitle: "即插即用的本地服务器与认证软件卡",
+      mpLead: "外部周期性服务（如 5/10/20 TB Hetzner S3 备份）与硬件完全分离。在这里，你可以购买本地基础服务器以及由 bitXu 和第三方软件商预装的硬件卡——插上即用，真正断开大厂依赖。",
+      mpLayerServices: "第 1 层 · 订阅服务：5/10/20 TB Hetzner S3 备份",
+      mpLayerHardware: "第 2 层 · 软硬件卡片：Coming Soon",
+      mpFilterAll: "全部 (8)",
+      mpFilterServer: "本地服务器",
+      mpFilterStorage: "相册与 S3 存储",
+      mpFilterMedia: "影视与音乐",
+      mpFilterBusiness: "企业管理",
+      mpFilterAi: "本地 AI",
+      mpComingSoon: "Coming Soon",
+      mpReplacesLbl: "替代：",
+      mpHardwareLbl: "硬件规格",
+      mpMakerOfficial: "bitXu 官方硬件",
+      mpMakerThirdParty: "第三方软件商",
+      mpCardBtn: "Coming Soon · 敬请期待",
+      mpPartnerBadge: "面向软件制造商 · Coming Soon",
+      mpPartnerTitle: "将你的软件预装进本地 Bitxu 服务器一起销售",
+      mpPartnerDesc: "无论是财务开票、薪酬人事、影音还是 AI——无需设计 PCB 或囤货。只需基于认证硬件配置打包你的模块，客户即可即插即用。",
+      mpStep1: "发布 bitxu-module.json，选择认证硬件规格（存储、企业、影音或 AI/NPU）。",
+      mpStep2: "欧盟组装商按单生产与预刷镜像（含 CE 认证与硬件质保）。",
+      mpStep3: "通过 Stripe Connect 自动分账：硬件组装商 + 软件制造商 + Bitxu 平台。",
+      mpPartnerNote: "零锁定承诺：即使某厂商停运，物理硬件与数据依然归客户所有，继续运行标准 Bitxu OS。"
     },
     hi: {
       docTitle: "bitXu.com — अपना कॉन्टेक्स्ट बनाएं। डेटा और मूल्य के मालिक बनें।",
@@ -432,6 +482,7 @@
       navAudiences: "किसके लिए",
       navRoadmap: "रोडमैप",
       navPricing: "कीमतें",
+      navMarketplace: "मार्केटप्लेस",
       navOnboarding: "मुफ़्त शुरू करें",
       navOss: "ओपन सोर्स",
       eyebrow: "संप्रभु कॉन्टेक्स्ट इन्फ़्रास्ट्रक्चर · घर, VPS या EU क्लाउड",
@@ -630,7 +681,31 @@
       decimalSep: ".",
       moUnit: "€/माह",
       yrUnit: "€/वर्ष",
-      savedFmt: "€{amount}/माह"
+      savedFmt: "€{amount}/माह",
+      mpEyebrow: "हार्डवेयर व सॉफ़्टवेयर मार्केटप्लेस · Coming Soon",
+      mpTitle: "प्लग-इन लोकल सर्वर और प्रमाणित सॉफ़्टवेयर कार्ड",
+      mpLead: "आवर्ती बाहरी सेवाएं (जैसे 5/10/20 TB Hetzner S3 बैकअप) हार्डवेयर से अलग हैं। यहां आप बेस लोकल सर्वर और bitXu व थर्ड-पार्टी निर्माताओं के प्री-कॉन्फ़िगर्ड कार्ड खरीद सकेंगे।",
+      mpLayerServices: "लेयर 1 · आवर्ती सेवाएं: 5/10/20 TB Hetzner S3 बैकअप",
+      mpLayerHardware: "लेयर 2 · हार्डवेयर + सॉफ़्टवेयर कार्ड: Coming Soon",
+      mpFilterAll: "सभी (8)",
+      mpFilterServer: "लोकल सर्वर",
+      mpFilterStorage: "फ़ोटो व S3 स्टोरेज",
+      mpFilterMedia: "फ़िल्में व संगीत",
+      mpFilterBusiness: "बिज़नेस व SMB",
+      mpFilterAi: "लोकल AI",
+      mpComingSoon: "Coming Soon",
+      mpReplacesLbl: "बदलता है:",
+      mpHardwareLbl: "हार्डवेयर प्रोफ़ाइल",
+      mpMakerOfficial: "bitXu हार्डवेयर",
+      mpMakerThirdParty: "थर्ड-पार्टी निर्माता",
+      mpCardBtn: "Coming Soon · प्रीव्यू",
+      mpPartnerBadge: "सॉफ़्टवेयर निर्माताओं के लिए · Coming Soon",
+      mpPartnerTitle: "अपने सॉफ़्टवेयर को Bitxu सर्वर के अंदर हार्डवेयर सहित बेचें",
+      mpPartnerDesc: "इनवॉइसिंग, पेरोल, मीडिया या AI—बिना PCB डिज़ाइन या इन्वेंट्री जोखिम के। प्रमाणित प्रोफ़ाइल पर अपना मॉड्यूल पैक करें।",
+      mpStep1: "प्रमाणित हार्डवेयर प्रोफ़ाइल के लिए bitxu-module.json प्रकाशित करें।",
+      mpStep2: "EU असेंबलर ऑर्डर पर तैयार और फ्लैश करते हैं (CE और वारंटी सहित)।",
+      mpStep3: "Stripe Connect से ऑटो स्प्लिट: हार्डवेयर + सॉफ़्टवेयर निर्माता + Bitxu शुल्क।",
+      mpPartnerNote: "शून्य लॉक-इन: विक्रेता बंद होने पर भी हार्डवेयर आपका रहता है और मानक Bitxu OS चलाता है।"
     },
     es: {
       docTitle: "bitXu.com — Crea tu contexto. Controla tus datos. Posee tu valor.",
@@ -639,6 +714,7 @@
       navAudiences: "Para quién",
       navRoadmap: "Hoja de ruta",
       navPricing: "Precios",
+      navMarketplace: "Marketplace",
       navOnboarding: "Empezar gratis",
       navOss: "Open Source",
       eyebrow: "Infraestructura de Contexto Soberano · Casa, VPS o Nube UE",
@@ -837,7 +913,31 @@
       decimalSep: ",",
       moUnit: "€/mes",
       yrUnit: "€/año",
-      savedFmt: "{amount} €/mes"
+      savedFmt: "{amount} €/mes",
+      mpEyebrow: "Marketplace de Hardware y Software · Coming Soon",
+      mpTitle: "Servidores locales modulares y tarjetas de software certificadas",
+      mpLead: "Los servicios recurrentes (como los backups S3 Hetzner de 5/10/20 TB) van separados del hardware. Aquí podrás comprar tu servidor local base y tarjetas preconfiguradas por bitXu y fabricantes de terceros: pinchar, encender y desconectarte.",
+      mpLayerServices: "Capa 1 · Servicios recurrentes: Backups S3 Hetzner 5/10/20 TB",
+      mpLayerHardware: "Capa 2 · Tarjetas Hardware + Software: Coming Soon",
+      mpFilterAll: "Todo (8)",
+      mpFilterServer: "Servidor local",
+      mpFilterStorage: "Fotos y S3",
+      mpFilterMedia: "Cine y música",
+      mpFilterBusiness: "Empresa y Pyme",
+      mpFilterAi: "IA local",
+      mpComingSoon: "Coming Soon",
+      mpReplacesLbl: "Sustituye:",
+      mpHardwareLbl: "Perfil de hardware",
+      mpMakerOfficial: "Hardware bitXu",
+      mpMakerThirdParty: "Fabricante tercero",
+      mpCardBtn: "Coming Soon · Vista previa",
+      mpPartnerBadge: "Para fabricantes de software · Coming Soon",
+      mpPartnerTitle: "Vende tu software preintegrado dentro de un servidor local Bitxu",
+      mpPartnerDesc: "Facturación, nóminas, clínicas, multimedia o IA — sin diseñar placas ni asumir stock. Empaqueta tu módulo sobre un perfil certificado y permite a tus clientes enchufarlo directamente.",
+      mpStep1: "Publica tu bitxu-module.json indicando el perfil certificado (Storage, Pyme, Media o IA/NPU).",
+      mpStep2: "Ensambladores UE fabrican y flashean bajo pedido (marcado CE y garantía física incluidos).",
+      mpStep3: "Reparto automático vía Stripe Connect: ensamblador + fabricante de software + comisión Bitxu.",
+      mpPartnerNote: "Cero lock-in: aunque un fabricante cierre, el cliente conserva el hardware físico con Bitxu OS estándar."
     },
     fr: {
       docTitle: "bitXu.com — Créez votre contexte. Contrôlez vos données. Possédez votre valeur.",
@@ -846,6 +946,7 @@
       navAudiences: "Pour qui",
       navRoadmap: "Feuille de route",
       navPricing: "Tarifs",
+      navMarketplace: "Marketplace",
       navOnboarding: "Démarrer gratis",
       navOss: "Open Source",
       eyebrow: "Infrastructure de Contexte Souverain · Maison, VPS ou Cloud UE",
@@ -1044,7 +1145,31 @@
       decimalSep: ",",
       moUnit: "€/mois",
       yrUnit: "€/an",
-      savedFmt: "{amount} €/mois"
+      savedFmt: "{amount} €/mois",
+      mpEyebrow: "Marketplace Matériel & Logiciel · Coming Soon",
+      mpTitle: "Serveurs locaux modulaires et cartes logicielles certifiées",
+      mpLead: "Les services récurrents (sauvegardes S3 Hetzner 5/10/20 To) restent séparés du matériel. Achetez ici votre serveur local et des cartes préconfigurées par bitXu et des éditeurs tiers.",
+      mpLayerServices: "Couche 1 · Services récurrents : Backups S3 Hetzner 5/10/20 To",
+      mpLayerHardware: "Couche 2 · Cartes Matériel + Logiciel : Coming Soon",
+      mpFilterAll: "Tout (8)",
+      mpFilterServer: "Serveur local",
+      mpFilterStorage: "Photos & S3",
+      mpFilterMedia: "Films & Musique",
+      mpFilterBusiness: "Pro & PME",
+      mpFilterAi: "IA locale",
+      mpComingSoon: "Coming Soon",
+      mpReplacesLbl: "Remplace :",
+      mpHardwareLbl: "Profil matériel",
+      mpMakerOfficial: "Matériel bitXu",
+      mpMakerThirdParty: "Éditeur tiers",
+      mpCardBtn: "Coming Soon · Aperçu",
+      mpPartnerBadge: "Pour éditeurs logiciels · Coming Soon",
+      mpPartnerTitle: "Vendez votre logiciel préintégré dans un serveur local Bitxu",
+      mpPartnerDesc: "Facturation, paie, média ou IA — sans concevoir de PCB ni gérer de stock. Emballez votre module sur un profil certifié prêt à brancher.",
+      mpStep1: "Publiez votre bitxu-module.json ciblant un profil certifié (Stockage, PME, Média ou IA/NPU).",
+      mpStep2: "Des assembleurs UE fabriquent et flashent à la commande (CE et garantie inclus).",
+      mpStep3: "Répartition automatique Stripe Connect : assembleur + éditeur + frais Bitxu.",
+      mpPartnerNote: "Zéro verrouillage : même si un éditeur disparaît, le matériel reste vôtre sous Bitxu OS ouvert."
     },
     pt: {
       docTitle: "bitXu.com — Crie o seu contexto. Controle os seus dados. Possua o seu valor.",
@@ -1053,6 +1178,7 @@
       navAudiences: "Para quem",
       navRoadmap: "Roteiro",
       navPricing: "Preços",
+      navMarketplace: "Marketplace",
       navOnboarding: "Começar grátis",
       navOss: "Open Source",
       eyebrow: "Infraestrutura de Contexto Soberano · Casa, VPS ou Nuvem UE",
@@ -1251,7 +1377,31 @@
       decimalSep: ",",
       moUnit: "€/mês",
       yrUnit: "€/ano",
-      savedFmt: "{amount} €/mês"
+      savedFmt: "{amount} €/mês",
+      mpEyebrow: "Marketplace de Hardware e Software · Coming Soon",
+      mpTitle: "Servidores locais modulares e cartões de software certificados",
+      mpLead: "Os serviços recorrentes (backups S3 Hetzner 5/10/20 TB) ficam separados do hardware. Aqui poderá comprar o servidor local base e cartões pré-configurados da bitXu e de fabricantes terceiros.",
+      mpLayerServices: "Camada 1 · Serviços recorrentes: Backups S3 Hetzner 5/10/20 TB",
+      mpLayerHardware: "Camada 2 · Cartões Hardware + Software: Coming Soon",
+      mpFilterAll: "Tudo (8)",
+      mpFilterServer: "Servidor local",
+      mpFilterStorage: "Fotos e S3",
+      mpFilterMedia: "Filmes e Música",
+      mpFilterBusiness: "Negócio e PME",
+      mpFilterAi: "IA local",
+      mpComingSoon: "Coming Soon",
+      mpReplacesLbl: "Substitui:",
+      mpHardwareLbl: "Perfil de hardware",
+      mpMakerOfficial: "Hardware bitXu",
+      mpMakerThirdParty: "Fabricante terceiro",
+      mpCardBtn: "Coming Soon · Pré-visualização",
+      mpPartnerBadge: "Para fabricantes de software · Coming Soon",
+      mpPartnerTitle: "Venda o seu software pré-integrado dentro de um servidor local Bitxu",
+      mpPartnerDesc: "Faturação, salários, multimédia ou IA — sem desenhar placas nem gerir stock. Empacote o seu módulo num perfil certificado.",
+      mpStep1: "Publique o bitxu-module.json para um perfil certificado (Storage, PME, Media ou IA/NPU).",
+      mpStep2: "Montadores UE produzem e gravam sob encomenda (CE e garantia física incluídos).",
+      mpStep3: "Divisão automática via Stripe Connect: hardware + fabricante de software + taxa Bitxu.",
+      mpPartnerNote: "Zero lock-in: mesmo que um fornecedor feche, o equipamento físico continua seu com Bitxu OS aberto."
     },
     de: {
       docTitle: "bitXu.com — Erstelle deinen Kontext. Kontrolliere deine Daten. Besitze deinen Wert.",
@@ -1260,6 +1410,7 @@
       navAudiences: "Für wen",
       navRoadmap: "Roadmap",
       navPricing: "Preise",
+      navMarketplace: "Marktplatz",
       navOnboarding: "Gratis starten",
       navOss: "Open Source",
       eyebrow: "Souveräne Kontext-Infrastruktur · Zuhause, VPS oder EU-Cloud",
@@ -1458,7 +1609,31 @@
       decimalSep: ",",
       moUnit: "€/Monat",
       yrUnit: "€/Jahr",
-      savedFmt: "{amount} €/Monat"
+      savedFmt: "{amount} €/Monat",
+      mpEyebrow: "Hardware- & Software-Marktplatz · Coming Soon",
+      mpTitle: "Modulare Lokalserver und zertifizierte Software-Karten",
+      mpLead: "Laufende Dienste (wie 5/10/20 TB Hetzner S3-Backups) bleiben strikt von der Hardware getrennt. Hier kaufst du deinen Basis-Server und vorkonfigurierte Steckkarten von bitXu und Drittanbietern.",
+      mpLayerServices: "Ebene 1 · Laufende Dienste: 5/10/20 TB Hetzner S3-Backups",
+      mpLayerHardware: "Ebene 2 · Hardware + Software-Karten: Coming Soon",
+      mpFilterAll: "Alle (8)",
+      mpFilterServer: "Lokalserver",
+      mpFilterStorage: "Fotos & S3",
+      mpFilterMedia: "Filme & Musik",
+      mpFilterBusiness: "Business & KMU",
+      mpFilterAi: "Lokale KI",
+      mpComingSoon: "Coming Soon",
+      mpReplacesLbl: "Ersetzt:",
+      mpHardwareLbl: "Hardware-Profil",
+      mpMakerOfficial: "bitXu Hardware",
+      mpMakerThirdParty: "Drittanbieter",
+      mpCardBtn: "Coming Soon · Vorschau",
+      mpPartnerBadge: "Für Softwarehersteller · Coming Soon",
+      mpPartnerTitle: "Verkaufe deine Software vorintegriert in einem lokalen Bitxu-Server",
+      mpPartnerDesc: "Rechnungen, Lohnabrechnung, Medien oder KI — ohne eigenes PCB-Design oder Lagerrisiko. Pakete dein Modul einfach auf ein zertifiziertes Profil.",
+      mpStep1: "Veröffentliche dein bitxu-module.json für ein zertifiziertes Profil (Storage, KMU, Media oder KI/NPU).",
+      mpStep2: "EU-Fertiger bauen und flashen auf Bestellung (CE-Konformität & Garantie inklusive).",
+      mpStep3: "Automatische Aufteilung via Stripe Connect: Fertiger + Softwarehersteller + Bitxu-Gebühr.",
+      mpPartnerNote: "Kein Lock-in: Selbst wenn ein Anbieter aufhört, bleibt die Hardware mit offenem Bitxu OS bei dir."
     },
     ca: {
       docTitle: "bitXu.com — Crea el teu context. Controla les teves dades. Posseeix el teu valor.",
@@ -1467,6 +1642,7 @@
       navAudiences: "Per a qui",
       navRoadmap: "Full de ruta",
       navPricing: "Preus",
+      navMarketplace: "Marketplace",
       navOnboarding: "Començar gratis",
       navOss: "Open Source",
       eyebrow: "Infraestructura de Context Sobirà · Casa, VPS o Núvol UE",
@@ -1665,7 +1841,31 @@
       decimalSep: ",",
       moUnit: "€/mes",
       yrUnit: "€/any",
-      savedFmt: "{amount} €/mes"
+      savedFmt: "{amount} €/mes",
+      mpEyebrow: "Marketplace de Maquinari i Software · Coming Soon",
+      mpTitle: "Servidors locals modulars i targetes de software certificades",
+      mpLead: "Els serveis recurrents (com els backups S3 Hetzner de 5/10/20 TB) van separats del maquinari. Aquí podràs comprar el teu servidor local base i targetes preconfigurades de bitXu i fabricants de tercers: endollar, engegar i desconnectar-te.",
+      mpLayerServices: "Capa 1 · Serveis recurrents: Backups S3 Hetzner 5/10/20 TB",
+      mpLayerHardware: "Capa 2 · Targetes Maquinari + Software: Coming Soon",
+      mpFilterAll: "Tot (8)",
+      mpFilterServer: "Servidor local",
+      mpFilterStorage: "Fotos i S3",
+      mpFilterMedia: "Pel·lícules i música",
+      mpFilterBusiness: "Empresa i Pime",
+      mpFilterAi: "IA local",
+      mpComingSoon: "Coming Soon",
+      mpReplacesLbl: "Substitueix:",
+      mpHardwareLbl: "Perfil de maquinari",
+      mpMakerOfficial: "Maquinari bitXu",
+      mpMakerThirdParty: "Fabricant tercer",
+      mpCardBtn: "Coming Soon · Vista prèvia",
+      mpPartnerBadge: "Per a fabricants de software · Coming Soon",
+      mpPartnerTitle: "Ven el teu software preintegrat dins d'un servidor local Bitxu",
+      mpPartnerDesc: "Facturació, nòmines, clíniques, multimèdia o IA — sense dissenyar plaques ni tenir estoc. Empaqueta el teu mòdul sobre un perfil certificat i que el client només l'hagi d'endollar.",
+      mpStep1: "Publica el teu bitxu-module.json indicant el perfil certificat (Storage, Pime, Media o IA/NPU).",
+      mpStep2: "Ensambladors UE fabriquen i graven sota comanda (marcatge CE i garantia física inclosos).",
+      mpStep3: "Repartiment automàtic via Stripe Connect: ensamblador + fabricant de software + comissió Bitxu.",
+      mpPartnerNote: "Zero lock-in: encara que un fabricant tanqui, el client conserva el maquinari físic corrent Bitxu OS obert."
     }
   };
 
@@ -1717,6 +1917,7 @@
 
   let lang = resolveInitialLang();
   let topo = "home";
+  let mpFilter = "all";
   let fxState = { mode: "sovereign", connectedCount: 1, activeTool: "OpenAI · Altman" };
 
   const ob = {
@@ -2135,6 +2336,81 @@
     setText("ob-upgrade-feedback", ob.upgradeMsg || (effPlan.priceEur === 0 ? t.obUpgradeFreeNote : ""));
   }
 
+  function renderMarketplace() {
+    const t = I18N[lang];
+    const mp = window.BITXU_CATALOG.marketplace;
+    if (!mp) return;
+
+    setText("t-mp-eyebrow", t.mpEyebrow);
+    setText("t-mp-title", t.mpTitle);
+    setText("t-mp-lead", t.mpLead);
+    setText("t-mp-layer-services", t.mpLayerServices);
+    setText("t-mp-layer-hardware", t.mpLayerHardware);
+    setText("t-mp-partner-badge", t.mpPartnerBadge);
+    setText("t-mp-partner-title", t.mpPartnerTitle);
+    setText("t-mp-partner-desc", t.mpPartnerDesc);
+    setText("t-mp-step-1", t.mpStep1);
+    setText("t-mp-step-2", t.mpStep2);
+    setText("t-mp-step-3", t.mpStep3);
+    setText("t-mp-partner-note", t.mpPartnerNote);
+
+    const catLabels = {
+      all: t.mpFilterAll,
+      server: t.mpFilterServer,
+      storage: t.mpFilterStorage,
+      media: t.mpFilterMedia,
+      business: t.mpFilterBusiness,
+      ai: t.mpFilterAi
+    };
+
+    const filtersEl = document.getElementById("mp-filters");
+    if (filtersEl) {
+      filtersEl.innerHTML = mp.categories
+        .map(
+          (catId) =>
+            '<button type="button" class="mp-filter-btn' +
+            (mpFilter === catId ? " active" : "") +
+            '" data-mp-cat="' + catId + '" role="tab" aria-selected="' +
+            (mpFilter === catId ? "true" : "false") + '">' +
+            (catLabels[catId] || catId) +
+            "</button>"
+        )
+        .join("");
+      filtersEl.querySelectorAll("button[data-mp-cat]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          mpFilter = btn.dataset.mpCat;
+          renderMarketplace();
+        });
+      });
+    }
+
+    const grid = document.getElementById("marketplace-grid");
+    if (!grid) return;
+    const visible = mp.items.filter((item) => mpFilter === "all" || item.category === mpFilter);
+    grid.innerHTML = visible
+      .map((item) => {
+        const makerLbl = item.makerType === "official" ? t.mpMakerOfficial : t.mpMakerThirdParty;
+        return (
+          '<article class="mp-card">' +
+            '<div class="mp-card-head">' +
+              '<span class="mp-icon" aria-hidden="true">' + item.icon + "</span>" +
+              '<div class="mp-badges">' +
+                '<span class="mp-maker-pill">' + makerLbl + "</span>" +
+                '<span class="chip mp-coming-pill">' + t.mpComingSoon + "</span>" +
+              "</div>" +
+            "</div>" +
+            "<h3>" + item.title[lang] + "</h3>" +
+            '<div class="mp-replaces"><strong>' + t.mpReplacesLbl + "</strong> " + item.replaces[lang] + "</div>" +
+            '<p class="mp-pitch">' + item.pitch[lang] + "</p>" +
+            '<div class="mp-specs"><strong>' + t.mpHardwareLbl + ":</strong> " + item.specs[lang] + "</div>" +
+            '<div class="mp-cross-sell">' + item.bridgeNote[lang] + "</div>" +
+            '<button type="button" class="btn mp-cta-disabled" disabled aria-disabled="true">' + t.mpCardBtn + "</button>" +
+          "</article>"
+        );
+      })
+      .join("");
+  }
+
   function renderPricing() {
     const t = I18N[lang];
     setText("t-pricing-eyebrow", t.pricingEyebrow);
@@ -2300,6 +2576,7 @@
     setText("t-nav-audiences", t.navAudiences);
     setText("t-nav-roadmap", t.navRoadmap);
     setText("t-nav-pricing", t.navPricing);
+    setText("t-nav-marketplace", t.navMarketplace);
     setText("t-nav-onboarding", t.navOnboarding);
     setText("t-nav-oss", t.navOss);
 
@@ -2444,6 +2721,7 @@
     renderRoadmap();
     renderOnboarding();
     renderPricing();
+    renderMarketplace();
     updateCalc();
   }
 

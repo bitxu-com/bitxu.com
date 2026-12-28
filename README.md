@@ -15,6 +15,7 @@
 | [docs/local-testing.md](./docs/local-testing.md) | Estratègia i entorn de test local en 3 nivells (`arm64` / Docker / Rust) |
 | [schemas/bitxu-module.schema.json](./schemas/bitxu-module.schema.json) | Contracte JSON Schema estricte per a `bitxu-module.yaml` |
 | [schemas/bitxu-pack.schema.json](./schemas/bitxu-pack.schema.json) | Contracte JSON Schema estricte per a packs compostos (`Pack Llar`, `Pack Pime`, `Pack Arquitectura`) |
+| [schemas/bitxu-marketplace-appliance.schema.json](./schemas/bitxu-marketplace-appliance.schema.json) | Contracte JSON Schema per a servidors locals i targetes preconfigurades del Marketplace (`Stripe Connect`) |
 
 ## Decisions d'Arquitectura (ADRs)
 
@@ -32,6 +33,8 @@
 | [ADR-0010](./docs/adr/0010-s3-backup-targets-quotas-and-rack-s3.md) | Destins S3 per app (`filesystem_name`), quotes Stripe Managed S3 (`bitxu-backup-service`) i mòdul S3 al rack (`bitxu-mod-s3`) |
 | [ADR-0011](./docs/adr/0011-mcp-first-os-and-integrated-autonomous-agent.md) | Sistema operatiu MCP-First, auto-registre per mòdul i Agent Autònom integrat |
 | [ADR-0012](./docs/adr/0012-agentic-infrastructure-files-channels-and-approvals.md) | Infraestructura Agèntica unificada: fitxers sobre S3, `stalwart-mail` (Rust + JMAP/MIME), canals bidireccionals, Scheduler/Event Bus i aprovacions mòbils |
+| [ADR-0014](./docs/adr/0014-stripe-zero-risk-prebilling-and-hetzner-s3-backup-only.md) | Facturació Stripe rellotge suís (dia 25 / gràcia 5 dies / risc zero) i revenda 1:1 Hetzner Storage Box (5 / 10 / 20 TB) només per a backups |
+| [ADR-0015](./docs/adr/0015-hardware-appliance-marketplace-and-stripe-connect.md) | Marketplace de maquinari i programari de tercers (targetes preconfigurades, perfils certificats i Stripe Connect) |
 | [module-authoring.md](./docs/module-authoring.md) | Guia pràctica per crear mòduls a partir de les plantilles oficials (`bitxu-mod-mediateca` i `bitxu-mod-subscripcions`) |
 
 ## Inici Ràpid i Proves Locals

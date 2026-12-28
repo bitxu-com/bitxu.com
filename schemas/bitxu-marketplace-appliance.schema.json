@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bitxu.com/schemas/bitxu-marketplace-appliance.schema.json",
+  "title": "Bitxu Marketplace Appliance / Hardware Card",
+  "description": "Contracte declaratiu per a servidors locals i targetes preconfigurades (maquinari + programari oficial o de tercers) al Marketplace de Bitxu amb repartiment Stripe Connect.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "status",
+    "format",
+    "name",
+    "summary",
+    "replaces",
+    "vendor",
+    "hardware_profile",
+    "pricing"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{2,60}$"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["coming_soon", "available", "paused"]
+    },
+    "format": {
+      "type": "string",
+      "enum": [
+        "local_server",
+        "app_storage_card",
+        "multidisk_s3_card",
+        "media_catalog_card",
+        "business_software_card",
+        "accelerator_io_card"
+      ]
+    },
+    "name": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 120
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 10,
+      "maxLength": 500
+    },
+    "replaces": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 2 },
+      "minItems": 1
+    },
+    "vendor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "type"],
+      "properties": {
+        "name": { "type": "string", "minLength": 2 },
+        "type": { "type": "string", "enum": ["bitxu_official", "third_party_maker"] },
+        "stripe_connect_account_id": {
+          "type": "string",
+          "pattern": "^acct_[A-Za-z0-9]+$"
+        }
+      }
+    },
+    "module_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,40}$" },
+        "repo_url": { "type": "string", "format": "uri" }
+      }
+    },
+    "hardware_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["profile_id", "arch", "bitxu_os_preloaded"],
+      "properties": {
+        "profile_id": {
+          "type": "string",
+          "enum": [
+            "core-chassis",
+            "app-storage-blade",
+            "multidisk-s3-bay",
+            "media-catalog-blade",
+            "business-appliance",
+            "ai-accelerator-blade"
+          ]
+        },
+        "arch": { "type": "string", "enum": ["arm64", "amd64", "hybrid"] },
+        "storage_tb": { "type": "number", "minimum": 0 },
+        "bays": { "type": "integer", "minimum": 1, "maximum": 16 },
+        "accelerator": { "type": "string" },
+        "bitxu_os_preloaded": { "type": "boolean" }
+      }
+    },
+    "pricing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["currency", "model", "tax_behavior"],
+      "properties": {
+        "currency": { "type": "string", "enum": ["eur"] },
+        "model": { "type": "string", "enum": ["one_time", "one_time_plus_support"] },
+        "unit_amount_cents": { "type": "integer", "minimum": 0 },
+        "tax_behavior": { "type": "string", "enum": ["exclusive"] }
+      }
+    },
+    "recommended_backup_plan_id": {
+      "type": "string",
+      "enum": ["tier-5tb", "tier-10tb", "tier-20tb"]
+    }
+  }
+}

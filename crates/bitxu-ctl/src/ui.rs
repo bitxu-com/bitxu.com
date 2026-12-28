@@ -210,6 +210,55 @@ pub fn render_dashboard_html() -> &'static str {
           <button class="sec" onclick="importGithubRepo()">Importar Repo</button>
         </div>
         <div id="catalog-apps-grid" class="apps-grid"></div>
+        <hr style="border:none; border-top:1px solid var(--border); margin:18px 0 14px;" />
+        <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+          <div>
+            <h3 style="margin:0 0 2px;">Targetes Físiques &amp; Servidors Preconfigurats <span class="pill accent">Coming Soon</span></h3>
+            <p class="meta" style="margin:0;">Marketplace obert de maquinari + software (Bitxu i fabricants de tercers via Stripe Connect): endolla una targeta certificada al servidor local i llesta.</p>
+          </div>
+        </div>
+        <div class="apps-grid">
+          <div class="ns-box">
+            <div class="row" style="justify-content:space-between;"><strong>Bitxu Core · Servidor Local</strong><span class="pill accent">Coming Soon</span></div>
+            <div class="meta" style="margin:4px 0;">Xassís modular ARM64 · Badies PoE/GbE · <code>Bitxu OS</code> pregravat</div>
+            <div class="meta">Base sobirana per casa o oficina amb zero ports oberts.</div>
+          </div>
+          <div class="ns-box">
+            <div class="row" style="justify-content:space-between;"><strong>Immich · Targeta 5 TB</strong><span class="pill accent">Coming Soon</span></div>
+            <div class="meta" style="margin:4px 0;">Substitueix <strong>Google Photos / iCloud</strong> · 5 TB SSD/NVMe</div>
+            <div class="meta">Còpia automàtica del mòbil en qualitat original i cerca IA local.</div>
+          </div>
+          <div class="ns-box">
+            <div class="row" style="justify-content:space-between;"><strong>S3 Vault Multi-Disc Local</strong><span class="pill accent">Coming Soon</span></div>
+            <div class="meta" style="margin:4px 0;">Badia 2–4× SATA/NVMe · RAID local · <code>bitxu-mod-s3</code></div>
+            <div class="meta">Múltiples discs durs per a còpies S3 xifrades en local a velocitat LAN.</div>
+          </div>
+          <div class="ns-box">
+            <div class="row" style="justify-content:space-between;"><strong>Bitxu Cine (Jellyfin)</strong><span class="pill accent">Coming Soon</span></div>
+            <div class="meta" style="margin:4px 0;">Substitueix <strong>Netflix / Disney+</strong> · 4–8 TB HDD/SSD</div>
+            <div class="meta">Catàleg propi de pel·lícules i sèries amb transcodificació i mode offline.</div>
+          </div>
+          <div class="ns-box">
+            <div class="row" style="justify-content:space-between;"><strong>Bitxu Música (Navidrome)</strong><span class="pill accent">Coming Soon</span></div>
+            <div class="meta" style="margin:4px 0;">Substitueix <strong>Spotify / Apple Music</strong> · 1–2 TB NVMe</div>
+            <div class="meta">Catàleg de música FLAC propi amb apps mòbils Subsonic i zero anuncis.</div>
+          </div>
+          <div class="ns-box">
+            <div class="row" style="justify-content:space-between;"><strong>Facturació Local · Pime</strong><span class="pill accent">Coming Soon</span></div>
+            <div class="meta" style="margin:4px 0;">Substitueix <strong>Holded / QuickBooks</strong> · Fabricant tercer</div>
+            <div class="meta">Facturació, impostos i SEPA preintegrats en targeta certificada.</div>
+          </div>
+          <div class="ns-box">
+            <div class="row" style="justify-content:space-between;"><strong>Nòmines &amp; RRHH Local · Pime</strong><span class="pill accent">Coming Soon</span></div>
+            <div class="meta" style="margin:4px 0;">Substitueix <strong>Factorial / Personio</strong> · Fabricant tercer</div>
+            <div class="meta">Nòmines, contractes i expedients xifrats amb SSO/MFA local.</div>
+          </div>
+          <div class="ns-box">
+            <div class="row" style="justify-content:space-between;"><strong>IA Local · Targeta NPU/GPU</strong><span class="pill accent">Coming Soon</span></div>
+            <div class="meta" style="margin:4px 0;">Substitueix <strong>ChatGPT Plus / Claude Pro</strong> · 16 GB RAM</div>
+            <div class="meta">Inferència local (<code>llm-local</code> + MCP) sense tokens ni dades al núvol.</div>
+          </div>
+        </div>
       </section>
 
       <section class="card">
@@ -459,6 +508,25 @@ pub fn render_dashboard_html() -> &'static str {
         <div id="backup-history-list" style="margin-bottom:12px;"></div>
         <h3>Còpies Rebudes d'Altres Clústers (Vault Parell)</h3>
         <div id="mesh-received-list"></div>
+      </section>
+
+      <section class="card">
+        <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+          <div>
+            <h2>Facturació Stripe, Subscripció (Dia 25 / Risc Zero) i Factures PDF</h2>
+            <p class="meta" style="margin:0;">Només per a còpies de seguretat externes (Hetzner Storage Box 5 / 10 / 20 TB). Si es cancel·la o no es paga, les teves apps locals segueixen 100% operatives.</p>
+          </div>
+          <div class="row">
+            <select id="billing-target-sel" style="margin-bottom:0; min-width:170px;"></select>
+            <button class="sec" onclick="refreshManagedBilling()">Refrescar Estat i Factures</button>
+          </div>
+        </div>
+        <div id="managed-billing-summary" class="meta">Selecciona un destí Bitxu Managed S3 per gestionar la subscripció, obrir el Portal Stripe o descarregar factures PDF.</div>
+        <div class="row" style="margin-top:10px;">
+          <button onclick="openManagedPortal()">Obrir Portal Stripe (targeta / NIF / baixa)</button>
+          <button class="sec" onclick="createManagedSnapshot()">Crear Snapshot Hetzner</button>
+        </div>
+        <div id="managed-invoices-list" style="margin-top:12px;"></div>
       </section>
     </div>
   </div>
@@ -758,6 +826,74 @@ pub fn render_dashboard_html() -> &'static str {
         });
         showFeedback(true, 'Stripe Checkout preparat: ' + (res.checkout_url || JSON.stringify(res)));
       } catch (e) { showFeedback(false, e.message); }
+    }
+    async function refreshManagedBilling() {
+      const sel = document.getElementById('billing-target-sel');
+      const targetId = sel ? sel.value : '';
+      const sumEl = document.getElementById('managed-billing-summary');
+      const invEl = document.getElementById('managed-invoices-list');
+      if (!targetId) {
+        sumEl.textContent = 'Cap destí Bitxu Managed S3 configurat encara.';
+        invEl.innerHTML = '';
+        return;
+      }
+      try {
+        const [sub, inv] = await Promise.all([
+          api('/api/backups/managed/subscription?target_id=' + encodeURIComponent(targetId)),
+          api('/api/backups/managed/invoices?target_id=' + encodeURIComponent(targetId))
+        ]);
+        const isGrace = sub.subscription_status === 'past_due_grace';
+        const badgeCls = isGrace ? 'warn' : (sub.subscription_status === 'active' ? 'ok' : 'err');
+        const nextCharge = sub.next_charge_at ? new Date(sub.next_charge_at).toISOString().slice(0, 10) : '—';
+        const graceHtml = isGrace
+          ? '<div class="banner warn" style="margin-top:8px;">Període de gràcia actiu fins <strong>' + esc(sub.grace_deadline_at || '') + '</strong>. Regularitza el pagament al Portal Stripe; les teves apps locals segueixen 100% operatives.</div>'
+          : '';
+        sumEl.innerHTML =
+          '<span class="pill ' + badgeCls + '">' + esc(sub.subscription_status) + '</span> ' +
+          '<strong>' + esc(sub.plan_name || sub.plan_id) + '</strong> · ' +
+          'Propera càrrega (dia ' + esc(sub.pre_billing_anchor_day || 25) + '): <code>' + esc(nextCharge) + '</code> · ' +
+          'Hetzner: <code>' + esc(sub.storage_box_type || 'sense caixa') + '</code> (' + esc(sub.storage_box_location || sub.eu_region || 'fsn1') + ')' +
+          graceHtml;
+        const list = inv.invoices || [];
+        invEl.innerHTML = list.length ? list.map(i =>
+          '<div class="list-item"><div><strong>' + esc(i.number || i.invoice_id) + '</strong> <span class="pill ' + (i.status === 'paid' ? 'ok' : 'warn') + '">' + esc(i.status) + '</span>' +
+          '<div class="meta">' + esc(((i.amount_paid_cents || i.amount_due_cents || 0) / 100).toFixed(2)) + ' ' + esc((i.currency || 'eur').toUpperCase()) + ' · ' + esc(String(i.created_at || '').slice(0, 10)) + '</div></div>' +
+          '<div class="row">' +
+            '<button class="sec" onclick="downloadManagedInvoicePdf(\'' + esc(targetId) + '\',\'' + esc(i.invoice_id) + '\')">Descarregar PDF</button>' +
+            (i.hosted_invoice_url ? '<a class="btn sec" href="' + esc(i.hosted_invoice_url) + '" target="_blank" rel="noopener">Veure a Stripe</a>' : '') +
+          '</div></div>'
+        ).join('') : '<p class="meta">Encara no hi ha factures emeses.</p>';
+      } catch (e) { showFeedback(false, e.message); }
+    }
+    async function openManagedPortal() {
+      const targetId = document.getElementById('billing-target-sel').value;
+      if (!targetId) return;
+      try {
+        const res = await api('/api/backups/managed/portal', {
+          method: 'POST', headers: {'content-type':'application/json'},
+          body: JSON.stringify({ target_id: targetId, return_url: window.location.href })
+        });
+        showFeedback(true, 'Portal Stripe preparat: ' + (res.portal_url || JSON.stringify(res)));
+        if (res.portal_url && res.mode === 'stripe_live') window.open(res.portal_url, '_blank', 'noopener');
+      } catch (e) { showFeedback(false, e.message); }
+    }
+    async function downloadManagedInvoicePdf(targetId, invoiceId) {
+      try {
+        const headers = jwtToken ? { 'Authorization': 'Bearer ' + jwtToken } : {};
+        const resp = await fetch('/api/backups/managed/invoices/' + encodeURIComponent(invoiceId) + '/pdf?target_id=' + encodeURIComponent(targetId), { headers });
+        if (!resp.ok) throw new Error('Error descarregant PDF (' + resp.status + ')');
+        const blob = await resp.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'bitxu-invoice-' + invoiceId + '.pdf';
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      } catch (e) { showFeedback(false, e.message); }
+    }
+    async function createManagedSnapshot() {
+      const targetId = document.getElementById('billing-target-sel').value;
+      if (!targetId) return;
+      await postAction('/api/backups/managed/snapshots', { target_id: targetId, description: 'manual-ui' });
     }
     async function askSovereignAgent() {
       const msg = document.getElementById('agent-prompt').value || 'Estat del sistema';
@@ -1078,6 +1214,15 @@ pub fn render_dashboard_html() -> &'static str {
       }).join('') : '<p class="meta">Cap clúster parell connectat encara (ex: Oficina ↔ Casa).</p>';
 
       const targets = bkTargetsData.targets || [];
+      const bSel = document.getElementById('billing-target-sel');
+      if (bSel) {
+        const mgTargets = targets.filter(t => t.kind === 'bitxu_managed_s3');
+        const prevVal = bSel.value;
+        bSel.innerHTML = mgTargets.length
+          ? mgTargets.map(t => '<option value="' + esc(t.id) + '">' + esc(t.name) + '</option>').join('')
+          : '<option value="">Sense Bitxu Managed S3</option>';
+        if (prevVal && mgTargets.some(t => t.id === prevVal)) bSel.value = prevVal;
+      }
       document.getElementById('backup-targets-list').innerHTML = targets.map(t => {
         const safe = esc(t.id).replace(/[^a-zA-Z0-9_-]/g, '_');
         const scopeLabel = t.scope === 'online' ? '[ONLINE]' : (t.scope === 'mesh_peer' ? '[MESH PEER]' : '[LOCAL]');
@@ -1092,7 +1237,7 @@ pub fn render_dashboard_html() -> &'static str {
         const diskBadge = t.disk_meta ? '<span class="pill ok">' + esc((t.disk_meta.transport || 'USB').toUpperCase()) + ' ' + esc(t.disk_meta.device_path || '') + '</span>' : '';
         const browserBtn = t.browser_url ? '<a class="btn sec" href="' + esc(t.browser_url) + '" target="_blank">Obrir Navegador S3</a>' : '';
         const mgBtns = t.kind === 'bitxu_managed_s3'
-          ? '<select id="plan-sel-' + safe + '" style="margin-bottom:0;"><option value="tier-free">2 GB · Gratis</option><option value="tier-1tb">1 TB · 7,90 €</option><option value="tier-5tb">5 TB · 24 €</option><option value="tier-10tb">10 TB · 45 €</option><option value="tier-20tb">20 TB · 89 €</option><option value="tier-66tb">66 TB · 590 €</option><option value="tier-154tb">154 TB · 950 €</option></select>' +
+          ? '<select id="plan-sel-' + safe + '" style="margin-bottom:0;"><option value="tier-5tb">5 TB · 24 € · bx21</option><option value="tier-10tb">10 TB · 45 € · bx31</option><option value="tier-20tb">20 TB · 89 € · bx41</option></select>' +
             '<button class="sec" onclick="upgradeManagedPlan(\'' + esc(t.id) + '\')">Stripe Pla</button>' +
             '<button class="sec" onclick="postAction(\'/api/backups/targets/' + esc(t.id) + '/quota\', {}, \'GET\')">Quota</button>'
           : '';

@@ -585,7 +585,7 @@ window.BITXU_CATALOG = {
     },
     {
       id: "professionals",
-      targetPlan: "tier-1tb",
+      targetPlan: "tier-5tb",
       targetPath: "cloud",
       tag: {
         en: "Independent Professionals",
@@ -660,24 +660,24 @@ window.BITXU_CATALOG = {
         ]
       },
       anchor: {
-        en: "Dedicated 1 TB · €7.90/mo",
-        zh: "独享 1 TB · €7.90/月",
-        hi: "डेडिकेटेड 1 TB · €7.90/माह",
-        es: "1 TB dedicado · 7,90 €/mes",
-        fr: "1 To dédié · 7,90 €/mois",
-        pt: "1 TB dedicado · 7,90 €/mês",
-        de: "1 TB dediziert · 7,90 €/Monat",
-        ca: "1 TB dedicat · 7,90 €/mes"
+        en: "Backup S3 5 TB · €24/mo",
+        zh: "备份 S3 5 TB · €24/月",
+        hi: "बैकअप S3 5 TB · €24/माह",
+        es: "Backup S3 5 TB · 24 €/mes",
+        fr: "Backup S3 5 To · 24 €/mois",
+        pt: "Backup S3 5 TB · 24 €/mês",
+        de: "Backup S3 5 TB · 24 €/Monat",
+        ca: "Backup S3 5 TB · 24 €/mes"
       },
       cta: {
-        en: "Claim my 1 TB vault",
-        zh: "开通 1 TB 专属空间",
-        hi: "मेरा 1 TB वॉल्ट लें",
-        es: "Activar mi bóveda de 1 TB",
-        fr: "Activer mon espace 1 To",
-        pt: "Ativar o meu cofre de 1 TB",
-        de: "1-TB-Tresor aktivieren",
-        ca: "Activar la meva caixa d'1 TB"
+        en: "Choose 5 TB backup",
+        zh: "选择 5 TB 备份空间",
+        hi: "5 TB बैकअप चुनें",
+        es: "Elegir backup de 5 TB",
+        fr: "Choisir backup 5 To",
+        pt: "Escolher backup de 5 TB",
+        de: "5-TB-Backup wählen",
+        ca: "Triar backup de 5 TB"
       }
     },
     {
@@ -974,65 +974,6 @@ window.BITXU_CATALOG = {
       }
     },
     {
-      id: "tier-1tb",
-      group: "box",
-      quotaGb: 1000,
-      egressGb: 0,
-      unlimitedEgress: true,
-      priceEur: 7.9,
-      badgeTone: "neutral",
-      badge: {
-        en: "Hetzner BX11 · €7.90/TB",
-        zh: "Hetzner BX11 · €7.90/TB",
-        hi: "Hetzner BX11 · €7.90/TB",
-        es: "Hetzner BX11 · 7,90 €/TB",
-        fr: "Hetzner BX11 · 7,90 €/To",
-        pt: "Hetzner BX11 · 7,90 €/TB",
-        de: "Hetzner BX11 · 7,90 €/TB",
-        ca: "Hetzner BX11 · 7,90 €/TB"
-      },
-      name: {
-        en: "Bitxu Box 1 TB",
-        zh: "Bitxu 专属箱 1 TB",
-        hi: "Bitxu बॉक्स 1 TB",
-        es: "Bitxu Box 1 TB",
-        fr: "Bitxu Box 1 To",
-        pt: "Bitxu Box 1 TB",
-        de: "Bitxu Box 1 TB",
-        ca: "Bitxu Box 1 TB"
-      },
-      storageLabel: {
-        en: "1 TB dedicated (Germany / Finland)",
-        zh: "1 TB 独享存储（德国 / 芬兰）",
-        hi: "1 TB डेडिकेटेड (जर्मनी / फ़िनलैंड)",
-        es: "1 TB dedicado (Alemania / Finlandia)",
-        fr: "1 To dédié (Allemagne / Finlande)",
-        pt: "1 TB dedicado (Alemanha / Finlândia)",
-        de: "1 TB dediziert (Deutschland / Finnland)",
-        ca: "1 TB dedicat (Alemanya / Finlàndia)"
-      },
-      tagline: {
-        en: "Dedicated Hetzner box auto-provisioned via API right after Stripe payment. Unlimited traffic and zero per-seat fees.",
-        zh: "Stripe 付款确认后由 API 自动开通的 Hetzner 独享存储箱。无限流量，不按人头收费。",
-        hi: "Stripe भुगतान के तुरंत बाद API से स्वचालित Hetzner बॉक्स। असीमित ट्रैफ़िक और प्रति-यूज़र शुल्क शून्य।",
-        es: "Caja dedicada Hetzner activada automáticamente tras cobrar por Stripe. Tráfico ilimitado y cero licencias por usuario.",
-        fr: "Boîte dédiée Hetzner activée automatiquement après paiement Stripe. Trafic illimité, zéro frais par utilisateur.",
-        pt: "Caixa dedicada Hetzner ativada automaticamente após pagamento Stripe. Tráfego ilimitado e zero taxas por utilizador.",
-        de: "Dedizierte Hetzner-Box, automatisch nach Stripe-Zahlung bereitgestellt. Unbegrenzter Traffic, keine Sitzplatzgebühren.",
-        ca: "Caixa dedicada Hetzner activada automàticament un cop cobrada per Stripe. Trànsit il·limitat i zero llicències per usuari."
-      },
-      features: {
-        en: ["Unlimited traffic", "Unlimited users", "Auto-provisioned on payment", "60d / 16w / 18m retention"],
-        zh: ["无限流量", "不限用户数", "先付后开，自动交付", "保留策略 60天 / 16周 / 18月"],
-        hi: ["असीमित ट्रैफ़िक", "असीमित उपयोगकर्ता", "भुगतान पर स्वतः सक्रिय", "60d / 16w / 18m रिटेंशन"],
-        es: ["Tráfico ilimitado", "Usuarios ilimitados", "Activación auto tras el pago", "Retención 60d / 16s / 18m"],
-        fr: ["Trafic illimité", "Utilisateurs illimités", "Activation auto après paiement", "Rétention 60j / 16s / 18m"],
-        pt: ["Tráfego ilimitado", "Utilizadores ilimitados", "Ativação auto após pagamento", "Retenção 60d / 16s / 18m"],
-        de: ["Unbegrenzter Traffic", "Unbegrenzte Nutzer", "Sofortstart nach Zahlung", "Aufbewahrung 60T / 16W / 18M"],
-        ca: ["Trànsit il·limitat", "Usuaris il·limitats", "Activació auto després de pagar", "Retenció 60d / 16s / 18m"]
-      }
-    },
-    {
       id: "tier-5tb",
       group: "box",
       quotaGb: 5000,
@@ -1042,54 +983,54 @@ window.BITXU_CATALOG = {
       highlight: false,
       badgeTone: "ok",
       badge: {
-        en: "Most popular · €4.80/TB",
-        zh: "最受欢迎 · €4.80/TB",
-        hi: "सबसे लोकप्रिय · €4.80/TB",
-        es: "Más popular · 4,80 €/TB",
-        fr: "Plus populaire · 4,80 €/To",
-        pt: "Mais popular · 4,80 €/TB",
-        de: "Am beliebtesten · 4,80 €/TB",
-        ca: "Més popular · 4,80 €/TB"
+        en: "Hetzner BX21 · €4.80/TB",
+        zh: "Hetzner BX21 · €4.80/TB",
+        hi: "Hetzner BX21 · €4.80/TB",
+        es: "Hetzner BX21 · 4,80 €/TB",
+        fr: "Hetzner BX21 · 4,80 €/To",
+        pt: "Hetzner BX21 · 4,80 €/TB",
+        de: "Hetzner BX21 · 4,80 €/TB",
+        ca: "Hetzner BX21 · 4,80 €/TB"
       },
       name: {
-        en: "Bitxu Box 5 TB",
-        zh: "Bitxu 专属箱 5 TB",
-        hi: "Bitxu बॉक्स 5 TB",
-        es: "Bitxu Box 5 TB",
-        fr: "Bitxu Box 5 To",
-        pt: "Bitxu Box 5 TB",
-        de: "Bitxu Box 5 TB",
-        ca: "Bitxu Box 5 TB"
+        en: "Bitxu Backup S3 · 5 TB",
+        zh: "Bitxu 备份 S3 · 5 TB",
+        hi: "Bitxu बैकअप S3 · 5 TB",
+        es: "Bitxu Backup S3 · 5 TB",
+        fr: "Bitxu Backup S3 · 5 To",
+        pt: "Bitxu Backup S3 · 5 TB",
+        de: "Bitxu Backup S3 · 5 TB",
+        ca: "Bitxu Backup S3 · 5 TB"
       },
       storageLabel: {
-        en: "5 TB dedicated (Hetzner BX21)",
-        zh: "5 TB 独享存储 (Hetzner BX21)",
-        hi: "5 TB डेडिकेटेड (Hetzner BX21)",
-        es: "5 TB dedicados (Hetzner BX21)",
-        fr: "5 To dédiés (Hetzner BX21)",
-        pt: "5 TB dedicados (Hetzner BX21)",
-        de: "5 TB dediziert (Hetzner BX21)",
-        ca: "5 TB dedicats (Hetzner BX21)"
+        en: "5 TB backup-only · Hetzner BX21 (fsn1 / hel1)",
+        zh: "5 TB 仅限备份 · Hetzner BX21 (fsn1 / hel1)",
+        hi: "5 TB केवल बैकअप · Hetzner BX21 (fsn1 / hel1)",
+        es: "5 TB solo backup · Hetzner BX21 (fsn1 / hel1)",
+        fr: "5 To backup uniquement · Hetzner BX21 (fsn1 / hel1)",
+        pt: "5 TB apenas backup · Hetzner BX21 (fsn1 / hel1)",
+        de: "5 TB nur Backup · Hetzner BX21 (fsn1 / hel1)",
+        ca: "5 TB només backup · Hetzner BX21 (fsn1 / hel1)"
       },
       tagline: {
-        en: "Ample sovereign storage for an entire family or team: photos, docs, email, and Zero-Knowledge backups.",
-        zh: "满足整个家庭或团队的充足空间：照片、文档、邮件与零知识加密备份。",
-        hi: "पूरे परिवार या टीम के लिए भरपूर स्थान: फ़ोटो, दस्तावेज़, ईमेल और ज़ीरो-नॉलेज बैकअप।",
-        es: "Espacio de sobra para toda la familia o equipo: fotos, documentos, correo y backups Zero-Knowledge.",
-        fr: "Espace généreux pour toute une famille ou équipe : photos, documents, e-mails et sauvegardes Zero-Knowledge.",
-        pt: "Espaço de sobra para toda a família ou equipa: fotos, documentos, correio e backups Zero-Knowledge.",
-        de: "Viel Platz für Familie oder Team: Fotos, Dokumente, E-Mails und Zero-Knowledge-Backups.",
-        ca: "Espai de sobra per a tota la família o equip: fotos, documents, correu i backups Zero-Knowledge."
+        en: "1:1 Hetzner Storage Box BX21 resale with S3 layer. External backups only: your live apps stay online even if canceled. Pre-billed day 25 (5-day grace).",
+        zh: "1:1 转售 Hetzner BX21 并叠加 S3 层。仅作异地备份：即使停用，本地应用仍 100% 在线。每月 25 日预扣费（5 天宽限）。",
+        hi: "S3 लेयर के साथ Hetzner BX21। केवल ऑफ़-साइट बैकअप: रद्द करने पर भी लाइव ऐप्स चालू रहते हैं। 25 तारीख को प्री-बिलिंग (5-दिन ग्रेस)।",
+        es: "Reventa 1:1 de Hetzner Storage Box BX21 con capa S3. Solo backups externos: tus apps siguen activas si cancelas. Cobro día 25 (5 días de gracia).",
+        fr: "Revente 1:1 Hetzner Storage Box BX21 avec couche S3. Backups externes uniquement : vos apps restent actives en cas d'arrêt. Prépayé le 25 (5j de grâce).",
+        pt: "Revenda 1:1 Hetzner Storage Box BX21 com camada S3. Apenas backups externos: as suas apps continuam ativas se cancelar. Cobrança dia 25 (5 dias).",
+        de: "1:1 Hetzner Storage Box BX21 mit S3-Schicht. Nur externe Backups: lokale Apps bleiben bei Kündigung online. Abrechnung am 25. (5 Tage Frist).",
+        ca: "Revenda 1:1 d'Hetzner Storage Box BX21 amb capa S3. Només backups externs: les teves apps segueixen actives si cancel·les. Cobrament dia 25 (5 dies de gràcia)."
       },
       features: {
-        en: ["Unlimited traffic", "Unlimited users", "API resize to 10 or 20 TB", "90d / 26w / 24m retention"],
-        zh: ["无限流量", "不限用户数", "支持 API 一键扩容至 10/20 TB", "保留策略 90天 / 26周 / 24月"],
-        hi: ["असीमित ट्रैफ़िक", "असीमित उपयोगकर्ता", "API से 10 या 20 TB तक विस्तार", "90d / 26w / 24m रिटेंशन"],
-        es: ["Tráfico ilimitado", "Usuarios ilimitados", "Ampliable a 10 o 20 TB vía API", "Retención 90d / 26s / 24m"],
-        fr: ["Trafic illimité", "Utilisateurs illimités", "Extension API vers 10 ou 20 To", "Rétention 90j / 26s / 24m"],
-        pt: ["Tráfego ilimitado", "Utilizadores ilimitados", "Expansão API para 10 ou 20 TB", "Retenção 90d / 26s / 24m"],
-        de: ["Unbegrenzter Traffic", "Unbegrenzte Nutzer", "API-Upgrade auf 10 oder 20 TB", "Aufbewahrung 90T / 26W / 24M"],
-        ca: ["Trànsit il·limitat", "Usuaris il·limitats", "Ampliable a 10 o 20 TB via API", "Retenció 90d / 26s / 24m"]
+        en: ["Up to 20 snapshots (manual / auto)", "100 sub-accounts · 10 connections", "Unlimited traffic (fair use)", "Local RAID + checksums (single EU host)"],
+        zh: ["最多 20 个快照（手动/自动）", "100 子账号 · 10 并发连接", "无限流量（公平使用）", "本地 RAID + 校验和（单欧盟主机，非异地双活）"],
+        hi: ["20 स्नैपशॉट तक (मैनुअल / ऑटो)", "100 सब-अकाउंट · 10 कनेक्शन", "असीमित ट्रैफ़िक (फ़ेयर यूज़)", "लोकल RAID + चेकसम (सिंगल EU होस्ट)"],
+        es: ["Hasta 20 snapshots (manual / auto)", "100 subcuentas · 10 conexiones", "Tráfico ilimitado (uso justo)", "RAID local + checksums (host único UE)"],
+        fr: ["Jusqu'à 20 snapshots (manuel / auto)", "100 sous-comptes · 10 connexions", "Trafic illimité (fair use)", "RAID local + checksums (hôte unique UE)"],
+        pt: ["Até 20 snapshots (manual / auto)", "100 subcontas · 10 ligações", "Tráfego ilimitado (fair use)", "RAID local + checksums (host único UE)"],
+        de: ["Bis zu 20 Snapshots (manuell / auto)", "100 Unterkonten · 10 Verbindungen", "Unbegrenzter Traffic (Fair Use)", "Lokales RAID + Prüfsummen (1 EU-Host)"],
+        ca: ["Fins a 20 snapshots (manual / auto)", "100 subcomptes · 10 connexions", "Trànsit il·limitat (ús just)", "RAID local + checksums (host únic UE)"]
       }
     },
     {
@@ -1111,44 +1052,44 @@ window.BITXU_CATALOG = {
         ca: "Hetzner BX31 · 4,50 €/TB"
       },
       name: {
-        en: "Bitxu Box 10 TB",
-        zh: "Bitxu 专属箱 10 TB",
-        hi: "Bitxu बॉक्स 10 TB",
-        es: "Bitxu Box 10 TB",
-        fr: "Bitxu Box 10 To",
-        pt: "Bitxu Box 10 TB",
-        de: "Bitxu Box 10 TB",
-        ca: "Bitxu Box 10 TB"
+        en: "Bitxu Backup S3 · 10 TB",
+        zh: "Bitxu 备份 S3 · 10 TB",
+        hi: "Bitxu बैकअप S3 · 10 TB",
+        es: "Bitxu Backup S3 · 10 TB",
+        fr: "Bitxu Backup S3 · 10 To",
+        pt: "Bitxu Backup S3 · 10 TB",
+        de: "Bitxu Backup S3 · 10 TB",
+        ca: "Bitxu Backup S3 · 10 TB"
       },
       storageLabel: {
-        en: "10 TB dedicated (Germany / Finland)",
-        zh: "10 TB 独享存储（德国 / 芬兰）",
-        hi: "10 TB डेडिकेटेड (जर्मनी / फ़िनलैंड)",
-        es: "10 TB dedicados (Alemania / Finlandia)",
-        fr: "10 To dédiés (Allemagne / Finlande)",
-        pt: "10 TB dedicados (Alemanha / Finlândia)",
-        de: "10 TB dediziert (Deutschland / Finnland)",
-        ca: "10 TB dedicats (Alemanya / Finlàndia)"
+        en: "10 TB backup-only · Hetzner BX31 (fsn1 / hel1)",
+        zh: "10 TB 仅限备份 · Hetzner BX31 (fsn1 / hel1)",
+        hi: "10 TB केवल बैकअप · Hetzner BX31 (fsn1 / hel1)",
+        es: "10 TB solo backup · Hetzner BX31 (fsn1 / hel1)",
+        fr: "10 To backup uniquement · Hetzner BX31 (fsn1 / hel1)",
+        pt: "10 TB apenas backup · Hetzner BX31 (fsn1 / hel1)",
+        de: "10 TB nur Backup · Hetzner BX31 (fsn1 / hel1)",
+        ca: "10 TB només backup · Hetzner BX31 (fsn1 / hel1)"
       },
       tagline: {
-        en: "Built for SMBs, creative studios, and deep archives with multi-year encrypted retention.",
-        zh: "面向中小企业、创意工作室与大型资料库，支持多年加密归档。",
-        hi: "लंबे समय तक एन्क्रिप्टेड बैकअप वाले व्यवसायों, स्टूडियो और बड़े आर्काइव के लिए।",
-        es: "Para pymes, estudios creativos y colecciones grandes con backups a largo plazo.",
-        fr: "Pour les PME, studios créatifs et grandes archives avec rétention longue durée.",
-        pt: "Para PMEs, estúdios criativos e grandes arquivos com retenção de longo prazo.",
-        de: "Für KMU, Kreativstudios und große Archive mit mehrjähriger Aufbewahrung.",
-        ca: "Per a pimes, estudis creatius i col·leccions grans amb backups de llarg termini."
+        en: "1:1 Hetzner Storage Box BX31 resale with S3 layer. Zero-Knowledge backups in Germany or Finland; cancel immediately anytime.",
+        zh: "1:1 转售 Hetzner BX31 并叠加 S3 层。德国或芬兰零知识加密备份，无合约随时取消。",
+        hi: "S3 लेयर के साथ Hetzner BX31। जर्मनी या फ़िनलैंड में ज़ीरो-नॉलेज बैकअप; कभी भी तुरंत रद्द करें।",
+        es: "Reventa 1:1 de Hetzner Storage Box BX31 con capa S3. Backups Zero-Knowledge en Alemania o Finlandia; baja inmediata sin permanencia.",
+        fr: "Revente 1:1 Hetzner Storage Box BX31 avec couche S3. Backups Zero-Knowledge en Allemagne ou Finlande ; résiliation immédiate.",
+        pt: "Revenda 1:1 Hetzner Storage Box BX31 com camada S3. Backups Zero-Knowledge na Alemanha ou Finlândia; cancelamento imediato.",
+        de: "1:1 Hetzner Storage Box BX31 mit S3-Schicht. Zero-Knowledge-Backups in Deutschland oder Finnland; sofort kündbar.",
+        ca: "Revenda 1:1 d'Hetzner Storage Box BX31 amb capa S3. Backups Zero-Knowledge a Alemanya o Finlàndia; baixa immediata sense permanència."
       },
       features: {
-        en: ["Unlimited traffic", "Unlimited users", "100% EU (Germany / Finland)", "365d / 52w / 60m retention"],
-        zh: ["无限流量", "不限用户数", "100% 欧盟机房（德国/芬兰）", "保留策略 365天 / 52周 / 60月"],
-        hi: ["असीमित ट्रैफ़िक", "असीमित उपयोगकर्ता", "100% EU (जर्मनी / फ़िनलैंड)", "365d / 52w / 60m रिटेंशन"],
-        es: ["Tráfico ilimitado", "Usuarios ilimitados", "100% UE (Alemania / Finlandia)", "Retención 365d / 52s / 60m"],
-        fr: ["Trafic illimité", "Utilisateurs illimités", "100% UE (Allemagne / Finlande)", "Rétention 365j / 52s / 60m"],
-        pt: ["Tráfego ilimitado", "Utilizadores ilimitados", "100% UE (Alemanha / Finlândia)", "Retenção 365d / 52s / 60m"],
-        de: ["Unbegrenzter Traffic", "Unbegrenzte Nutzer", "100% EU (Deutschland / Finnland)", "Aufbewahrung 365T / 52W / 60M"],
-        ca: ["Trànsit il·limitat", "Usuaris il·limitats", "100% UE (Alemanya / Finlàndia)", "Retenció 365d / 52s / 60m"]
+        en: ["Up to 30 snapshots (manual / auto)", "100 sub-accounts · 10 connections", "Unlimited traffic (fair use)", "Local RAID + checksums (single EU host)"],
+        zh: ["最多 30 个快照（手动/自动）", "100 子账号 · 10 并发连接", "无限流量（公平使用）", "本地 RAID + 校验和（单欧盟主机，非异地双活）"],
+        hi: ["30 स्नैपशॉट तक (मैनुअल / ऑटो)", "100 सब-अकाउंट · 10 कनेक्शन", "असीमित ट्रैफ़िक (फ़ेयर यूज़)", "लोकल RAID + चेकसम (सिंगल EU होस्ट)"],
+        es: ["Hasta 30 snapshots (manual / auto)", "100 subcuentas · 10 conexiones", "Tráfico ilimitado (uso justo)", "RAID local + checksums (host único UE)"],
+        fr: ["Jusqu'à 30 snapshots (manuel / auto)", "100 sous-comptes · 10 connexions", "Trafic illimité (fair use)", "RAID local + checksums (hôte unique UE)"],
+        pt: ["Até 30 snapshots (manual / auto)", "100 subcontas · 10 ligações", "Tráfego ilimitado (fair use)", "RAID local + checksums (host único UE)"],
+        de: ["Bis zu 30 Snapshots (manuell / auto)", "100 Unterkonten · 10 Verbindungen", "Unbegrenzter Traffic (Fair Use)", "Lokales RAID + Prüfsummen (1 EU-Host)"],
+        ca: ["Fins a 30 snapshots (manual / auto)", "100 subcomptes · 10 connexions", "Trànsit il·limitat (ús just)", "RAID local + checksums (host únic UE)"]
       }
     },
     {
@@ -1160,123 +1101,54 @@ window.BITXU_CATALOG = {
       priceEur: 89,
       badgeTone: "neutral",
       badge: {
-        en: "Best per TB · €4.45/TB",
-        zh: "最低单价 · €4.45/TB",
-        hi: "सर्वोत्तम दर · €4.45/TB",
-        es: "Mejor €/TB · 4,45 €/TB",
-        fr: "Meilleur €/To · 4,45 €/To",
-        pt: "Melhor €/TB · 4,45 €/TB",
-        de: "Bester TB-Preis · 4,45 €/TB",
-        ca: "Millor €/TB · 4,45 €/TB"
+        en: "Hetzner BX41 · €4.45/TB",
+        zh: "Hetzner BX41 · €4.45/TB",
+        hi: "Hetzner BX41 · €4.45/TB",
+        es: "Hetzner BX41 · 4,45 €/TB",
+        fr: "Hetzner BX41 · 4,45 €/To",
+        pt: "Hetzner BX41 · 4,45 €/TB",
+        de: "Hetzner BX41 · 4,45 €/TB",
+        ca: "Hetzner BX41 · 4,45 €/TB"
       },
       name: {
-        en: "Bitxu Box 20 TB",
-        zh: "Bitxu 专属箱 20 TB",
-        hi: "Bitxu बॉक्स 20 TB",
-        es: "Bitxu Box 20 TB",
-        fr: "Bitxu Box 20 To",
-        pt: "Bitxu Box 20 TB",
-        de: "Bitxu Box 20 TB",
-        ca: "Bitxu Box 20 TB"
+        en: "Bitxu Backup S3 · 20 TB",
+        zh: "Bitxu 备份 S3 · 20 TB",
+        hi: "Bitxu बैकअप S3 · 20 TB",
+        es: "Bitxu Backup S3 · 20 TB",
+        fr: "Bitxu Backup S3 · 20 To",
+        pt: "Bitxu Backup S3 · 20 TB",
+        de: "Bitxu Backup S3 · 20 TB",
+        ca: "Bitxu Backup S3 · 20 TB"
       },
       storageLabel: {
-        en: "20 TB dedicated (Hetzner BX41)",
-        zh: "20 TB 独享存储 (Hetzner BX41)",
-        hi: "20 TB डेडिकेटेड (Hetzner BX41)",
-        es: "20 TB dedicados (Hetzner BX41)",
-        fr: "20 To dédiés (Hetzner BX41)",
-        pt: "20 TB dedicados (Hetzner BX41)",
-        de: "20 TB dediziert (Hetzner BX41)",
-        ca: "20 TB dedicats (Hetzner BX41)"
+        en: "20 TB backup-only · Hetzner BX41 (fsn1 / hel1)",
+        zh: "20 TB 仅限备份 · Hetzner BX41 (fsn1 / hel1)",
+        hi: "20 TB केवल बैकअप · Hetzner BX41 (fsn1 / hel1)",
+        es: "20 TB solo backup · Hetzner BX41 (fsn1 / hel1)",
+        fr: "20 To backup uniquement · Hetzner BX41 (fsn1 / hel1)",
+        pt: "20 TB apenas backup · Hetzner BX41 (fsn1 / hel1)",
+        de: "20 TB nur Backup · Hetzner BX41 (fsn1 / hel1)",
+        ca: "20 TB només backup · Hetzner BX41 (fsn1 / hel1)"
       },
       tagline: {
-        en: "Maximum single-box capacity with ZFS snapshots, private access, and zero egress fees.",
-        zh: "单箱最大容量，支持 ZFS 快照、私有访问与零出站费用。",
-        hi: "ZFS स्नैपशॉट, निजी एक्सेस और शून्य ईग्रेस शुल्क के साथ अधिकतम सिंगल-बॉक्स क्षमता।",
-        es: "Máxima capacidad en caja gestionada con snapshots ZFS y acceso privado.",
-        fr: "Capacité maximale par boîte gérée avec instantanés ZFS et accès privé.",
-        pt: "Capacidade máxima por caixa gerida com snapshots ZFS e acesso privado.",
-        de: "Maximale Box-Kapazität mit ZFS-Snapshots, privatem Zugang und ohne Lock-in.",
-        ca: "Màxima capacitat en caixa gestionada amb snapshots ZFS i accés privat."
+        en: "1:1 Hetzner Storage Box BX41 resale with S3 layer. Highest single-box capacity with live Hetzner API snapshots and zero per-seat fees.",
+        zh: "1:1 转售 Hetzner BX41 并叠加 S3 层。单箱最大容量，支持 Hetzner API 快照管理，零席位费用。",
+        hi: "S3 लेयर के साथ Hetzner BX41। लाइव Hetzner API स्नैपशॉट के साथ अधिकतम सिंगल-बॉक्स क्षमता।",
+        es: "Reventa 1:1 de Hetzner Storage Box BX41 con capa S3. Máxima capacidad en caja con snapshots por API Hetzner y cero licencias por usuario.",
+        fr: "Revente 1:1 Hetzner Storage Box BX41 avec couche S3. Capacité maximale par boîte avec snapshots via API Hetzner.",
+        pt: "Revenda 1:1 Hetzner Storage Box BX41 com camada S3. Capacidade máxima por caixa com snapshots via API Hetzner.",
+        de: "1:1 Hetzner Storage Box BX41 mit S3-Schicht. Höchste Box-Kapazität mit Hetzner-API-Snapshots ohne Nutzergebühren.",
+        ca: "Revenda 1:1 d'Hetzner Storage Box BX41 amb capa S3. Màxima capacitat en caixa amb snapshots via API Hetzner i zero llicències per usuari."
       },
       features: {
-        en: ["Unlimited traffic", "Unlimited users", "No lock-in contract", "365d / 52w / 60m retention"],
-        zh: ["无限流量", "不限用户数", "随时可迁移，无合约绑定", "保留策略 365天 / 52周 / 60月"],
-        hi: ["असीमित ट्रैफ़िक", "असीमित उपयोगकर्ता", "कोई लॉक-इन अनुबंध नहीं", "365d / 52w / 60m रिटेंशन"],
-        es: ["Tráfico ilimitado", "Usuarios ilimitados", "Sin permanencia", "Retención 365d / 52s / 60m"],
-        fr: ["Trafic illimité", "Utilisateurs illimités", "Sans engagement", "Rétention 365j / 52s / 60m"],
-        pt: ["Tráfego ilimitado", "Utilizadores ilimitados", "Sem fidelização", "Retenção 365d / 52s / 60m"],
-        de: ["Unbegrenzter Traffic", "Unbegrenzte Nutzer", "Jederzeit kündbar", "Aufbewahrung 365T / 52W / 60M"],
-        ca: ["Trànsit il·limitat", "Usuaris il·limitats", "Sense permanència", "Retenció 365d / 52s / 60m"]
-      }
-    },
-    {
-      id: "tier-enterprise",
-      group: "enterprise",
-      quotaGb: 40000,
-      egressGb: 0,
-      unlimitedEgress: true,
-      priceEur: null,
-      customPriceLabel: {
-        en: "From €4.45/TB",
-        zh: "€4.45/TB 起",
-        hi: "€4.45/TB से",
-        es: "Desde 4,45 €/TB",
-        fr: "Dès 4,45 €/To",
-        pt: "Desde 4,45 €/TB",
-        de: "Ab 4,45 €/TB",
-        ca: "Des de 4,45 €/TB"
-      },
-      badgeTone: "neutral",
-      badge: {
-        en: "Scale > 20 TB · Custom",
-        zh: "超 20 TB · 定制扩展",
-        hi: "20 TB से अधिक · कस्टम",
-        es: "Escala > 20 TB · A medida",
-        fr: "Échelle > 20 To · Sur mesure",
-        pt: "Escala > 20 TB · À medida",
-        de: "Skalierung > 20 TB · Individuell",
-        ca: "Escala > 20 TB · A mida"
-      },
-      name: {
-        en: "Enterprise Cluster",
-        zh: "企业主权集群",
-        hi: "एंटरप्राइज़ क्लस्टर",
-        es: "Clúster Enterprise",
-        fr: "Cluster Entreprise",
-        pt: "Cluster Enterprise",
-        de: "Enterprise-Cluster",
-        ca: "Clúster Enterprise"
-      },
-      storageLabel: {
-        en: "40 TB, 60 TB, 100 TB+ linear scaling",
-        zh: "40 TB / 60 TB / 100 TB+ 线性扩展",
-        hi: "40 TB, 60 TB, 100 TB+ लीनियर स्केलिंग",
-        es: "40 TB, 60 TB, 100 TB+ escala lineal",
-        fr: "40 To, 60 To, 100 To+ à l'échelle linéaire",
-        pt: "40 TB, 60 TB, 100 TB+ escala linear",
-        de: "40 TB, 60 TB, 100 TB+ linear skalierbar",
-        ca: "40 TB, 60 TB, 100 TB+ escala lineal"
-      },
-      tagline: {
-        en: "Stack multiple 20 TB boxes at the exact same €4.45/TB rate or deploy dedicated EU bare-metal with private compute.",
-        zh: "按同样 €4.45/TB 单价线性叠加多个 20 TB 存储箱，或按需部署含专属算力的欧盟裸金属集群。",
-        hi: "उसी €4.45/TB दर पर कई 20 TB बॉक्स जोड़ें या डेडिकेटेड EU बेयर-मेटल सर्वर लें।",
-        es: "Suma varias cajas de 20 TB al mismo precio lineal (4,45 €/TB) o pide hardware físico dedicado con cómputo propio en la UE.",
-        fr: "Cumulez plusieurs boîtes de 20 To au même tarif linéaire (4,45 €/To) ou optez pour du bare-metal UE dédié.",
-        pt: "Some várias caixas de 20 TB ao mesmo preço linear (4,45 €/TB) ou peça bare-metal dedicado na UE.",
-        de: "Kombiniere mehrere 20-TB-Boxen zum gleichen Preis (4,45 €/TB) oder wähle dedizierte EU-Bare-Metal-Hardware.",
-        ca: "Suma diverses caixes de 20 TB al mateix preu lineal (4,45 €/TB) o demana maquinari físic dedicat amb còmput propi a la UE."
-      },
-      features: {
-        en: ["Linear pricing (no jumps)", "Dedicated K3s / AI option", "Zero egress fees", "Full sovereign exit anytime"],
-        zh: ["线性透明定价（无阶梯暴涨）", "可选专属 K3s / AI 算力", "零出站流量费", "随时完整迁出"],
-        hi: ["समानुपातिक मूल्य (कोई अचानक उछाल नहीं)", "डेडिकेटेड K3s / AI विकल्प", "शून्य ईग्रेस शुल्क", "कभी भी पूर्ण डेटा निकासी"],
-        es: ["Precio lineal sin saltos", "Opción de cómputo K3s / IA dedicado", "Cero cargos de egress", "Salida soberana garantizada"],
-        fr: ["Tarif linéaire sans palier brutal", "Option calcul K3s / IA dédié", "Zéro frais de sortie", "Réversibilité totale"],
-        pt: ["Preço linear sem saltos", "Opção K3s / IA dedicada", "Zero custos de egress", "Saída soberana garantida"],
-        de: ["Lineare Preise ohne Sprünge", "Dedizierte K3s- / KI-Option", "Keine Egress-Gebühren", "Jederzeit volle Datenportabilität"],
-        ca: ["Preu lineal sense salts", "Opció de còmput K3s / IA dedicat", "Zero càrrecs d'egress", "Sortida sobirana garantida"]
+        en: ["Up to 40 snapshots (manual / auto)", "100 sub-accounts · 10 connections", "Unlimited traffic (fair use)", "Local RAID + checksums (single EU host)"],
+        zh: ["最多 40 个快照（手动/自动）", "100 子账号 · 10 并发连接", "无限流量（公平使用）", "本地 RAID + 校验和（单欧盟主机，非异地双活）"],
+        hi: ["40 स्नैपशॉट तक (मैनुअल / ऑटो)", "100 सब-अकाउंट · 10 कनेक्शन", "असीमित ट्रैफ़िक (फ़ेयर यूज़)", "लोकल RAID + चेकसम (सिंगल EU होस्ट)"],
+        es: ["Hasta 40 snapshots (manual / auto)", "100 subcuentas · 10 conexiones", "Tráfico ilimitado (uso justo)", "RAID local + checksums (host único UE)"],
+        fr: ["Jusqu'à 40 snapshots (manuel / auto)", "100 sous-comptes · 10 connexions", "Trafic illimité (fair use)", "RAID local + checksums (hôte unique UE)"],
+        pt: ["Até 40 snapshots (manual / auto)", "100 subcontas · 10 ligações", "Tráfego ilimitado (fair use)", "RAID local + checksums (host único UE)"],
+        de: ["Bis zu 40 Snapshots (manuell / auto)", "100 Unterkonten · 10 Verbindungen", "Unbegrenzter Traffic (Fair Use)", "Lokales RAID + Prüfsummen (1 EU-Host)"],
+        ca: ["Fins a 40 snapshots (manual / auto)", "100 subcomptes · 10 connexions", "Trànsit il·limitat (ús just)", "RAID local + checksums (host únic UE)"]
       }
     }
   ],
@@ -1743,5 +1615,466 @@ window.BITXU_CATALOG = {
         ca: ["Túnel WireGuard sortint (0 ports oberts)", "Sync Log Single-Writer + TunnelProxy", "Backup Zero-Knowledge xifrat en origen"]
       }
     }
+  },
+  marketplace: {
+    categories: ["all", "server", "storage", "media", "business", "ai"],
+    items: [
+      {
+        id: "bitxu-core-server",
+        category: "server",
+        status: "coming_soon",
+        makerType: "official",
+        icon: "▣",
+        title: {
+          en: "Bitxu Core · Modular Local Server",
+          zh: "Bitxu Core · 模块化本地服务器",
+          hi: "Bitxu Core · मॉड्यूलर लोकल सर्वर",
+          es: "Bitxu Core · Servidor Local Modular",
+          fr: "Bitxu Core · Serveur Local Modulaire",
+          pt: "Bitxu Core · Servidor Local Modular",
+          de: "Bitxu Core · Modularer Lokalserver",
+          ca: "Bitxu Core · Servidor Local Modular"
+        },
+        replaces: {
+          en: "Big Tech cloud lock-in & closed NAS boxes",
+          zh: "大厂云绑定与封闭式 NAS",
+          hi: "बिग टेक क्लाउड लॉक-इन और बंद NAS",
+          es: "Dependencia del cloud Big Tech y NAS cerrados",
+          fr: "Verrouillage cloud Big Tech et NAS fermés",
+          pt: "Dependência da cloud Big Tech e NAS fechados",
+          de: "Big-Tech-Cloud-Zwang & geschlossene NAS",
+          ca: "Dependència del núvol Big Tech i NAS tancats"
+        },
+        pitch: {
+          en: "The base sovereign chassis for your living room or office. Plug it in, pair over Bluetooth LE in 60 seconds, and slide in certified software + storage cards as you disconnect from external clouds — zero open router ports, zero mandatory subscriptions.",
+          zh: "放在客厅或办公室的主权基础主机。通电后 60 秒蓝牙配网，按需插入认证软件与存储卡，一步步摆脱外部云依赖——无需开放路由器端口，无强制订阅。",
+          hi: "आपके घर या ऑफिस के लिए संप्रभु बेस सर्वर। प्लग इन करें, 60 सेकंड में Bluetooth LE से पेयर करें, और ज़रूरत के अनुसार प्रमाणित सॉफ़्टवेयर व स्टोरेज कार्ड जोड़ें—बिना खुले पोर्ट और बिना अनिवार्य सब्सक्रिप्शन के।",
+          es: "El chasis soberano base para tu salón u oficina. Enchúfalo, empareja por Bluetooth LE en 60 segundos y añade tarjetas certificadas de software y disco a medida que te desconectas de la nube — cero puertos abiertos y cero cuotas obligatorias.",
+          fr: "Le châssis souverain de base pour votre salon ou bureau. Branchez-le, appairez-le en Bluetooth LE en 60 secondes et glissez-y vos cartes certifiées logiciels + stockage — zéro port ouvert et zéro abonnement imposé.",
+          pt: "O chassis soberano base para a sua sala ou escritório. Ligue, emparelhe por Bluetooth LE em 60 segundos e adicione cartões certificados de software e disco — zero portas abertas e zero subscrições obrigatórias.",
+          de: "Das modulare Souveränitäts-Chassis für Wohnzimmer oder Büro. Einstecken, in 60 Sekunden per Bluetooth LE koppeln und zertifizierte Software- & Speicherkarten nach Bedarf ergänzen — null offene Router-Ports, kein Abozwang.",
+          ca: "El xassís sobirà base per al teu saló o oficina. Endolla'l, emparella'l per Bluetooth LE en 60 segons i afegeix-hi targetes certificades de software i disc mentre et desconnectes del núvol — zero ports oberts i zero quotes obligatòries."
+        },
+        specs: {
+          en: "ARM64 Controller · Modular PoE/GbE Bays · Bitxu OS pre-flashed (*.bitxu.home)",
+          zh: "ARM64 控制器 · 模块化 PoE/千兆插槽 · 预装 Bitxu OS (*.bitxu.home)",
+          hi: "ARM64 कंट्रोलर · मॉड्यूलर PoE/GbE बेज़ · Bitxu OS प्री-फ्लैश्ड (*.bitxu.home)",
+          es: "Controlador ARM64 · Bahías modulares PoE/GbE · Bitxu OS preinstalado (*.bitxu.home)",
+          fr: "Contrôleur ARM64 · Baies modulaires PoE/GbE · Bitxu OS préinstallé (*.bitxu.home)",
+          pt: "Controlador ARM64 · Baías modulares PoE/GbE · Bitxu OS pré-instalado (*.bitxu.home)",
+          de: "ARM64-Controller · Modulare PoE/GbE-Schächte · Bitxu OS vorinstalliert (*.bitxu.home)",
+          ca: "Controlador ARM64 · Badies modulars PoE/GbE · Bitxu OS pregravat (*.bitxu.home)"
+        },
+        bridgeNote: {
+          en: "Compatible with optional 5 / 10 / 20 TB Hetzner S3 external backups (backup-only).",
+          zh: "兼容可选的 5 / 10 / 20 TB Hetzner S3 外部备份（仅限备份）。",
+          hi: "वैकल्पिक 5 / 10 / 20 TB Hetzner S3 बाहरी बैकअप के साथ संगत (केवल बैकअप)।",
+          es: "Compatible con backups externos opcionales Hetzner S3 de 5 / 10 / 20 TB (solo backups).",
+          fr: "Compatible avec les sauvegardes externes Hetzner S3 5 / 10 / 20 To en option (backup uniquement).",
+          pt: "Compatível com backups externos opcionais Hetzner S3 de 5 / 10 / 20 TB (apenas backups).",
+          de: "Kompatibel mit optionalen 5 / 10 / 20 TB Hetzner S3-Backups (nur Backups).",
+          ca: "Compatible amb backups externs opcionals Hetzner S3 de 5 / 10 / 20 TB (només backups)."
+        }
+      },
+      {
+        id: "immich-card-5tb",
+        category: "storage",
+        status: "coming_soon",
+        makerType: "third_party",
+        icon: "◈",
+        title: {
+          en: "Bitxu Memory (Immich) · 5 TB Card",
+          zh: "Bitxu 记忆相册 (Immich) · 5 TB 卡",
+          hi: "Bitxu मेमोरी (Immich) · 5 TB कार्ड",
+          es: "Bitxu Memoria (Immich) · Tarjeta 5 TB",
+          fr: "Bitxu Mémoire (Immich) · Carte 5 To",
+          pt: "Bitxu Memória (Immich) · Cartão 5 TB",
+          de: "Bitxu Erinnerung (Immich) · 5 TB-Karte",
+          ca: "Bitxu Memòria (Immich) · Targeta 5 TB"
+        },
+        replaces: {
+          en: "Google Photos & iCloud Photos",
+          zh: "Google 相册 与 iCloud 照片",
+          hi: "Google Photos और iCloud Photos",
+          es: "Google Photos e iCloud Photos",
+          fr: "Google Photos et iCloud Photos",
+          pt: "Google Photos e iCloud Photos",
+          de: "Google Fotos & iCloud-Fotos",
+          ca: "Google Photos i iCloud Photos"
+        },
+        pitch: {
+          en: "Stop paying monthly rent for your family memories and letting Big Tech scan every photo. Slide this pre-configured 5 TB card into your local Bitxu server for automatic phone photo & video backup in original quality, local AI search by faces/places, and full disconnection when you want.",
+          zh: "停止为家庭回忆按月交租，不再让大厂扫描你的每张照片。将这张预装 5 TB 卡片插入本地 Bitxu 服务器，即可自动备份手机原画照片与视频、本地 AI 搜索人脸与地点，随时彻底离线。",
+          hi: "अपनी पारिवारिक यादों के लिए किराया देना और बिग टेक को अपनी हर फ़ोटो स्कैन करने देना बंद करें। इस प्री-कॉन्फ़िगर्ड 5 TB कार्ड को अपने लोकल Bitxu सर्वर में लगाएं: ओरिजिनल क्वालिटी में ऑटो बैकअप, लोकल AI सर्च और पूरा नियंत्रण।",
+          es: "Deja de pagar alquiler por tus recuerdos familiares y de dejar que Big Tech analice cada foto. Inserta esta tarjeta de 5 TB preconfigurada en tu Bitxu local para copias automáticas del móvil en calidad original, búsqueda IA local por caras/lugares y desconexión real.",
+          fr: "Cessez de payer un loyer pour vos souvenirs familiaux et de laisser les Big Tech scanner vos photos. Insérez cette carte 5 To préconfigurée pour sauvegarder automatiquement vos photos/vidéos mobiles en qualité originale avec recherche IA locale.",
+          pt: "Pare de pagar renda pelas memórias da família e de deixar a Big Tech analisar cada foto. Insira este cartão de 5 TB pré-configurado no seu Bitxu local para cópias automáticas do telemóvel em qualidade original e pesquisa IA local.",
+          de: "Schluss mit Monatsmiete für Familienerinnerungen und Foto-Scans durch Big Tech. Diese vorkonfigurierte 5-TB-Karte sichert Smartphone-Fotos und -Videos in Originalqualität mit lokaler KI-Suche — 100 % privat im eigenen Haus.",
+          ca: "Deixa de pagar lloguer pels teus records familiars i que les Big Tech escanegin cada foto. Endolla aquesta targeta preconfigurada de 5 TB al teu Bitxu local per tenir còpia automàtica del mòbil en qualitat original, cerca IA local per cares/llocs i desconnexió real."
+        },
+        specs: {
+          en: "Certified ARM64 Blade · 5 TB SSD/NVMe · Immich pre-configured + Auto Mobile Sync",
+          zh: "认证 ARM64 刀片 · 5 TB SSD/NVMe · 预装 Immich + 手机自动同步",
+          hi: "प्रमाणित ARM64 ब्लेड · 5 TB SSD/NVMe · Immich प्री-कॉन्फ़िगर्ड + ऑटो मोबाइल सिंक",
+          es: "Placa ARM64 certificada · 5 TB SSD/NVMe · Immich preconfigurado + Sync móvil",
+          fr: "Carte ARM64 certifiée · 5 To SSD/NVMe · Immich préconfiguré + Sync mobile",
+          pt: "Placa ARM64 certificada · 5 TB SSD/NVMe · Immich pré-configurado + Sync móvel",
+          de: "Zertifizierte ARM64-Karte · 5 TB SSD/NVMe · Immich vorkonfiguriert + Auto-Sync",
+          ca: "Placa ARM64 certificada · 5 TB SSD/NVMe · Immich preconfigurat + Sync mòbil"
+        },
+        bridgeNote: {
+          en: "1-click add-on: Hetzner Backup S3 · 5 TB (BX21, €24/mo + VAT) for off-site recovery.",
+          zh: "一键搭配：Hetzner Backup S3 · 5 TB（BX21，24 €/月 + 税）实现异地容灾。",
+          hi: "1-क्लिक ऐड-ऑन: ऑफ़-साइट रिकवरी के लिए Hetzner Backup S3 · 5 TB (BX21, €24/माह + टैक्स)।",
+          es: "Add-on en 1 clic: Backup S3 Hetzner · 5 TB (BX21, 24 €/mes + IVA) para copia externa.",
+          fr: "Option 1 clic : Backup S3 Hetzner · 5 To (BX21, 24 €/mois + TVA) hors site.",
+          pt: "Add-on em 1 clique: Backup S3 Hetzner · 5 TB (BX21, 24 €/mês + IVA) externo.",
+          de: "1-Klick-Option: Hetzner Backup S3 · 5 TB (BX21, 24 €/Monat + MwSt.) außer Haus.",
+          ca: "Complement en 1 clic: Backup S3 Hetzner · 5 TB (BX21, 24 €/mes + IVA) fora de casa."
+        }
+      },
+      {
+        id: "s3-multidisk-vault",
+        category: "storage",
+        status: "coming_soon",
+        makerType: "official",
+        icon: "▤",
+        title: {
+          en: "Bitxu S3 Vault Multi-Disk · Local Bay",
+          zh: "Bitxu S3 多盘本地保险库",
+          hi: "Bitxu S3 वॉल्ट मल्टी-डिस्क · लोकल बे",
+          es: "Bitxu S3 Vault Multi-Disco · Bahía Local",
+          fr: "Bitxu S3 Vault Multi-Disques · Baie Locale",
+          pt: "Bitxu S3 Vault Multi-Disco · Baía Local",
+          de: "Bitxu S3 Vault Multi-Disk · Lokalschacht",
+          ca: "Bitxu S3 Vault Multi-Disc · Badia Local"
+        },
+        replaces: {
+          en: "AWS S3, Dropbox & manual USB hard drives",
+          zh: "AWS S3、Dropbox 与手动移动硬盘",
+          hi: "AWS S3, Dropbox और मैन्युअल USB ड्राइव",
+          es: "AWS S3, Dropbox y discos USB manuales",
+          fr: "AWS S3, Dropbox et disques USB manuels",
+          pt: "AWS S3, Dropbox e discos USB manuais",
+          de: "AWS S3, Dropbox & manuelle USB-Platten",
+          ca: "AWS S3, Dropbox i discs USB manuals"
+        },
+        pitch: {
+          en: "Mount multiple hard drives or SSDs directly inside your local Bitxu server to run your own redundant local S3 vault (bitxu-mod-s3). Automate encrypted backups of every app, database, and device at LAN speed with zero egress fees — and mirror off-site whenever you choose.",
+          zh: "直接在本地 Bitxu 服务器内接入多块硬盘或 SSD，运行冗余的本地 S3 保险库（bitxu-mod-s3）。以局域网速度自动加密备份所有应用与数据库，零流量费，并按需镜像到异地。",
+          hi: "अपने लोकल Bitxu सर्वर के अंदर कई हार्ड ड्राइव या SSD जोड़ें और अपना रिडंडेंट लोकल S3 वॉल्ट (bitxu-mod-s3) चलाएं। बिना किसी ईग्रेस शुल्क के LAN स्पीड पर हर ऐप का एन्क्रिप्टेड बैकअप ऑटोमेट करें।",
+          es: "Conecta múltiples discos duros o SSD dentro de tu servidor local para crear tu propio almacén S3 redundante (bitxu-mod-s3). Automatiza backups cifrados de todas tus apps a velocidad LAN sin costes de tráfico, y réplica externa solo cuando tú quieras.",
+          fr: "Branchez plusieurs disques durs ou SSD dans votre serveur local pour disposer de votre propre coffre S3 redondant (bitxu-mod-s3). Sauvegardes chiffrées automatiques à vitesse LAN, zéro frais de transfert.",
+          pt: "Ligue múltiplos discos rígidos ou SSD diretamente no seu servidor local para gerir o seu cofre S3 redundante (bitxu-mod-s3). Backups encriptados automáticos à velocidade LAN e zero taxas de tráfego.",
+          de: "Binde mehrere Festplatten oder SSDs direkt im lokalen Bitxu-Server als redundanten S3-Tresor (bitxu-mod-s3) ein. Verschlüsselte Backups mit LAN-Geschwindigkeit und null Egress-Gebühren.",
+          ca: "Connecta múltiples discs durs o SSD directament al teu servidor local per tenir el teu propi magatzem S3 redundant (bitxu-mod-s3). Automatitza còpies xifrades de totes les apps a velocitat LAN sense costos de trànsit, i replica fora de casa només si vols."
+        },
+        specs: {
+          en: "Multi-Disk Bay (2–4× SATA/NVMe) · Local RAID · bitxu-mod-s3 Zero-Knowledge",
+          zh: "多盘位（2–4× SATA/NVMe）· 本地 RAID · bitxu-mod-s3 零知识加密",
+          hi: "मल्टी-डिस्क बे (2–4× SATA/NVMe) · लोकल RAID · bitxu-mod-s3 ज़ीरो-नॉलेज",
+          es: "Bahía multi-disco (2–4× SATA/NVMe) · RAID local · bitxu-mod-s3 Zero-Knowledge",
+          fr: "Baie multi-disques (2–4× SATA/NVMe) · RAID local · bitxu-mod-s3 Zero-Knowledge",
+          pt: "Baía multi-disco (2–4× SATA/NVMe) · RAID local · bitxu-mod-s3 Zero-Knowledge",
+          de: "Multi-Disk-Schacht (2–4× SATA/NVMe) · Lokales RAID · bitxu-mod-s3 Zero-Knowledge",
+          ca: "Badia multi-disc (2–4× SATA/NVMe) · RAID local · bitxu-mod-s3 Zero-Knowledge"
+        },
+        bridgeNote: {
+          en: "Complete 3-2-1 backup: pair local multi-disk S3 with off-site Hetzner Storage Box EU.",
+          zh: "完整 3-2-1 备份：本地多盘 S3 + 欧盟 Hetzner Storage Box 异地备份。",
+          hi: "पूर्ण 3-2-1 बैकअप: लोकल मल्टी-डिस्क S3 को ऑफ़-साइट Hetzner Storage Box EU के साथ जोड़ें।",
+          es: "Estrategia 3-2-1 real: combina tu S3 local multi-disco con Hetzner Storage Box UE.",
+          fr: "Stratégie 3-2-1 réelle : combinez le S3 local multi-disques avec Hetzner Storage Box UE.",
+          pt: "Estratégia 3-2-1 real: combine o S3 local multi-disco com Hetzner Storage Box UE.",
+          de: "Echte 3-2-1-Strategie: lokales Multi-Disk-S3 kombiniert mit Hetzner Storage Box EU.",
+          ca: "Estratègia 3-2-1 real: combina el teu S3 local multi-disc amb Hetzner Storage Box UE."
+        }
+      },
+      {
+        id: "jellyfin-movies-card",
+        category: "media",
+        status: "coming_soon",
+        makerType: "third_party",
+        icon: "▶",
+        title: {
+          en: "Bitxu Cinema (Jellyfin) · Movie Catalog Card",
+          zh: "Bitxu 影院 (Jellyfin) · 电影片库卡",
+          hi: "Bitxu सिनेमा (Jellyfin) · फ़िल्म कैटलॉग कार्ड",
+          es: "Bitxu Cine (Jellyfin) · Catálogo de Películas",
+          fr: "Bitxu Cinéma (Jellyfin) · Catalogue de Films",
+          pt: "Bitxu Cinema (Jellyfin) · Catálogo de Filmes",
+          de: "Bitxu Kino (Jellyfin) · Filmkatalog-Karte",
+          ca: "Bitxu Cine (Jellyfin) · Catàleg de Pel·lícules"
+        },
+        replaces: {
+          en: "Netflix, Disney+, HBO & rented catalogs",
+          zh: "Netflix、Disney+ 与租赁片库",
+          hi: "Netflix, Disney+ और किराए के कैटलॉग",
+          es: "Netflix, Disney+ y catálogos alquilados",
+          fr: "Netflix, Disney+ et catalogues loués",
+          pt: "Netflix, Disney+ e catálogos alugados",
+          de: "Netflix, Disney+ & geliehene Kataloge",
+          ca: "Netflix, Disney+ i catàlegs llogats"
+        },
+        pitch: {
+          en: "Reclaim movie night from disappearing streaming libraries and retention algorithms. Plug in this pre-configured Jellyfin card to host your own legal movie & series catalog with TV/mobile apps, hardware transcoding, and offline family playback — even without internet.",
+          zh: "告别随时下架的流媒体片库和成瘾算法。插入这张预装 Jellyfin 卡片，打造属于你自己的合法影视目录，支持电视/手机端与硬件转码，断网也能全家观影。",
+          hi: "गायब होने वाली स्ट्रीमिंग लाइब्रेरी और एल्गोरिथ्म से आज़ाद हों। इस प्री-कॉन्फ़िगर्ड Jellyfin कार्ड के साथ टीवी/मोबाइल ऐप, हार्डवेयर ट्रांसकोडिंग और बिना इंटरनेट ऑफ़लाइन प्लेबैक के साथ अपना फ़िल्म व सीरीज़ कैटलॉग चलाएं।",
+          es: "Recupera el cine en casa frente a catálogos alquilados que desaparecen y algoritmos de retención. Inserta esta tarjeta Jellyfin preconfigurada para tu catálogo de películas y series con apps TV/móvil, transcodificación y reproducción incluso sin internet.",
+          fr: "Reprenez le contrôle de vos soirées cinéma face aux catalogues loués qui disparaissent. Carte Jellyfin préconfigurée avec apps TV/mobile, transcodage matériel et lecture hors ligne même sans internet.",
+          pt: "Recupere as noites de cinema longe de catálogos alugados que desaparecem. Insira este cartão Jellyfin pré-configurado com apps TV/móvel, transcodificação e reprodução mesmo sem internet.",
+          de: "Filme und Serien gehören wieder dir statt verschwindenden Abo-Katalogen. Vorkonfigurierte Jellyfin-Karte mit TV-/Mobil-Apps, Hardware-Transkodierung und Offline-Wiedergabe ohne Internet.",
+          ca: "Recupera el cinema a casa davant catàlegs llogats que desapareixen d'un dia per l'altre i algoritmes de retenció. Endolla aquesta targeta Jellyfin preconfigurada per al teu catàleg de pel·lícules i sèries amb apps de TV/mòbil, transcodificació i reproducció fins i tot sense internet."
+        },
+        specs: {
+          en: "Media Blade · 4–8 TB HDD/SSD · Jellyfin + Hardware Transcoding pre-configured",
+          zh: "影音刀片 · 4–8 TB 硬盘 · 预装 Jellyfin + 硬件转码",
+          hi: "मीडिया ब्लेड · 4–8 TB HDD/SSD · Jellyfin + हार्डवेयर ट्रांसकोडिंग प्री-कॉन्फ़िगर्ड",
+          es: "Placa Media · 4–8 TB HDD/SSD · Jellyfin + Transcodificación preconfigurada",
+          fr: "Carte Média · 4–8 To HDD/SSD · Jellyfin + Transcodage matériel",
+          pt: "Placa Media · 4–8 TB HDD/SSD · Jellyfin + Transcodificação pré-configurada",
+          de: "Medien-Karte · 4–8 TB HDD/SSD · Jellyfin + Hardware-Transkodierung",
+          ca: "Placa Media · 4–8 TB HDD/SSD · Jellyfin + Transcodificació preconfigurada"
+        },
+        bridgeNote: {
+          en: "Zero tracking, zero ads. Optional Stripe Connect hardware+software bundle.",
+          zh: "零追踪、零广告。可选 Stripe Connect 软硬件分账套装。",
+          hi: "शून्य ट्रैकिंग, शून्य विज्ञापन। वैकल्पिक Stripe Connect बंडल।",
+          es: "Cero rastreo, cero anuncios. Modelo abierto vía Stripe Connect.",
+          fr: "Zéro pistage, zéro publicité. Modèle ouvert via Stripe Connect.",
+          pt: "Zero rastreio, zero anúncios. Modelo aberto via Stripe Connect.",
+          de: "Kein Tracking, keine Werbung. Offenes Modell via Stripe Connect.",
+          ca: "Zero rastreig, zero anuncis. Model obert de fabricant via Stripe Connect."
+        }
+      },
+      {
+        id: "navidrome-music-card",
+        category: "media",
+        status: "coming_soon",
+        makerType: "third_party",
+        icon: "♫",
+        title: {
+          en: "Bitxu Music (Navidrome) · Music Catalog Card",
+          zh: "Bitxu 音乐 (Navidrome) · 音乐曲库卡",
+          hi: "Bitxu संगीत (Navidrome) · म्यूज़िक कैटलॉग कार्ड",
+          es: "Bitxu Música (Navidrome) · Catálogo de Música",
+          fr: "Bitxu Musique (Navidrome) · Catalogue Musical",
+          pt: "Bitxu Música (Navidrome) · Catálogo de Música",
+          de: "Bitxu Musik (Navidrome) · Musikkatalog-Karte",
+          ca: "Bitxu Música (Navidrome) · Catàleg de Música"
+        },
+        replaces: {
+          en: "Spotify, Apple Music & algorithm playlists",
+          zh: "Spotify、Apple Music 与算法歌单",
+          hi: "Spotify, Apple Music और एल्गोरिथ्म प्लेलिस्ट",
+          es: "Spotify, Apple Music y listas algorítmicas",
+          fr: "Spotify, Apple Music et playlists algorithmiques",
+          pt: "Spotify, Apple Music e playlists algorítmicas",
+          de: "Spotify, Apple Music & Algorithmus-Playlists",
+          ca: "Spotify, Apple Music i llistes algorítmiques"
+        },
+        pitch: {
+          en: "Own your albums in lossless FLAC instead of renting them from a profiling platform. Slide this silent SSD card into your server to stream your personal music catalog anywhere via Subsonic mobile apps with offline caching and zero ad interruptions.",
+          zh: "真正拥有你的无损 FLAC 专辑，而不是向画像平台租歌。插入静音 SSD 卡片，即可通过 Subsonic 手机应用随时随地离线收听你的个人曲库，无广告打扰。",
+          hi: "प्रोफ़ाइलिंग प्लेटफ़ॉर्म से किराए पर लेने की जगह अपने FLAC एल्बम के मालिक बनें। इस साइलेंट SSD कार्ड से Subsonic मोबाइल ऐप पर ऑफ़लाइन कैशिंग और बिना विज्ञापनों के अपना संगीत सुनें।",
+          es: "Vuelve a ser dueño de tus discos en calidad FLAC en lugar de alquilarlos a una plataforma que mide tus hábitos. Esta tarjeta SSD silenciosa publica tu catálogo musical en apps móviles Subsonic con modo offline y cero anuncios.",
+          fr: "Possédez vos albums en FLAC sans perte au lieu de les louer. Cette carte SSD silencieuse diffuse votre catalogue musical via les apps mobiles Subsonic avec cache hors ligne et sans publicité.",
+          pt: "Volte a possuir os seus álbuns em FLAC em vez de os alugar. Este cartão SSD silencioso transmite o seu catálogo musical através de apps Subsonic com cache offline e zero anúncios.",
+          de: "Eigene Alben in FLAC statt Streaming-Miete mit Hörprofilen. Diese lautlose SSD-Karte streamt deinen Musikkatalog per Subsonic-App — offline-fähig und komplett werbefrei.",
+          ca: "Torna a tenir en propietat els teus discos en FLAC en lloc de llogar-los a una plataforma que perfila què escoltes. Aquesta targeta SSD silenciosa reprodueix el teu catàleg de música a apps mòbils Subsonic amb mode offline i zero anuncis."
+        },
+        specs: {
+          en: "Silent SSD Blade · 1–2 TB NVMe · Navidrome (Subsonic API) pre-configured",
+          zh: "静音 SSD 刀片 · 1–2 TB NVMe · 预装 Navidrome（Subsonic API）",
+          hi: "साइलेंट SSD ब्लेड · 1–2 TB NVMe · Navidrome (Subsonic API) प्री-कॉन्फ़िगर्ड",
+          es: "Placa SSD silenciosa · 1–2 TB NVMe · Navidrome (Subsonic API) preconfigurado",
+          fr: "Carte SSD silencieuse · 1–2 To NVMe · Navidrome (Subsonic API) préconfiguré",
+          pt: "Placa SSD silenciosa · 1–2 TB NVMe · Navidrome (Subsonic API) pré-configurado",
+          de: "Lautlose SSD-Karte · 1–2 TB NVMe · Navidrome (Subsonic API) vorinstalliert",
+          ca: "Placa SSD silenciosa · 1–2 TB NVMe · Navidrome (API Subsonic) preconfigurat"
+        },
+        bridgeNote: {
+          en: "Pairs seamlessly with Bitxu Anywhere tunnel for mobile listening outside home.",
+          zh: "可配合 Bitxu Anywhere 隧道在外出时随时串流收听。",
+          hi: "घर के बाहर मोबाइल पर सुनने के लिए Bitxu Anywhere टनल के साथ आसानी से जुड़ता है।",
+          es: "Ideal junto al túnel Anywhere para escuchar tu música fuera de casa sin abrir puertos.",
+          fr: "S'associe au tunnel Anywhere pour écouter votre musique hors de chez vous sans ouvrir de ports.",
+          pt: "Combina com o túnel Anywhere para ouvir a sua música fora de casa sem abrir portas.",
+          de: "Ideal mit dem Anywhere-Tunnel für Musik unterwegs ohne offene Router-Ports.",
+          ca: "Combina amb el túnel Anywhere per escoltar la teva música fora de casa sense obrir ports."
+        }
+      },
+      {
+        id: "pime-invoicing-card",
+        category: "business",
+        status: "coming_soon",
+        makerType: "third_party",
+        icon: "▤",
+        title: {
+          en: "Local Invoicing & Accounting · SMB Card",
+          zh: "本地开票与财务 · 企业认证卡",
+          hi: "लोकल इनवॉइसिंग और अकाउंटिंग · SMB कार्ड",
+          es: "Facturación y Contabilidad Local · Tarjeta Pyme",
+          fr: "Facturation & Comptabilité Locale · Carte PME",
+          pt: "Faturação e Contabilidade Local · Cartão PME",
+          de: "Lokale Rechnungen & Buchhaltung · KMU-Karte",
+          ca: "Facturació i Comptabilitat Local · Targeta Pime"
+        },
+        replaces: {
+          en: "Holded, QuickBooks, Xero & SaaS ERPs",
+          zh: "Holded、QuickBooks、Xero 等云端 ERP",
+          hi: "Holded, QuickBooks, Xero और SaaS ERP",
+          es: "Holded, QuickBooks, Xero y ERPs SaaS",
+          fr: "Holded, QuickBooks, Xero et ERP SaaS",
+          pt: "Holded, QuickBooks, Xero e ERP SaaS",
+          de: "Holded, QuickBooks, Xero & Cloud-ERPs",
+          ca: "Holded, QuickBooks, Xero i ERPs SaaS"
+        },
+        pitch: {
+          en: "Example of a third-party software maker selling invoicing, quotes, tax ledger, and SEPA billing pre-installed on a certified Bitxu card. Your revenue, margins, and client ledger stay inside your office — zero per-seat price hikes, zero cloud vendor lock-in.",
+          zh: "第三方软件商示范：将开票、报价、税务账簿与 SEPA 账单预装进认证 Bitxu 硬件卡。公司营收、利润和客户账本永远留在办公室内部，告别按人头涨价。",
+          hi: "थर्ड-पार्टी सॉफ़्टवेयर निर्माता का उदाहरण: प्रमाणित Bitxu कार्ड पर प्री-इंस्टॉल्ड इनवॉइसिंग, कोट्स और टैक्स लेज़र। आपकी कंपनी की आय और ग्राहक डेटा आपके ऑफिस के अंदर ही रहते हैं।",
+          es: "Ejemplo de fabricante de software de terceros vendiendo facturación, presupuestos, impuestos y remesas SEPA preintegrados en una tarjeta certificada Bitxu. Tu facturación y clientes se quedan en tu oficina — sin subidas por usuario ni lock-in.",
+          fr: "Exemple d'éditeur tiers vendant facturation, devis, comptabilité et prélèvements SEPA préintégrés sur carte certifiée Bitxu. Vos chiffres restent dans vos locaux sans hausses par siège.",
+          pt: "Exemplo de fabricante de software terceiro a vender faturação, orçamentos e contabilidade pré-integrados num cartão certificado Bitxu. Os seus dados financeiros ficam no escritório.",
+          de: "Beispiel eines Drittanbieters: Rechnungen, Angebote, Steuerbuch und SEPA fertig integriert auf zertifizierter Bitxu-Karte. Finanzdaten bleiben im Büro — ohne Abo-Preiserhöhungen pro Nutzer.",
+          ca: "Exemple de fabricant de software de tercers venent facturació, pressupostos, llibre d'impostos i remeses SEPA preintegrats en una targeta certificada Bitxu. La teva facturació i els teus clients es queden a l'oficina — sense pujades per usuari ni lock-in."
+        },
+        specs: {
+          en: "Certified SMB Blade · Mirrored SSD · Third-Party Module + Local Auto-Backup",
+          zh: "认证企业刀片 · 镜像 SSD · 第三方软件模块 + 本地自动备份",
+          hi: "प्रमाणित SMB ब्लेड · मिरर्ड SSD · थर्ड-पार्टी मॉड्यूल + लोकल ऑटो-बैकअप",
+          es: "Placa Pyme certificada · SSD en espejo · Módulo tercero + Backup local",
+          fr: "Carte PME certifiée · SSD en miroir · Module tiers + Backup local auto",
+          pt: "Placa PME certificada · SSD espelhado · Módulo terceiro + Backup local",
+          de: "Zertifizierte KMU-Karte · Gespiegelte SSD · Drittanbieter-Modul + Lokal-Backup",
+          ca: "Placa Pime certificada · SSD en mirall · Mòdul tercer + Backup local automàtic"
+        },
+        bridgeNote: {
+          en: "Marketplace split via Stripe Connect: hardware assembler + software maker + Bitxu.",
+          zh: "通过 Stripe Connect 自动分账：硬件组装商 + 软件制造商 + Bitxu。",
+          hi: "Stripe Connect के ज़रिए ऑटो स्प्लिट: हार्डवेयर + सॉफ़्टवेयर निर्माता + Bitxu।",
+          es: "Pago dividido vía Stripe Connect: ensamblador UE + fabricante software + Bitxu.",
+          fr: "Répartition automatique Stripe Connect : assembleur UE + éditeur + Bitxu.",
+          pt: "Divisão automática Stripe Connect: hardware UE + fabricante software + Bitxu.",
+          de: "Automatische Aufteilung via Stripe Connect: Hardware + Softwarehersteller + Bitxu.",
+          ca: "Repartiment automàtic via Stripe Connect: ensamblador UE + fabricant software + Bitxu."
+        }
+      },
+      {
+        id: "pime-payroll-hr-card",
+        category: "business",
+        status: "coming_soon",
+        makerType: "third_party",
+        icon: "◫",
+        title: {
+          en: "Local Payroll & HR · SMB Card",
+          zh: "本地薪酬与人事 · 企业认证卡",
+          hi: "लोकल पेरोल और HR · SMB कार्ड",
+          es: "Gestión de Nóminas y RRHH Local · Tarjeta Pyme",
+          fr: "Paie & RH Locales · Carte PME",
+          pt: "Folha de Pagamento e RH Local · Cartão PME",
+          de: "Lokale Lohnabrechnung & HR · KMU-Karte",
+          ca: "Gestió de Nòmines i RRHH Local · Targeta Pime"
+        },
+        replaces: {
+          en: "Factorial, Personio & cloud HR platforms",
+          zh: "Factorial、Personio 与云端 HR 平台",
+          hi: "Factorial, Personio और क्लाउड HR प्लेटफ़ॉर्म",
+          es: "Factorial, Personio y plataformas RRHH en la nube",
+          fr: "Factorial, Personio et plateformes RH cloud",
+          pt: "Factorial, Personio e plataformas RH na nuvem",
+          de: "Factorial, Personio & Cloud-HR-Plattformen",
+          ca: "Factorial, Personio i plataformes RRHH al núvol"
+        },
+        pitch: {
+          en: "Example of a third-party software maker packaging payroll, employment contracts, time tracking, and sensitive employee files onto an encrypted card inside your office server — true GDPR sovereignty with SSO/MFA and zero third-party cloud exposure.",
+          zh: "第三方软件商示范：将薪酬、劳动合同、考勤和敏感员工档案封装进加密硬件卡，直接插入办公室服务器——结合 SSO/MFA 与审计日志实现真正的隐私合规。",
+          hi: "थर्ड-पार्टी निर्माता का उदाहरण: पेरोल, कॉन्ट्रैक्ट, अटेंडेंस और संवेदनशील कर्मचारी रिकॉर्ड एन्क्रिप्टेड कार्ड पर आपके ऑफिस सर्वर के अंदर—SSO/MFA और ऑडिट लॉग के साथ।",
+          es: "Ejemplo de fabricante tercero empaquetando nóminas, contratos, fichajes y expedientes sensibles en una tarjeta cifrada que se conecta al servidor de tu oficina — soberanía RGPD real con SSO/MFA y cero exposición en nubes externas.",
+          fr: "Exemple d'éditeur tiers intégrant fiches de paie, contrats, pointage et dossiers RH sur carte chiffrée dans vos locaux — souveraineté RGPD réelle avec SSO/MFA.",
+          pt: "Exemplo de fabricante terceiro que integra salários, contratos, ponto e dados sensíveis de RH num cartão encriptado no seu servidor local — soberania RGPD real.",
+          de: "Beispiel eines Drittanbieters: Lohnabrechnungen, Verträge, Zeiterfassung und Personalakten verschlüsselt auf einer Karte im eigenen Büro — echte DSGVO-Souveränität mit SSO/MFA.",
+          ca: "Exemple de fabricant de tercers empaquetant nòmines, contractes, fitxatges i expedients sensibles del personal en una targeta xifrada dins del servidor de l'oficina — sobirania RGPD real amb SSO/MFA i zero exposició a núvols externs."
+        },
+        specs: {
+          en: "Certified Enterprise Blade · Encrypted Storage · Authentik SSO/MFA + Audit Log",
+          zh: "认证企业级刀片 · 加密存储 · Authentik SSO/MFA + 审计日志",
+          hi: "प्रमाणित एंटरप्राइज़ ब्लेड · एन्क्रिप्टेड स्टोरेज · Authentik SSO/MFA + ऑडिट लॉग",
+          es: "Placa Enterprise certificada · Almacenamiento cifrado · Authentik SSO/MFA + Auditoría",
+          fr: "Carte Entreprise certifiée · Stockage chiffré · Authentik SSO/MFA + Audit",
+          pt: "Placa Enterprise certificada · Armazenamento encriptado · Authentik SSO/MFA + Auditoria",
+          de: "Zertifizierte Enterprise-Karte · Verschlüsselt · Authentik SSO/MFA + Audit-Log",
+          ca: "Placa Enterprise certificada · Emmagatzematge xifrat · Authentik SSO/MFA + Auditoria"
+        },
+        bridgeNote: {
+          en: "Even if a vendor stops operating, your hardware & local records stay yours.",
+          zh: "即使供应商停运，你的硬件和本地记录仍完全属于你。",
+          hi: "भले ही विक्रेता बंद हो जाए, आपका हार्डवेयर और लोकल रिकॉर्ड आपका ही रहेगा।",
+          es: "Incluso si un proveedor desaparece, el hardware y tus registros siguen siendo tuyos.",
+          fr: "Même si un éditeur disparaît, le matériel et vos dossiers restent votre propriété.",
+          pt: "Mesmo que um fornecedor deixe de operar, o hardware e os registos continuam seus.",
+          de: "Selbst wenn ein Anbieter aufhört, bleiben Hardware und Daten vollständig bei dir.",
+          ca: "Encara que un fabricant tanqui, el maquinari i els expedients locals continuen sent teus."
+        }
+      },
+      {
+        id: "sovereign-ai-npu-card",
+        category: "ai",
+        status: "coming_soon",
+        makerType: "third_party",
+        icon: "✦",
+        title: {
+          en: "Local AI & Sovereign Agent · NPU/GPU Card",
+          zh: "本地 AI 与主权智能体 · NPU/GPU 加速卡",
+          hi: "लोकल AI और संप्रभु एजेंट · NPU/GPU कार्ड",
+          es: "IA Local y Agente Soberano · Tarjeta NPU/GPU",
+          fr: "IA Locale & Agent Souverain · Carte NPU/GPU",
+          pt: "IA Local e Agente Soberano · Cartão NPU/GPU",
+          de: "Lokale KI & Souveräner Agent · NPU/GPU-Karte",
+          ca: "IA Local i Agent Sobirà · Targeta NPU/GPU"
+        },
+        replaces: {
+          en: "ChatGPT Plus, Claude Pro & captive cloud AI",
+          zh: "ChatGPT Plus、Claude Pro 与封闭云 AI",
+          hi: "ChatGPT Plus, Claude Pro और क्लाउड AI",
+          es: "ChatGPT Plus, Claude Pro e IA cautiva en la nube",
+          fr: "ChatGPT Plus, Claude Pro et IA cloud captive",
+          pt: "ChatGPT Plus, Claude Pro e IA cativa na nuvem",
+          de: "ChatGPT Plus, Claude Pro & Cloud-KI-Abos",
+          ca: "ChatGPT Plus, Claude Pro i IA captiva al núvol"
+        },
+        pitch: {
+          en: "Specialized accelerator hardware bundled with local inference software: dedicated NPU/GPU compute pre-loaded with llm-local, voice transcription, and Bitxu's MCP agent so your documents, invoices, and private chats run 100% locally with zero token fees.",
+          zh: "专用算力硬件与本地推理软件一体化：内置 NPU/GPU 加速、llm-local、语音转写和 MCP 智能体，文档、账单和私密对话 100% 本地运行，零 Token 费。",
+          hi: "विशेष हार्डवेयर और लोकल इन्फ़रेंस सॉफ़्टवेयर एक साथ: llm-local, वॉइस ट्रांसक्रिप्शन और MCP एजेंट के साथ समर्पित NPU/GPU—100% लोकल और शून्य टोकन शुल्क।",
+          es: "Hardware acelerador especializado junto a software de inferencia local: NPU/GPU dedicada con llm-local, transcripción de voz y agente MCP para que tus documentos, facturas y chats corran 100% en local sin pagar tokens.",
+          fr: "Accélérateur dédié livré avec inférence locale : NPU/GPU préchargée avec llm-local, transcription vocale et agent MCP — vos documents restent à 100 % en local.",
+          pt: "Acelerador especializado com inferência local: NPU/GPU dedicada com llm-local, transcrição de voz e agente MCP — os seus dados correm 100% em local.",
+          de: "Spezialisierte Beschleuniger-Karte mit lokaler Inferenz: dedizierte NPU/GPU mit llm-local, Sprachtranskription und MCP-Agent — 100 % lokal ohne Token-Kosten.",
+          ca: "Maquinari accelerador especialitzat amb software d'inferència local: NPU/GPU dedicada amb llm-local, transcripció de veu i agent MCP perquè els teus documents, factures i converses corrin 100% en local i sense pagar tokens."
+        },
+        specs: {
+          en: "NPU/GPU Accelerator Blade · 16 GB RAM · 512 GB NVMe · llm-local + MCP",
+          zh: "NPU/GPU 加速刀片 · 16 GB 内存 · 512 GB NVMe · llm-local + MCP",
+          hi: "NPU/GPU एक्सेलरेटर ब्लेड · 16 GB RAM · 512 GB NVMe · llm-local + MCP",
+          es: "Placa aceleradora NPU/GPU · 16 GB RAM · 512 GB NVMe · llm-local + MCP",
+          fr: "Carte accélératrice NPU/GPU · 16 Go RAM · 512 Go NVMe · llm-local + MCP",
+          pt: "Placa aceleradora NPU/GPU · 16 GB RAM · 512 GB NVMe · llm-local + MCP",
+          de: "NPU/GPU-Beschleunigerkarte · 16 GB RAM · 512 GB NVMe · llm-local + MCP",
+          ca: "Placa acceleradora NPU/GPU · 16 GB RAM · 512 GB NVMe · llm-local + MCP"
+        },
+        bridgeNote: {
+          en: "Your context never leaves home. Swap or unplug external AI models anytime.",
+          zh: "你的上下文永不离家。随时切换或断开外部 AI 模型。",
+          hi: "आपका कॉन्टेक्स्ट कभी घर से बाहर नहीं जाता। बाहरी AI मॉडल कभी भी बदलें।",
+          es: "Tu contexto nunca sale de casa. Cambia o desconecta modelos externos cuando quieras.",
+          fr: "Votre contexte ne quitte jamais la maison. Débranchez les IA externes à tout moment.",
+          pt: "O seu contexto nunca sai de casa. Desligue modelos externos quando quiser.",
+          de: "Dein Kontext verlässt nie dein Haus. Externe KI-Modelle jederzeit abstecken.",
+          ca: "El teu context no surt mai de casa. Canvia o desconnecta models externs quan vulguis."
+        }
+      }
+    ]
   }
 };

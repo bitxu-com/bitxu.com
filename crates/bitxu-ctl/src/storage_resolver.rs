@@ -95,6 +95,13 @@ fn is_s3_target_kind(kind: BackupTargetKind) -> bool {
     )
 }
 
+/// External paid S3 targets (`BitxuManagedS3` / Hetzner Storage Box) are strictly
+/// backup-only: they are never mounted as primary live POSIX storage for applications,
+/// so an unpaid or canceled subscription never causes app downtime.
+pub fn is_external_backup_only_kind(kind: BackupTargetKind) -> bool {
+    matches!(kind, BackupTargetKind::BitxuManagedS3)
+}
+
 fn backup_target_score(t: &BackupTargetView) -> u32 {
     match t.kind {
         BackupTargetKind::RackS3 if t.disk_meta.is_some() => 500,
@@ -144,7 +151,7 @@ pub async fn discover_storage_providers(state: &ControllerAppState) -> Vec<Stora
     let mut saw_advanced_s3 = false;
 
     for t in &targets {
-        if t.kind != BackupTargetKind::RackS3 {
+        if is_external_backup_only_kind(t.kind) || t.kind != BackupTargetKind::RackS3 {
             continue;
         }
         saw_advanced_s3 = true;

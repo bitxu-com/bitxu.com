@@ -907,6 +907,38 @@ pub fn build_router(state: ControllerAppState) -> Router {
             "/api/backups/managed/checkout",
             post(handle_create_managed_checkout),
         )
+        .route(
+            "/api/backups/managed/subscription",
+            get(handle_get_managed_subscription),
+        )
+        .route(
+            "/api/backups/managed/portal",
+            post(handle_create_managed_portal),
+        )
+        .route(
+            "/api/backups/managed/invoices",
+            get(handle_list_managed_invoices),
+        )
+        .route(
+            "/api/backups/managed/invoices/{invoice_id}/pdf",
+            get(handle_download_managed_invoice_pdf),
+        )
+        .route(
+            "/api/backups/managed/change-plan",
+            post(handle_change_managed_plan),
+        )
+        .route(
+            "/api/backups/managed/cancel",
+            post(handle_cancel_managed_subscription),
+        )
+        .route(
+            "/api/backups/managed/storage-box",
+            get(handle_get_managed_storage_box),
+        )
+        .route(
+            "/api/backups/managed/snapshots",
+            get(handle_list_managed_snapshots).post(handle_create_managed_snapshot),
+        )
         .route("/api/mesh/status", get(handle_mesh_status))
         .route(
             "/api/mesh/clusters",
@@ -1668,6 +1700,178 @@ async fn handle_create_managed_checkout(
     match state
         .backups
         .create_managed_checkout(&body.target_id, &body.plan_id, &state.http_client)
+        .await
+    {
+        Ok(v) => (StatusCode::CREATED, Json(v)).into_response(),
+        Err(e) => backup_engine_err_response(e),
+    }
+}
+
+#[derive(Debug, Deserialize)]
+struct ManagedTargetQuery {
+    target_id: String,
+}
+
+async fn handle_get_managed_subscription(
+    State(state): State<ControllerAppState>,
+    Query(q): Query<ManagedTargetQuery>,
+) -> Response {
+    match state
+        .backups
+        .fetch_managed_subscription(&q.target_id, &state.http_client)
+        .await
+    {
+        Ok(v) => (StatusCode::OK, Json(v)).into_response(),
+        Err(e) => backup_engine_err_response(e),
+    }
+}
+
+#[derive(Debug, Deserialize)]
+struct ManagedPortalBody {
+    target_id: String,
+    #[serde(default)]
+    return_url: Option<String>,
+}
+
+async fn handle_create_managed_portal(
+    State(state): State<ControllerAppState>,
+    Json(body): Json<ManagedPortalBody>,
+) -> Response {
+    match state
+        .backups
+        .create_managed_portal(
+            &body.target_id,
+            body.return_url.as_deref(),
+            &state.http_client,
+        )
+        .await
+    {
+        Ok(v) => (StatusCode::CREATED, Json(v)).into_response(),
+        Err(e) => backup_engine_err_response(e),
+    }
+}
+
+async fn handle_list_managed_invoices(
+    State(state): State<ControllerAppState>,
+    Query(q): Query<ManagedTargetQuery>,
+) -> Response {
+    match state
+        .backups
+        .list_managed_invoices(&q.target_id, &state.http_client)
+        .await
+    {
+        Ok(v) => (StatusCode::OK, Json(v)).into_response(),
+        Err(e) => backup_engine_err_response(e),
+    }
+}
+
+async fn handle_download_managed_invoice_pdf(
+    State(state): State<ControllerAppState>,
+    Path(invoice_id): Path<String>,
+    Query(q): Query<ManagedTargetQuery>,
+) -> Response {
+    match state
+        .backups
+        .download_managed_invoice_pdf(&q.target_id, &invoice_id, &state.http_client)
+        .await
+    {
+        Ok((bytes, filename)) => (
+            StatusCode::OK,
+            [
+                (header::CONTENT_TYPE, "application/pdf".to_string()),
+                (
+                    header::CONTENT_DISPOSITION,
+                    format!("attachment; filename=\"{filename}\""),
+                ),
+            ],
+            bytes,
+        )
+            .into_response(),
+        Err(e) => backup_engine_err_response(e),
+    }
+}
+
+async fn handle_change_managed_plan(
+    State(state): State<ControllerAppState>,
+    Json(body): Json<ManagedCheckoutBody>,
+) -> Response {
+    match state
+        .backups
+        .change_managed_plan(&body.target_id, &body.plan_id, &state.http_client)
+        .await
+    {
+        Ok(v) => (StatusCode::OK, Json(v)).into_response(),
+        Err(e) => backup_engine_err_response(e),
+    }
+}
+
+#[derive(Debug, Deserialize)]
+struct ManagedCancelBody {
+    target_id: String,
+    #[serde(default)]
+    immediate: bool,
+}
+
+async fn handle_cancel_managed_subscription(
+    State(state): State<ControllerAppState>,
+    Json(body): Json<ManagedCancelBody>,
+) -> Response {
+    match state
+        .backups
+        .cancel_managed_subscription(&body.target_id, body.immediate, &state.http_client)
+        .await
+    {
+        Ok(v) => (StatusCode::OK, Json(v)).into_response(),
+        Err(e) => backup_engine_err_response(e),
+    }
+}
+
+async fn handle_get_managed_storage_box(
+    State(state): State<ControllerAppState>,
+    Query(q): Query<ManagedTargetQuery>,
+) -> Response {
+    match state
+        .backups
+        .fetch_managed_storage_box_status(&q.target_id, &state.http_client)
+        .await
+    {
+        Ok(v) => (StatusCode::OK, Json(v)).into_response(),
+        Err(e) => backup_engine_err_response(e),
+    }
+}
+
+async fn handle_list_managed_snapshots(
+    State(state): State<ControllerAppState>,
+    Query(q): Query<ManagedTargetQuery>,
+) -> Response {
+    match state
+        .backups
+        .list_managed_snapshots(&q.target_id, &state.http_client)
+        .await
+    {
+        Ok(v) => (StatusCode::OK, Json(v)).into_response(),
+        Err(e) => backup_engine_err_response(e),
+    }
+}
+
+#[derive(Debug, Deserialize)]
+struct ManagedSnapshotBody {
+    target_id: String,
+    #[serde(default)]
+    description: Option<String>,
+}
+
+async fn handle_create_managed_snapshot(
+    State(state): State<ControllerAppState>,
+    Json(body): Json<ManagedSnapshotBody>,
+) -> Response {
+    match state
+        .backups
+        .create_managed_snapshot(
+            &body.target_id,
+            body.description.as_deref(),
+            &state.http_client,
+        )
         .await
     {
         Ok(v) => (StatusCode::CREATED, Json(v)).into_response(),

@@ -1008,31 +1008,10 @@ impl BackupManager {
         plan_id: &str,
         http: &reqwest::Client,
     ) -> Result<Value, BackupEngineError> {
-        let target = {
-            let g = self.cfg.read().await;
-            g.targets
-                .get(target_id)
-                .cloned()
-                .ok_or_else(|| BackupEngineError::NotFound(format!("Destí '{target_id}' no trobat")))?
-        };
-        if target.kind != BackupTargetKind::BitxuManagedS3 {
-            return Err(BackupEngineError::Validation(
-                "Només els destins Bitxu Managed S3 tenen checkout Stripe".into(),
-            ));
-        }
-        let ep = target
-            .endpoint
-            .as_deref()
-            .ok_or_else(|| BackupEngineError::Validation("Falta endpoint".into()))?;
-        let tok = target
-            .instance_token
-            .as_deref()
-            .or(target.secret_key.as_deref())
-            .ok_or_else(|| BackupEngineError::Validation("Falta instance_token".into()))?;
-
+        let (ep, tok) = self.managed_target_creds(target_id).await?;
         let resp = http
             .post(format!("{ep}/api/billing/checkout"))
-            .bearer_auth(tok)
+            .bearer_auth(&tok)
             .json(&json!({ "plan_id": plan_id }))
             .send()
             .await
@@ -1044,6 +1023,263 @@ impl BackupManager {
             .map_err(|e| BackupEngineError::Transport(e.to_string()))?;
         if !st.is_success() {
             return Err(BackupEngineError::Transport(format!("Checkout ({st}): {val}")));
+        }
+        Ok(val)
+    }
+
+    async fn managed_target_creds(
+        &self,
+        target_id: &str,
+    ) -> Result<(String, String), BackupEngineError> {
+        let target = {
+            let g = self.cfg.read().await;
+            g.targets
+                .get(target_id)
+                .cloned()
+                .ok_or_else(|| BackupEngineError::NotFound(format!("Destí '{target_id}' no trobat")))?
+        };
+        if target.kind != BackupTargetKind::BitxuManagedS3 {
+            return Err(BackupEngineError::Validation(
+                "Només els destins Bitxu Managed S3 tenen gestió Stripe i Storage Box".into(),
+            ));
+        }
+        let ep = target
+            .endpoint
+            .as_deref()
+            .ok_or_else(|| BackupEngineError::Validation("Falta endpoint".into()))?
+            .trim_end_matches('/')
+            .to_string();
+        let tok = target
+            .instance_token
+            .as_deref()
+            .or(target.secret_key.as_deref())
+            .ok_or_else(|| BackupEngineError::Validation("Falta instance_token".into()))?
+            .to_string();
+        Ok((ep, tok))
+    }
+
+    pub async fn fetch_managed_subscription(
+        &self,
+        target_id: &str,
+        http: &reqwest::Client,
+    ) -> Result<Value, BackupEngineError> {
+        let (ep, tok) = self.managed_target_creds(target_id).await?;
+        let resp = http
+            .get(format!("{ep}/api/billing/subscription"))
+            .bearer_auth(&tok)
+            .send()
+            .await
+            .map_err(|e| BackupEngineError::Transport(e.to_string()))?;
+        let st = resp.status();
+        let val: Value = resp
+            .json()
+            .await
+            .map_err(|e| BackupEngineError::Transport(e.to_string()))?;
+        if !st.is_success() {
+            return Err(BackupEngineError::Transport(format!("Subscripció ({st}): {val}")));
+        }
+        Ok(val)
+    }
+
+    pub async fn create_managed_portal(
+        &self,
+        target_id: &str,
+        return_url: Option<&str>,
+        http: &reqwest::Client,
+    ) -> Result<Value, BackupEngineError> {
+        let (ep, tok) = self.managed_target_creds(target_id).await?;
+        let body = match return_url {
+            Some(u) if !u.trim().is_empty() => json!({ "return_url": u.trim() }),
+            _ => json!({}),
+        };
+        let resp = http
+            .post(format!("{ep}/api/billing/portal"))
+            .bearer_auth(&tok)
+            .json(&body)
+            .send()
+            .await
+            .map_err(|e| BackupEngineError::Transport(e.to_string()))?;
+        let st = resp.status();
+        let val: Value = resp
+            .json()
+            .await
+            .map_err(|e| BackupEngineError::Transport(e.to_string()))?;
+        if !st.is_success() {
+            return Err(BackupEngineError::Transport(format!("Portal Stripe ({st}): {val}")));
+        }
+        Ok(val)
+    }
+
+    pub async fn list_managed_invoices(
+        &self,
+        target_id: &str,
+        http: &reqwest::Client,
+    ) -> Result<Value, BackupEngineError> {
+        let (ep, tok) = self.managed_target_creds(target_id).await?;
+        let resp = http
+            .get(format!("{ep}/api/billing/invoices"))
+            .bearer_auth(&tok)
+            .send()
+            .await
+            .map_err(|e| BackupEngineError::Transport(e.to_string()))?;
+        let st = resp.status();
+        let val: Value = resp
+            .json()
+            .await
+            .map_err(|e| BackupEngineError::Transport(e.to_string()))?;
+        if !st.is_success() {
+            return Err(BackupEngineError::Transport(format!("Factures ({st}): {val}")));
+        }
+        Ok(val)
+    }
+
+    pub async fn download_managed_invoice_pdf(
+        &self,
+        target_id: &str,
+        invoice_id: &str,
+        http: &reqwest::Client,
+    ) -> Result<(Vec<u8>, String), BackupEngineError> {
+        if invoice_id.trim().is_empty() || invoice_id.contains('/') || invoice_id.contains("..") {
+            return Err(BackupEngineError::Validation("invoice_id invàlid".into()));
+        }
+        let (ep, tok) = self.managed_target_creds(target_id).await?;
+        let resp = http
+            .get(format!("{ep}/api/billing/invoices/{invoice_id}/pdf"))
+            .bearer_auth(&tok)
+            .send()
+            .await
+            .map_err(|e| BackupEngineError::Transport(e.to_string()))?;
+        let st = resp.status();
+        if !st.is_success() {
+            let txt = resp.text().await.unwrap_or_default();
+            return Err(BackupEngineError::Transport(format!("PDF factura ({st}): {txt}")));
+        }
+        let filename = format!("bitxu-invoice-{invoice_id}.pdf");
+        let bytes = resp
+            .bytes()
+            .await
+            .map_err(|e| BackupEngineError::Transport(e.to_string()))?
+            .to_vec();
+        Ok((bytes, filename))
+    }
+
+    pub async fn change_managed_plan(
+        &self,
+        target_id: &str,
+        plan_id: &str,
+        http: &reqwest::Client,
+    ) -> Result<Value, BackupEngineError> {
+        let (ep, tok) = self.managed_target_creds(target_id).await?;
+        let resp = http
+            .post(format!("{ep}/api/billing/subscription/change-plan"))
+            .bearer_auth(&tok)
+            .json(&json!({ "plan_id": plan_id }))
+            .send()
+            .await
+            .map_err(|e| BackupEngineError::Transport(e.to_string()))?;
+        let st = resp.status();
+        let val: Value = resp
+            .json()
+            .await
+            .map_err(|e| BackupEngineError::Transport(e.to_string()))?;
+        if !st.is_success() {
+            return Err(BackupEngineError::Transport(format!("Canvi de pla ({st}): {val}")));
+        }
+        Ok(val)
+    }
+
+    pub async fn cancel_managed_subscription(
+        &self,
+        target_id: &str,
+        immediate: bool,
+        http: &reqwest::Client,
+    ) -> Result<Value, BackupEngineError> {
+        let (ep, tok) = self.managed_target_creds(target_id).await?;
+        let resp = http
+            .post(format!("{ep}/api/billing/subscription/cancel"))
+            .bearer_auth(&tok)
+            .json(&json!({ "immediate": immediate }))
+            .send()
+            .await
+            .map_err(|e| BackupEngineError::Transport(e.to_string()))?;
+        let st = resp.status();
+        let val: Value = resp
+            .json()
+            .await
+            .map_err(|e| BackupEngineError::Transport(e.to_string()))?;
+        if !st.is_success() {
+            return Err(BackupEngineError::Transport(format!("Cancel·lació ({st}): {val}")));
+        }
+        Ok(val)
+    }
+
+    pub async fn fetch_managed_storage_box_status(
+        &self,
+        target_id: &str,
+        http: &reqwest::Client,
+    ) -> Result<Value, BackupEngineError> {
+        let (ep, tok) = self.managed_target_creds(target_id).await?;
+        let resp = http
+            .get(format!("{ep}/api/storage-box/status"))
+            .bearer_auth(&tok)
+            .send()
+            .await
+            .map_err(|e| BackupEngineError::Transport(e.to_string()))?;
+        let st = resp.status();
+        let val: Value = resp
+            .json()
+            .await
+            .map_err(|e| BackupEngineError::Transport(e.to_string()))?;
+        if !st.is_success() {
+            return Err(BackupEngineError::Transport(format!("Storage Box ({st}): {val}")));
+        }
+        Ok(val)
+    }
+
+    pub async fn list_managed_snapshots(
+        &self,
+        target_id: &str,
+        http: &reqwest::Client,
+    ) -> Result<Value, BackupEngineError> {
+        let (ep, tok) = self.managed_target_creds(target_id).await?;
+        let resp = http
+            .get(format!("{ep}/api/storage-box/snapshots"))
+            .bearer_auth(&tok)
+            .send()
+            .await
+            .map_err(|e| BackupEngineError::Transport(e.to_string()))?;
+        let st = resp.status();
+        let val: Value = resp
+            .json()
+            .await
+            .map_err(|e| BackupEngineError::Transport(e.to_string()))?;
+        if !st.is_success() {
+            return Err(BackupEngineError::Transport(format!("Snapshots ({st}): {val}")));
+        }
+        Ok(val)
+    }
+
+    pub async fn create_managed_snapshot(
+        &self,
+        target_id: &str,
+        description: Option<&str>,
+        http: &reqwest::Client,
+    ) -> Result<Value, BackupEngineError> {
+        let (ep, tok) = self.managed_target_creds(target_id).await?;
+        let resp = http
+            .post(format!("{ep}/api/storage-box/snapshots"))
+            .bearer_auth(&tok)
+            .json(&json!({ "description": description }))
+            .send()
+            .await
+            .map_err(|e| BackupEngineError::Transport(e.to_string()))?;
+        let st = resp.status();
+        let val: Value = resp
+            .json()
+            .await
+            .map_err(|e| BackupEngineError::Transport(e.to_string()))?;
+        if !st.is_success() {
+            return Err(BackupEngineError::Transport(format!("Crear snapshot ({st}): {val}")));
         }
         Ok(val)
     }
@@ -1908,7 +2144,9 @@ fn map_s3_error(status: reqwest::StatusCode, raw_body: &str) -> BackupEngineErro
         };
     }
     if status == reqwest::StatusCode::PAYMENT_REQUIRED || err_code == "subscription_inactive" {
-        return BackupEngineError::PaymentRequired(msg);
+        return BackupEngineError::PaymentRequired(format!(
+            "Els teus sistemes locals segueixen 100% operatius; només s'han aturat les còpies de seguretat externes a Bitxu S3 per impagament. ({msg})"
+        ));
     }
     BackupEngineError::Transport(msg)
 }
