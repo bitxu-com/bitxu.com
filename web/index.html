@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>bitXu.com — Own Your Context. Own Your Data. Own Your Value.</title>
-  <link rel="stylesheet" href="./styles.css?v=20261228c" />
+  <link rel="stylesheet" href="./styles.css?v=20261228e" />
 </head>
 <body>
   <header class="topbar">
@@ -234,6 +234,11 @@
             <div class="ob-subpanel" id="ob-cloud-selector" hidden>
               <div class="ob-plan-label" id="t-ob-plan-select-lbl" style="font-size:13px;font-weight:700;color:var(--ink);"></div>
               <div class="ob-plan-pills" id="ob-plan-pills"></div>
+              <div class="ob-plan-label" id="t-ob-location-lbl" style="font-size:12.5px;font-weight:700;color:var(--ink);margin-top:12px;"></div>
+              <div class="ob-loc-pills" id="ob-loc-pills">
+                <button type="button" class="plan-pill active" data-loc="fsn1">fsn1 · Falkenstein (DE)</button>
+                <button type="button" class="plan-pill" data-loc="hel1">hel1 · Helsinki (FI)</button>
+              </div>
               <div class="calc-meta" id="t-ob-s3-eu-note"></div>
             </div>
 
@@ -318,10 +323,25 @@
 
             <div class="ob-next-bar">
               <button type="button" class="btn btn-primary" id="btn-ob-upgrade"></button>
+              <button type="button" class="btn btn-secondary" id="btn-ob-portal"></button>
               <a class="btn btn-secondary" id="ob-done-download" target="_blank" rel="noopener noreferrer"></a>
               <button type="button" class="btn btn-secondary" id="btn-ob-restart"></button>
             </div>
             <div class="calc-meta" id="ob-upgrade-feedback" style="margin-top:8px;"></div>
+
+            <div class="ob-billing-panel" id="ob-billing-panel">
+              <div class="ob-billing-head">
+                <div>
+                  <h4 style="margin:0 0 2px;" id="t-ob-billing-title"></h4>
+                  <div class="calc-meta" id="t-ob-billing-role-note"></div>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-ob-refresh-billing"></button>
+              </div>
+              <div class="ob-grace-banner" id="ob-grace-banner" hidden></div>
+              <div class="ob-billing-meta" id="ob-billing-meta"></div>
+              <h5 style="margin:12px 0 8px;font-size:13px;" id="t-ob-invoices-title"></h5>
+              <div id="ob-invoices-list" class="ob-invoices-list"></div>
+            </div>
 
             <div class="ob-checklist">
               <h4 style="margin:0 0 10px;" id="t-ob-check-title"></h4>
@@ -495,8 +515,8 @@
     <div class="container" id="t-footer">bitXu.com — Create your context. Control your data. Own your value.</div>
   </footer>
 
-  <script src="./catalog-data.js?v=20261228c"></script>
-  <script src="./sovereignty-fx.js?v=20261228c"></script>
-  <script src="./app.js?v=20261228c"></script>
+  <script src="./catalog-data.js?v=20261228e"></script>
+  <script src="./sovereignty-fx.js?v=20261228e"></script>
+  <script src="./app.js?v=20261228e"></script>
 </body>
 </html>

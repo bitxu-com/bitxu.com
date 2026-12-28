@@ -36,9 +36,12 @@
       fxCoreTitle: "YOUR CONTEXT",
       fxLivingRoom: "Living Room",
       fxOrbitTags: ["Docs", "Data", "Memory", "Vault"],
+      fxPersonTitle: "YOU",
+      fxPersonSubCaptive: "5 separate contexts",
+      fxSiloPrefix: "Context",
       fxStatusSov: "100% Owned · {n} tool(s) attached",
       fxStatusSovZero: "100% Owned · Air-gapped",
-      fxStatusCap: "0% Owned · Siphoned to silos",
+      fxStatusCap: "5 separate contexts about you",
       manEyebrow: "The platform they don't want you to have",
       manTitle: "Reclaim ownership from the techno-oligarchs.",
       manLead: "Today, Zuckerberg, Page, Musk, Altman, and Amodei offer convenient tools with a hidden price: they capture your context, train on your life, monetize your data, and control your value. bitXu flips the relationship. Your context lives in your Sovereign Core — their platforms become disposable, interchangeable utilities.",
@@ -94,16 +97,16 @@
       obPathFreeH: "Free Tier · Context",
       obPathFreePrice: "€0/mo",
       obPathFreeP: "2 GB always-on and 10 GB/mo egress included. Ideal to try Bitxu or act as a free bridge when you install a Bitxu in your living room.",
-      obPathCloudChip: "EU Hetzner · Unlimited traffic",
-      obPathCloudH: "Dedicated bitXu Cloud box",
-      obPathCloudPrice: "From €7.90/mo (1 TB)",
-      obPathCloudP: "1 TB, 5 TB, 10 TB or 20 TB dedicated in Hetzner EU (linear scaling above 20 TB). Pay first via Stripe, then auto-provisioned.",
+      obPathCloudChip: "Hetzner Storage Box · Backup only",
+      obPathCloudH: "External Backup S3 (5 / 10 / 20 TB)",
+      obPathCloudPrice: "From €24/mo (5 TB)",
+      obPathCloudP: "1:1 Hetzner Storage Box (BX21/BX31/BX41) with S3 layer. External backups only: live apps stay online even if canceled. Pre-billed day 25 (5-day grace).",
       obPathSelfChip: "€0 license",
       obPathSelfH: "Self-Hosted (Home / VPS)",
       obPathSelfPrice: "€0 / your disk",
       obPathSelfP: "Download Bitxu to install a Bitxu in your living room or on your own VPS. Unlimited local storage, federable with the free tier.",
-      obPlanSelectLbl: "Pick your dedicated EU Hetzner capacity (auto-provisioned via API after Stripe payment):",
-      obS3EuNote: "100% European (Hetzner fsn1/hel1), unlimited traffic included, unlimited users, zero-risk pay-first provisioning.",
+      obPlanSelectLbl: "Pick your Hetzner Storage Box backup capacity (5 / 10 / 20 TB, auto-provisioned via API after Stripe payment):",
+      obS3EuNote: "Backup-only S3 · fsn1 (DE) or hel1 (FI) · Unlimited traffic (fair use) · 100 sub-accounts · RAID + checksums (single EU host) · Pre-billed day 25 with 5-day grace.",
       obSelfhostH: "Sovereign deploy in 1 command",
       obSelfhostP: "Run the exact same control plane when you install a Bitxu in your living room or on a custom VPS. Pair it anytime with your free 2 GB context bridge.",
       obGithubBtn: "Download source on GitHub (bitxu-com)",
@@ -128,8 +131,23 @@
       obZkCopy: "Copy key",
       obZkCopied: "Key copied ✓",
       obZkDownload: "Download .txt",
-      obUpgradeBtn: "Order / Upgrade box (Stripe)",
-      obUpgradeFreeNote: "You are on the Free Tier (2 GB). Order a dedicated Hetzner box anytime: 1 TB (€7.90), 5 TB (€24), 10 TB (€45), or 20 TB (€89).",
+      obUpgradeBtn: "Subscribe / Upgrade backup (Stripe)",
+      obUpgradeFreeNote: "You are on the Free Trial (2 GB local). Add external S3 backup storage anytime: 5 TB (€24), 10 TB (€45), or 20 TB (€89) — Hetzner Storage Box 1:1.",
+      obCheckoutCanceled: "Stripe Checkout canceled. No Hetzner Storage Box was ordered (zero risk).",
+      obCheckoutSuccess: "Stripe payment confirmed! Provisioning your Hetzner Storage Box backup target…",
+      obPortalReturned: "Returned from Stripe Portal. Subscription status refreshed.",
+      obPortalSandbox: "Stripe Portal ready (preview mode): manage cards, tax IDs, and cancellation once live Stripe is linked.",
+      obGraceAlertFmt: "Payment pending — 5-day grace period until {deadline}. Update your card in Stripe Portal. Your live Bitxu apps remain 100% online.",
+      obNextChargeLbl: "Next charge (day 25):",
+      obNoInvoices: "No invoices yet. Invoices appear automatically after Stripe payment.",
+      obViewStripeBtn: "View / Pay on Stripe",
+      obDownloadPdfBtn: "Download PDF",
+      obInvoicesTitle: "Invoices (PDF download)",
+      obRefreshBillingBtn: "Refresh status & invoices",
+      obBillingRoleNote: "Backup-only S3 (zero downtime for live apps if unpaid/canceled). Pre-billed on day 25; 5-day grace before automatic Hetzner deletion.",
+      obBillingTitle: "Subscription, Day-25 Pre-Billing & Invoices",
+      obPortalBtn: "Manage card & plan (Stripe Portal)",
+      obLocationLbl: "EU Datacenter location (Hetzner):",
       obUpgradePending: "Creating Stripe Checkout session…",
       obUpgradeSandbox: "Checkout session ready (preview mode): {plan} ({price}/mo). Box provisions automatically after payment.",
       obDoneDownloadBtn: "Download & install on my server",
@@ -139,20 +157,20 @@
       obCheck2: "Upload your first document or note to your Sovereign Context Space.",
       obCheck3: "Connect your Sovereign Agent via MCP or federate a Bitxu in your living room.",
       pricingEyebrow: "Transparent, linear EU pricing",
-      pricingTitle: "Direct Hetzner box pricing — lower cost per TB as you grow",
-      pricingLead: "Free 2 GB so you can try it with zero catch. When you want effortless S3/EU backups, rent a dedicated Hetzner box (unlimited traffic, zero per-seat fees, linear €4.45/TB above 20 TB) — or self-install on your own server or local Bitxu anytime.",
+      pricingTitle: "1:1 Hetzner Storage Box backup pricing — 5 / 10 / 20 TB only",
+      pricingLead: "Try Bitxu free (2 GB). Pay strictly for external S3 backup storage when you need it — no bundles, no seat fees. Exact Hetzner BX21/BX31/BX41 resale with day-25 pre-billing and 5-day grace zero-risk cancellation.",
       pricingCta: "Select plan",
       pricingFreeCta: "Start free",
       pricingCustomCta: "Plan custom cluster",
       pricingPerMo: "/mo",
       pricingSelfhostNote: "Prefer zero monthly fees? Download Bitxu (ELv2, source-available) and install a Bitxu in your living room or on your own VPS: €0 license, federable with your free 2 GB tier.",
-      calcTitle: "Honest bitXu Cloud Calculator: Compute + Dedicated Storage",
-      calcSubtitle: "Includes a shared EU context host for 1–5 users (€0) or a dedicated €20/mo team node for 6+ users, plus linear Hetzner boxes with zero per-seat fees.",
+      calcTitle: "Pay only for backup storage — 5 / 10 / 20 TB S3",
+      calcSubtitle: "No bundles or extra seat nodes. Compares per-user Big Tech suites against 1:1 Hetzner Storage Box backup capacity (5, 10, 20 TB or stacked 20 TB boxes).",
       calcLabel: "Estimated users",
       calcGbLabel: "Estimated consumption per user",
       calcBtTitle: "Big Tech Cloud",
       calcBtNote: "Fixed €20/user/mo (office, email, drive & passwords; billed per seat).",
-      calcBxTitle: "bitXu Cloud (compute + space)",
+      calcBxTitle: "bitXu Backup S3 (Hetzner Storage Box)",
       calcSaveTitle: "Estimated Savings with bitXu Cloud",
       calcPerUserSuffix: "/user/mo (est.)",
       calcBtPerUserSuffix: "/user/mo",
@@ -162,12 +180,12 @@
       calcGbNeededLbl: "Total estimated consumption",
       calcGbAvailLbl: "Dedicated storage provisioned",
       calcGbFreeLbl: "Free space remaining",
-      calcSharedComputeLbl: "Shared EU context host (€0)",
-      calcTeamNodeLbl: "Team node (€20/mo)",
+      calcSharedComputeLbl: "Backup-only S3 (0 € extra compute/seat fee)",
+      calcTeamNodeLbl: "Backup-only S3 (0 € extra compute/seat fee)",
       calcUsablePerUserLbl: "usable per user",
       calcUsedLbl: "used",
       calcBoxSuffix: "box(es)",
-      calcDisclaimer: "Honest scope — bitXu Cloud only: for 6+ users the calculator adds a €20/mo dedicated team node on top of the Hetzner Storage Box(es) so comparisons against Google Workspace / M365 are realistic. Local hardware is NOT included: if you install a Bitxu in your living room, software is free (ELv2).",
+      calcDisclaimer: "Honest scope — external S3 backup capacity only (no bundles, no per-seat fees). Uses exact Hetzner Storage Box BX21 (5 TB €24), BX31 (10 TB €45), BX41 (20 TB €89) — stacked linearly above 20 TB. Self-hosted Bitxu software stays free (ELv2).",
       packsTitle: "3 Sovereignty Packs in one click",
       packsLead: "Every Pack checks aggregate CPU, RAM, storage, and profile constraints before installation.",
       topoTitle: "One control plane. Three independent topologies.",
@@ -186,7 +204,7 @@
         ["Data ownership", "Rented and subject to price hikes", "100% yours on your hardware, VPS, or encrypted EU box"],
         ["Privacy", "Continuous scanning for profiling and ads", "Zero trackers. Internal DNS + TLS + Zero-Knowledge encryption"],
         ["Artificial Intelligence", "Captive memory; chats train vendor models", "0-retention providers + your own MCP memory"],
-        ["Scalability", "Increasing per-seat monthly subscriptions", "Free 2 GB tier + linear €4.45–€7.90/TB Hetzner boxes"],
+        ["Scalability", "Increasing per-seat monthly subscriptions", "Free 2 GB trial + 1:1 Hetzner 5/10/20 TB backup boxes (€4.45–€4.80/TB)"],
         ["Outage resilience", "Dead when the cloud or fiber goes down", "Local-first Bitxu + federated Anywhere (*.is.bitxu.com)"]
       ],
       techTitle: "Under the hood (open architecture)",
@@ -225,9 +243,12 @@
       fxCoreTitle: "你的上下文",
       fxLivingRoom: "客厅节点",
       fxOrbitTags: ["文档", "数据", "记忆", "密码"],
+      fxPersonTitle: "你",
+      fxPersonSubCaptive: "5 个割裂的上下文",
+      fxSiloPrefix: "上下文",
       fxStatusSov: "100% 归你 · 已接入 {n} 个工具",
       fxStatusSovZero: "100% 归你 · 完全离线隔离",
-      fxStatusCap: "0% 归你 · 正在被巨头虹吸",
+      fxStatusCap: "5 个关于你的割裂上下文",
       manEyebrow: "他们最不希望你拥有的平台",
       manTitle: "从科技寡头手中夺回所有权。",
       manLead: "今天，扎克伯格（Zuckerberg）、佩奇（Page）、马斯克（Musk）、奥特曼（Altman）和阿莫代伊（Amodei）用便利的工具换取隐蔽代价：占领你的上下文、出售你的数据、用你的人生训练模型并控制你的价值。bitXu 彻底反转这种关系：上下文只属于你的主权核心，他们的平台只是可随时替换的工具。",
@@ -283,16 +304,16 @@
       obPathFreeH: "免费版 · 上下文",
       obPathFreePrice: "€0/月",
       obPathFreeP: "2 GB 永久在线 + 10 GB/月流量。适合体验或作为客厅 Bitxu 的免费桥接。",
-      obPathCloudChip: "Hetzner 欧盟 · 无限流量",
-      obPathCloudH: "bitXu Cloud 独享箱",
-      obPathCloudPrice: "€7.90/月起 (1 TB)",
-      obPathCloudP: "1/5/10/20 TB 独享欧盟空间（超过 20 TB 线性叠加）。Stripe 先付后开，自动交付。",
+      obPathCloudChip: "Hetzner Storage Box · 仅限备份",
+      obPathCloudH: "外部备份 S3 (5 / 10 / 20 TB)",
+      obPathCloudPrice: "€24/月起 (5 TB)",
+      obPathCloudP: "1:1 转售 Hetzner BX21/BX31/BX41 并叠加 S3 层。仅作外部备份：即使停用，本地应用仍在线。每月 25 日预扣费（5 天宽限）。",
       obPathSelfChip: "€0 许可费",
       obPathSelfH: "自托管 (客厅 / VPS)",
       obPathSelfPrice: "€0 / 自有磁盘",
       obPathSelfP: "下载 Bitxu 安装在客厅或自有 VPS 上。本地容量不受限，可与免费层联邦同步。",
-      obPlanSelectLbl: "选择 Hetzner 欧盟独享容量（Stripe 付款后 API 自动开通）：",
-      obS3EuNote: "100% 欧盟机房（Hetzner fsn1/hel1），无限流量，不限用户数，先付后开零风险。",
+      obPlanSelectLbl: "选择 Hetzner Storage Box 备份容量（5 / 10 / 20 TB，Stripe 付款后自动开通）：",
+      obS3EuNote: "仅限备份 S3 · fsn1 (DE) 或 hel1 (FI) · 无限流量 · 100 子账号 · RAID+校验和（单欧盟主机）· 25 日预扣费 + 5 天宽限。",
       obSelfhostH: "一条命令完成主权部署",
       obSelfhostP: "在客厅安装 Bitxu 或在 VPS 上运行完全相同的控制平面，随时与 2 GB 免费层联邦互联。",
       obGithubBtn: "前往 GitHub 下载源码 (bitxu-com)",
@@ -317,8 +338,23 @@
       obZkCopy: "复制密钥",
       obZkCopied: "已复制 ✓",
       obZkDownload: "下载 .txt",
-      obUpgradeBtn: "订购 / 升级存储箱 (Stripe)",
-      obUpgradeFreeNote: "当前为免费层 (2 GB)。随时可订购 Hetzner 独享箱：1 TB (€7.90)、5 TB (€24)、10 TB (€45) 或 20 TB (€89)。",
+      obUpgradeBtn: "订阅 / 升级备份 (Stripe)",
+      obUpgradeFreeNote: "当前为免费试用 (2 GB 本地)。随时可订购 Hetzner 备份箱：5 TB (€24)、10 TB (€45) 或 20 TB (€89)。",
+      obCheckoutCanceled: "已取消 Stripe 结账，未向 Hetzner 下单（零风险）。",
+      obCheckoutSuccess: "Stripe 付款已确认！正在自动开通 Hetzner Storage Box 备份空间…",
+      obPortalReturned: "已从 Stripe Portal 返回，状态已刷新。",
+      obPortalSandbox: "Stripe Portal 已准备（预览模式）：接入正式 Stripe 后可自助管理银行卡、税号与取消。",
+      obGraceAlertFmt: "付款待处理 — 5 天宽限期至 {deadline}。请在 Stripe Portal 更新支付方式。你的本地 Bitxu 应用仍 100% 在线。",
+      obNextChargeLbl: "下次扣费（25日）：",
+      obNoInvoices: "暂无发票。Stripe 扣款后会自动生成。",
+      obViewStripeBtn: "在 Stripe 查看/支付",
+      obDownloadPdfBtn: "下载 PDF",
+      obInvoicesTitle: "账单发票 (下载 PDF)",
+      obRefreshBillingBtn: "刷新状态与发票",
+      obBillingRoleNote: "仅限外部备份 S3（停用不影响本地应用在线）。每月 25 日预扣费，失败享 5 天宽限后自动注销 Hetzner。",
+      obBillingTitle: "订阅状态、25 日预扣费与账单发票",
+      obPortalBtn: "管理银行卡与订阅 (Stripe Portal)",
+      obLocationLbl: "欧盟机房位置 (Hetzner)：",
       obUpgradePending: "正在创建 Stripe 支付会话…",
       obUpgradeSandbox: "支付会话已准备（预览模式）：{plan}（{price}/月），收款后自动开通。",
       obDoneDownloadBtn: "下载并安装到我的服务器",
@@ -328,20 +364,20 @@
       obCheck2: "上传你的第一份文档或笔记到主权上下文空间。",
       obCheck3: "通过 MCP 连接你的专属智能体，或联邦接入客厅 Bitxu。",
       pricingEyebrow: "透明线性的欧盟定价",
-      pricingTitle: "Hetzner 独享箱直连价——容量越大单价越低",
-      pricingLead: "免费 2 GB 仅为你零门槛体验。需要省心 S3/欧盟备份时，可租用无限流量独享箱（超过 20 TB 按 €4.45/TB 线性叠加，不按人头收费）；也可随时免费装在自己的服务器或本地 Bitxu 上。",
+      pricingTitle: "1:1 Hetzner Storage Box 备份定价 — 仅 5 / 10 / 20 TB",
+      pricingLead: "免费 2 GB 试用。仅按实际使用的外部 S3 备份存储付费——无捆绑包、无席位费。25 日预扣费 + 5 天宽限零风险自动退订。",
       pricingCta: "选择此方案",
       pricingFreeCta: "免费开始",
       pricingCustomCta: "定制集群方案",
       pricingPerMo: "/月",
       pricingSelfhostNote: "不想付任何月费？下载 Bitxu (ELv2, source-available) 在客厅安装或运行在自有 VPS：€0 许可费，并可与 2 GB 免费层互联。",
-      calcTitle: "透明 bitXu Cloud 计算器：算力节点 + 独享存储",
-      calcSubtitle: "1–5 人含共享欧盟上下文主机 (€0)，6 人及以上自动计入 €20/月专属团队节点，加上线性 Hetzner 存储箱，绝不按人头收费。",
+      calcTitle: "仅按备份存储付费 — 5 / 10 / 20 TB S3",
+      calcSubtitle: "无捆绑包或额外团队节点费。对比科技巨头按人头收费与 Hetzner 5/10/20 TB 独享备份箱。",
       calcLabel: "预计用户数",
       calcGbLabel: "人均预计用量",
       calcBtTitle: "科技巨头云",
       calcBtNote: "固定 €20/人/月（办公、邮箱、网盘与密码；每加一人多交一份钱）。",
-      calcBxTitle: "bitXu Cloud（节点 + 空间）",
+      calcBxTitle: "bitXu 备份 S3 (Hetzner Storage Box)",
       calcSaveTitle: "使用 bitXu Cloud 预计节省",
       calcPerUserSuffix: "/人/月（估算）",
       calcBtPerUserSuffix: "/人/月",
@@ -351,12 +387,12 @@
       calcGbNeededLbl: "预计总用量",
       calcGbAvailLbl: "已分配独享存储",
       calcGbFreeLbl: "剩余可用空间",
-      calcSharedComputeLbl: "共享欧盟上下文主机 (€0)",
-      calcTeamNodeLbl: "团队节点 (€20/月)",
+      calcSharedComputeLbl: "仅限备份 S3（0 € 额外席位/节点费）",
+      calcTeamNodeLbl: "仅限备份 S3（0 € 额外席位/节点费）",
       calcUsablePerUserLbl: "人均可用",
       calcUsedLbl: "已用",
       calcBoxSuffix: "个箱",
-      calcDisclaimer: "真实口径说明（仅限 bitXu Cloud）：6 人以上时计算器已自动包含 €20/月团队算力节点，以确保与 Google Workspace / M365 的对比真实客观。本地硬件费用不含在内；若在客厅安装 Bitxu，软件本身完全免费 (ELv2)。",
+      calcDisclaimer: "真实口径说明：仅计入外部 S3 备份存储（无捆绑包）。采用 Hetzner BX21 (5 TB €24)、BX31 (10 TB €45)、BX41 (20 TB €89)，超 20 TB 线性叠加。Bitxu 自托管软件免费 (ELv2)。",
       packsTitle: "3 套一键部署的主权套装",
       packsLead: "每个套装在部署前自动校验 CPU、内存、磁盘与部署环境。",
       topoTitle: "统一控制平面，三种独立拓扑。",
@@ -375,7 +411,7 @@
         ["数据所有权", "按月租赁，随时涨价", "100% 归你，运行在本地、VPS 或欧盟加密箱"],
         ["隐私保护", "持续扫描用于画像与广告", "零追踪，内网 DNS + TLS + 零知识加密"],
         ["人工智能", "记忆被锁死，对话训练对方模型", "零留存供应商 + 自有 MCP 记忆中心"],
-        ["扩展成本", "按人头收费，规模越大越贵", "免费 2 GB + €4.45–€7.90/TB 线性独享箱"],
+        ["扩展成本", "按人头收费，规模越大越贵", "免费 2 GB 试用 + 1:1 Hetzner 5/10/20 TB 备份箱 (€4.45–€4.80/TB)"],
         ["断网韧性", "巨头宕机或断网即彻底停摆", "本地优先 Bitxu + 联邦远程访问"]
       ],
       techTitle: "底层架构（透明工程）",
@@ -414,9 +450,12 @@
       fxCoreTitle: "आपका कॉन्टेक्स्ट",
       fxLivingRoom: "लिविंग रूम",
       fxOrbitTags: ["डॉक", "डेटा", "मेमोरी", "वॉल्ट"],
+      fxPersonTitle: "आप",
+      fxPersonSubCaptive: "5 अलग कॉन्टेक्स्ट",
+      fxSiloPrefix: "कॉन्टेक्स्ट",
       fxStatusSov: "100% आपका · {n} टूल जुड़े",
       fxStatusSovZero: "100% आपका · पूरी तरह अलग",
-      fxStatusCap: "0% आपका · बाहरी साइलो में जा रहा",
+      fxStatusCap: "आपके बारे में 5 अलग कॉन्टेक्स्ट",
       manEyebrow: "वह प्लेटफ़ॉर्म जिसे वे नहीं चाहते कि आपके पास हो",
       manTitle: "टेक्नो-ओलिगार्क्स से अपना स्वामित्व वापस लें।",
       manLead: "आज ज़करबर्ग (Zuckerberg), पेज (Page), मस्क (Musk), ऑल्टमैन (Altman) और अमोदेई (Amodei) सुविधाजनक टूल देते हैं लेकिन छिपी कीमत वसूलते हैं: वे आपका कॉन्टेक्स्ट कब्ज़ाते हैं, आपका डेटा बेचते हैं और आपके मूल्य को नियंत्रित करते हैं। bitXu इसे उलट देता है। आपका कॉन्टेक्स्ट आपके पास रहता है — उनके प्लेटफ़ॉर्म केवल बदलने योग्य टूल हैं।",
@@ -472,16 +511,16 @@
       obPathFreeH: "मुफ़्त स्तर · कॉन्टेक्स्ट",
       obPathFreePrice: "€0/माह",
       obPathFreeP: "2 GB हमेशा-ऑन और 10 GB/माह ट्रैफ़िक शामिल। आज़माने या लिविंग रूम Bitxu के ब्रिज के लिए आदर्श।",
-      obPathCloudChip: "EU Hetzner · असीमित ट्रैफ़िक",
-      obPathCloudH: "डेडिकेटेड bitXu Cloud बॉक्स",
-      obPathCloudPrice: "€7.90/माह से (1 TB)",
-      obPathCloudP: "1, 5, 10 या 20 TB डेडिकेटेड EU स्टोरेज (20 TB से अधिक लीनियर)। Stripe भुगतान के बाद तुरंत सक्रिय।",
+      obPathCloudChip: "Hetzner Storage Box · केवल बैकअप",
+      obPathCloudH: "बाहरी बैकअप S3 (5 / 10 / 20 TB)",
+      obPathCloudPrice: "€24/माह से (5 TB)",
+      obPathCloudP: "S3 लेयर के साथ 1:1 Hetzner BX21/BX31/BX41। केवल बाहरी बैकअप: रद्द होने पर भी लाइव ऐप्स चालू। 25 तारीख को प्री-बिलिंग (5-दिन ग्रेस)।",
       obPathSelfChip: "€0 लाइसेंस",
       obPathSelfH: "स्व-होस्टेड (घर / VPS)",
       obPathSelfPrice: "€0 / आपकी डिस्क",
       obPathSelfP: "लिविंग रूम में Bitxu लगाने या अपने VPS पर चलाने के लिए डाउनलोड करें। मुफ़्त स्तर से सिंक करने योग्य।",
-      obPlanSelectLbl: "अपनी डेडिकेटेड Hetzner EU क्षमता चुनें (Stripe भुगतान के बाद API द्वारा सक्रिय):",
-      obS3EuNote: "100% यूरोपीय (Hetzner fsn1/hel1), असीमित ट्रैफ़िक, असीमित यूज़र और पहले भुगतान फिर प्रोविज़न की सुरक्षित नीति।",
+      obPlanSelectLbl: "Hetzner Storage Box बैकअप क्षमता चुनें (5 / 10 / 20 TB, Stripe भुगतान के बाद स्वतः सक्रिय):",
+      obS3EuNote: "केवल बैकअप S3 · fsn1 (DE) या hel1 (FI) · असीमित ट्रैफ़िक · 100 सब-अकाउंट · RAID + चेकसम (सिंगल EU होस्ट) · 25 तारीख प्री-बिलिंग + 5 दिन ग्रेस।",
       obSelfhostH: "1 कमांड में संप्रभु डिप्लॉय",
       obSelfhostP: "लिविंग रूम में Bitxu लगाने या कस्टम VPS पर वही कंट्रोल प्लेन चलाएं और अपने 2 GB मुफ़्त ब्रिज से जोड़ें।",
       obGithubBtn: "GitHub से कोड डाउनलोड करें (bitxu-com)",
@@ -506,8 +545,23 @@
       obZkCopy: "कुंजी कॉपी करें",
       obZkCopied: "कॉपी हो गई ✓",
       obZkDownload: ".txt डाउनलोड करें",
-      obUpgradeBtn: "बॉक्स ऑर्डर / अपग्रेड करें (Stripe)",
-      obUpgradeFreeNote: "आप मुफ़्त स्तर (2 GB) पर हैं। कभी भी Hetzner बॉक्स लें: 1 TB (€7.90), 5 TB (€24), 10 TB (€45), या 20 TB (€89)।",
+      obUpgradeBtn: "बैकअप सब्सक्राइब / अपग्रेड करें (Stripe)",
+      obUpgradeFreeNote: "आप मुफ़्त ट्रायल (2 GB लोकल) पर हैं। कभी भी Hetzner बैकअप बॉक्स लें: 5 TB (€24), 10 TB (€45), या 20 TB (€89)।",
+      obCheckoutCanceled: "Stripe चेकआउट रद्द। कोई Hetzner बॉक्स ऑर्डर नहीं हुआ (ज़ीरो रिस्क)।",
+      obCheckoutSuccess: "Stripe भुगतान पुष्टि हो गई! आपका Hetzner Storage Box सक्रिय हो रहा है…",
+      obPortalReturned: "Stripe Portal से वापस लौट आए। स्थिति अपडेट की गई।",
+      obPortalSandbox: "Stripe Portal तैयार (पूर्वावलोकन): लाइव Stripe जुड़ने पर कार्ड, टैक्स ID और रद्दीकरण यहाँ से प्रबंधित करें।",
+      obGraceAlertFmt: "भुगतान लंबित — {deadline} तक 5-दिन की ग्रेस अवधि। Stripe Portal में कार्ड अपडेट करें। आपके लोकल Bitxu ऐप्स 100% चालू हैं।",
+      obNextChargeLbl: "अगला शुल्क (25 तारीख):",
+      obNoInvoices: "अभी कोई इनवॉइस नहीं है। Stripe भुगतान के बाद दिखेंगे।",
+      obViewStripeBtn: "Stripe पर देखें / भुगतान करें",
+      obDownloadPdfBtn: "PDF डाउनलोड करें",
+      obInvoicesTitle: "इनवॉइस (PDF डाउनलोड)",
+      obRefreshBillingBtn: "स्थिति और इनवॉइस रिफ़्रेश करें",
+      obBillingRoleNote: "केवल बाहरी बैकअप S3 (भुगतान न होने पर भी लाइव ऐप्स 100% चालू)। 25 तारीख को प्री-बिलिंग; 5 दिन के ग्रेस के बाद ऑटो-डिलीट।",
+      obBillingTitle: "सदस्यता, 25 तारीख प्री-बिलिंग और इनवॉइस",
+      obPortalBtn: "कार्ड और प्लान प्रबंधित करें (Stripe Portal)",
+      obLocationLbl: "EU डेटासेंटर स्थान (Hetzner):",
       obUpgradePending: "Stripe चेकआउट सत्र बनाया जा रहा है…",
       obUpgradeSandbox: "चेकआउट सत्र तैयार (पूर्वावलोकन): {plan} ({price}/माह)। भुगतान के बाद बॉक्स स्वतः सक्रिय होगा।",
       obDoneDownloadBtn: "डाउनलोड करें और अपने सर्वर पर इंस्टॉल करें",
@@ -517,20 +571,20 @@
       obCheck2: "अपना पहला दस्तावेज़ या नोट संप्रभु स्पेस में अपलोड करें।",
       obCheck3: "MCP से अपना एजेंट जोड़ें या लिविंग रूम में Bitxu कनेक्ट करें।",
       pricingEyebrow: "पारदर्शी और लीनियर EU मूल्य",
-      pricingTitle: "सीधे Hetzner बॉक्स मूल्य — बढ़ने पर प्रति TB कम लागत",
-      pricingLead: "आज़माने के लिए 2 GB मुफ़्त, बिना किसी शर्त के। आसान S3/EU बैकअप के लिए असीमित ट्रैफ़िक वाला डेडिकेटेड बॉक्स चुनें (20 TB से अधिक €4.45/TB लीनियर) — या कभी भी अपने सर्वर या लोकल Bitxu पर स्व-इंस्टॉल करें।",
+      pricingTitle: "1:1 Hetzner Storage Box बैकअप मूल्य — केवल 5 / 10 / 20 TB",
+      pricingLead: "2 GB मुफ़्त ट्रायल। केवल बाहरी S3 बैकअप स्टोरेज का भुगतान करें — कोई बंडल या सीट शुल्क नहीं। 25 तारीख प्री-बिलिंग + 5 दिन ग्रेस।",
       pricingCta: "प्लान चुनें",
       pricingFreeCta: "मुफ़्त शुरू करें",
       pricingCustomCta: "कस्टम क्लस्टर बनाएं",
       pricingPerMo: "/माह",
       pricingSelfhostNote: "शून्य मासिक शुल्क पसंद है? Bitxu (ELv2, source-available) डाउनलोड करें और लिविंग रूम में Bitxu या अपने VPS पर चलाएं: €0 लाइसेंस।",
-      calcTitle: "ईमानदार bitXu Cloud कैलकुलेटर: कंप्यूट + डेडिकेटेड स्टोरेज",
-      calcSubtitle: "1–5 यूज़र के लिए साझा EU होस्ट (€0) और 6+ यूज़र के लिए €20/माह टीम नोड शामिल, साथ में लीनियर Hetzner बॉक्स — शून्य सीट टैक्स।",
+      calcTitle: "केवल बैकअप स्टोरेज का भुगतान — 5 / 10 / 20 TB S3",
+      calcSubtitle: "कोई बंडल या अतिरिक्त नोड शुल्क नहीं। प्रति-यूज़र बिग टेक शुल्क की तुलना Hetzner 5/10/20 TB बैकअप बॉक्स से करें।",
       calcLabel: "अनुमानित उपयोगकर्ता",
       calcGbLabel: "प्रति उपयोगकर्ता अनुमानित खपत",
       calcBtTitle: "बड़ी टेक क्लाउड",
       calcBtNote: "निश्चित €20/यूज़र/माह (ऑफिस, ईमेल, ड्राइव और पासवर्ड; प्रति व्यक्ति शुल्क)।",
-      calcBxTitle: "bitXu Cloud (कंप्यूट + स्टोरेज)",
+      calcBxTitle: "bitXu बैकअप S3 (Hetzner Storage Box)",
       calcSaveTitle: "bitXu Cloud से अनुमानित बचत",
       calcPerUserSuffix: "/यूज़र/माह (अनुमानित)",
       calcBtPerUserSuffix: "/यूज़र/माह",
@@ -540,12 +594,12 @@
       calcGbNeededLbl: "कुल अनुमानित खपत",
       calcGbAvailLbl: "कुल डेडिकेटेड स्टोरेज",
       calcGbFreeLbl: "शेष खाली स्थान",
-      calcSharedComputeLbl: "साझा EU कॉन्टेक्स्ट होस्ट (€0)",
-      calcTeamNodeLbl: "टीम नोड (€20/माह)",
+      calcSharedComputeLbl: "केवल बैकअप S3 (0 € अतिरिक्त सीट शुल्क)",
+      calcTeamNodeLbl: "केवल बैकअप S3 (0 € अतिरिक्त सीट शुल्क)",
       calcUsablePerUserLbl: "प्रति यूज़र उपलब्ध",
       calcUsedLbl: "उपयोग",
       calcBoxSuffix: "बॉक्स",
-      calcDisclaimer: "ईमानदार तुलना (केवल bitXu Cloud): 6+ यूज़र पर कैलकुलेटर €20/माह का समर्पित टीम नोड जोड़ता है ताकि Google Workspace / M365 से तुलना यथार्थवादी रहे। लोकल हार्डवेयर शामिल नहीं है; लिविंग रूम में Bitxu लगाने पर सॉफ़्टवेयर मुफ़्त (ELv2) है।",
+      calcDisclaimer: "ईमानदार तुलना: केवल बाहरी S3 बैकअप क्षमता (कोई बंडल नहीं)। Hetzner BX21 (5 TB €24), BX31 (10 TB €45), BX41 (20 TB €89)। Bitxu स्व-होस्ट सॉफ़्टवेयर मुफ़्त (ELv2)।",
       packsTitle: "एक क्लिक में 3 संप्रभुता पैक",
       packsLead: "हर पैक इंस्टॉलेशन से पहले CPU, RAM, डिस्क और प्रोफ़ाइल जांचता है।",
       topoTitle: "एक कंट्रोल प्लेन। तीन स्वतंत्र टोपोलॉजी।",
@@ -564,7 +618,7 @@
         ["डेटा स्वामित्व", "किराए पर और कीमत बढ़ने के जोखिम में", "100% आपका — घर, VPS या एन्क्रिप्टेड EU बॉक्स में"],
         ["गोपनीयता", "विज्ञापन व प्रोफ़ाइलिंग के लिए स्कैनिंग", "शून्य ट्रैकर। आंतरिक DNS + TLS + ज़ीरो-नॉलेज एन्क्रिप्शन"],
         ["आर्टिफ़िशियल इंटेलिजेंस", "कैद मेमोरी; चैट से उनके मॉडल ट्रेन होते हैं", "0-रिटेंशन प्रदाता + आपकी अपनी MCP मेमोरी"],
-        ["स्केलेबिलिटी", "हर महीने प्रति यूज़र बढ़ते शुल्क", "2 GB मुफ़्त + €4.45–€7.90/TB लीनियर बॉक्स"],
+        ["स्केलेबिलिटी", "हर महीने प्रति यूज़र बढ़ते शुल्क", "2 GB मुफ़्त ट्रायल + 1:1 Hetzner 5/10/20 TB बैकअप बॉक्स (€4.45–€4.80/TB)"],
         ["आउटेज सुरक्षा", "क्लाउड या इंटरनेट बंद होते ही सब ठप", "लोकल-फ़र्स्ट Bitxu + फ़ेडरेटेड रिमोट एक्सेस"]
       ],
       techTitle: "अंदर की तकनीक (पारदर्शी इंजीनियरिंग)",
@@ -603,9 +657,12 @@
       fxCoreTitle: "TU CONTEXTO",
       fxLivingRoom: "Salón",
       fxOrbitTags: ["Docs", "Datos", "Memoria", "Vault"],
+      fxPersonTitle: "TÚ",
+      fxPersonSubCaptive: "5 contextos separados",
+      fxSiloPrefix: "Contexto",
       fxStatusSov: "100% Tuyo · {n} herramienta(s) conectadas",
       fxStatusSovZero: "100% Tuyo · Aislado",
-      fxStatusCap: "0% Tuyo · Filtrado a silos",
+      fxStatusCap: "5 contextos separados sobre ti",
       manEyebrow: "La plataforma que no quieren que tengas",
       manTitle: "Recupera la propiedad frente a los tecnoligarcas.",
       manLead: "Hoy, Zuckerberg, Page, Musk, Altman y Amodei te dan comodidad con un precio oculto: capturan tu contexto, venden tus datos, entrenan sus modelos con tu vida y controlan tu valor. bitXu invierte la regla. Tu contexto vive en tu Núcleo Soberano: sus plataformas pasan a ser herramientas intercambiables.",
@@ -661,16 +718,16 @@
       obPathFreeH: "Capa Gratuita · Contexto",
       obPathFreePrice: "0 €/mes",
       obPathFreeP: "2 GB siempre conectados y 10 GB/mes de tráfico. Ideal para probar Bitxu o usarlo como puente gratuito cuando te instales un Bitxu en el salón.",
-      obPathCloudChip: "Hetzner UE · Tráfico ilimitado",
-      obPathCloudH: "Caja dedicada bitXu Cloud",
-      obPathCloudPrice: "Desde 7,90 €/mes (1 TB)",
-      obPathCloudP: "1, 5, 10 o 20 TB dedicados en Hetzner UE (escala lineal sobre 20 TB). Primero pagas por Stripe, luego se crea automáticamente.",
+      obPathCloudChip: "Hetzner Storage Box · Solo backup",
+      obPathCloudH: "Backup S3 externo (5 / 10 / 20 TB)",
+      obPathCloudPrice: "Desde 24 €/mes (5 TB)",
+      obPathCloudP: "Reventa 1:1 Hetzner BX21/BX31/BX41 con capa S3. Solo backups externos: tus apps siguen activas si cancelas. Cobro día 25 (5 días de gracia).",
       obPathSelfChip: "0 € licencia",
       obPathSelfH: "Autoalojamiento (Casa / VPS)",
       obPathSelfPrice: "0 € / tu disco",
       obPathSelfP: "Descarga Bitxu para instalarte un Bitxu en el salón o en un VPS propio. Capacidad ilimitada en tu disco y federable con la capa gratuita.",
-      obPlanSelectLbl: "Elige la capacidad dedicada Hetzner UE (se activará vía API tras el pago Stripe):",
-      obS3EuNote: "100% europeo (Hetzner fsn1/hel1), tráfico ilimitado incluido, usuarios ilimitados y modelo sin riesgo: solo se aprovisiona tras cobrar.",
+      obPlanSelectLbl: "Elige capacidad de backup Hetzner Storage Box (5 / 10 / 20 TB, alta auto tras pago Stripe):",
+      obS3EuNote: "Solo backup S3 · fsn1 (DE) o hel1 (FI) · Tráfico ilimitado · 100 subcuentas · RAID + checksums (host único UE) · Cobro día 25 con 5 días de gracia.",
       obSelfhostH: "Despliegue soberano en 1 comando",
       obSelfhostP: "Corre el mismo plano de control cuando te instales un Bitxu en el salón o en un VPS propio. Después puedes federarlo con tu espacio gratuito de 2 GB.",
       obGithubBtn: "Descargar código en GitHub (bitxu-com)",
@@ -695,8 +752,23 @@
       obZkCopy: "Copiar clave",
       obZkCopied: "Clave copiada ✓",
       obZkDownload: "Descargar .txt",
-      obUpgradeBtn: "Contratar / Ampliar caja (Stripe)",
-      obUpgradeFreeNote: "Ahora estás en la Capa Gratuita (2 GB). Puedes contratar una caja dedicada Hetzner cuando quieras: 1 TB (7,90 €), 5 TB (24 €), 10 TB (45 €) o 20 TB (89 €).",
+      obUpgradeBtn: "Suscribir / Ampliar backup (Stripe)",
+      obUpgradeFreeNote: "Estás en la prueba gratuita (2 GB local). Añade backup S3 Hetzner cuando quieras: 5 TB (24 €), 10 TB (45 €) o 20 TB (89 €).",
+      obCheckoutCanceled: "Checkout cancelado. No se ha contratado ninguna caja Hetzner (riesgo cero).",
+      obCheckoutSuccess: "¡Pago Stripe confirmado! Aprovisionando tu Hetzner Storage Box de backup…",
+      obPortalReturned: "Has vuelto del Portal Stripe. Estado actualizado.",
+      obPortalSandbox: "Portal Stripe listo (vista previa): gestiona tarjeta, NIF y cancelación al conectar Stripe real.",
+      obGraceAlertFmt: "Pago pendiente — 5 días de gracia hasta {deadline}. Actualiza tu tarjeta en el Portal Stripe. Tus apps locales siguen 100% activas.",
+      obNextChargeLbl: "Próximo cobro (día 25):",
+      obNoInvoices: "Sin facturas todavía. Aparecen tras el pago en Stripe.",
+      obViewStripeBtn: "Ver / Pagar en Stripe",
+      obDownloadPdfBtn: "Descargar PDF",
+      obInvoicesTitle: "Facturas (descarga PDF)",
+      obRefreshBillingBtn: "Actualizar estado y facturas",
+      obBillingRoleNote: "Solo backup S3 externo (cero caída en tus apps locales si impagas o cancelas). Cobro el día 25; 5 días de gracia antes de baja auto en Hetzner.",
+      obBillingTitle: "Suscripción, cobro día 25 y facturas",
+      obPortalBtn: "Gestionar tarjeta y plan (Stripe Portal)",
+      obLocationLbl: "Ubicación UE (Hetzner):",
       obUpgradePending: "Creando sesión de Stripe Checkout…",
       obUpgradeSandbox: "Sesión de pago preparada (modo vista previa): plan {plan} ({price}/mes). La caja se activa automáticamente tras cobrar.",
       obDoneDownloadBtn: "Descargar e instalar en mi servidor",
@@ -706,20 +778,20 @@
       obCheck2: "Sube tu primer documento o nota al Espacio de Contexto Soberano.",
       obCheck3: "Conecta tu Agente Soberano vía MCP o federa un Bitxu en el salón.",
       pricingEyebrow: "Precios transparentes y lineales UE",
-      pricingTitle: "Precios directos por caja Hetzner — menos €/TB al crecer",
-      pricingLead: "2 GB gratis para que lo pruebes sin trampa. Si quieres backups S3/UE sencillos, alquila una caja dedicada Hetzner (tráfico ilimitado, cero licencias por usuario y 4,45 €/TB lineal sobre 20 TB) — o instálalo en tu propio servidor o Bitxu local.",
+      pricingTitle: "Precio 1:1 Hetzner Storage Box backup — solo 5 / 10 / 20 TB",
+      pricingLead: "Prueba Bitxu gratis (2 GB). Paga solo por el almacenamiento S3 de backup que uses — sin paquetes ni licencias por persona. Cobro día 25 con 5 días de gracia.",
       pricingCta: "Elegir este plan",
       pricingFreeCta: "Empezar gratis",
       pricingCustomCta: "Planificar clúster",
       pricingPerMo: "/mes",
       pricingSelfhostNote: "¿Prefieres cero cuotas mensuales? Descarga Bitxu (ELv2, source-available) e instálate un Bitxu en el salón o en un VPS propio: 0 € de licencia y federable con tu capa gratuita de 2 GB.",
-      calcTitle: "Calculadora honesta bitXu Cloud: Cómputo + Espacio",
-      calcSubtitle: "Incluye host UE compartido para 1–5 usuarios (0 €) o nodo dedicado de equipo de 20 €/mes para 6+ usuarios, más cajas Hetzner lineales sin licencias por persona.",
+      calcTitle: "Paga solo por backup — 5 / 10 / 20 TB S3",
+      calcSubtitle: "Sin paquetes ni nodos extra. Compara licencias por usuario frente a cajas Hetzner Storage Box (5, 10, 20 TB o cajas de 20 TB apiladas).",
       calcLabel: "Usuarios estimados",
       calcGbLabel: "Consumo estimado por usuario",
       calcBtTitle: "Nube Big Tech",
       calcBtNote: "20 €/usuario/mes fijo (oficina, correo, disco y contraseñas; pagas por cada persona).",
-      calcBxTitle: "bitXu Cloud (cómputo + espacio)",
+      calcBxTitle: "bitXu Backup S3 (Hetzner Storage Box)",
       calcSaveTitle: "Ahorro Estimado con bitXu Cloud",
       calcPerUserSuffix: "/usuario/mes (est.)",
       calcBtPerUserSuffix: "/usuario/mes",
@@ -729,12 +801,12 @@
       calcGbNeededLbl: "Consumo total estimado",
       calcGbAvailLbl: "Espacio dedicado contratado",
       calcGbFreeLbl: "Espacio libre restante",
-      calcSharedComputeLbl: "Host contexto UE compartido (0 €)",
-      calcTeamNodeLbl: "Nodo de equipo (20 €/mes)",
+      calcSharedComputeLbl: "Solo backup S3 (0 € extra por usuario)",
+      calcTeamNodeLbl: "Solo backup S3 (0 € extra por usuario)",
       calcUsablePerUserLbl: "disponibles por usuario",
       calcUsedLbl: "ocupado",
       calcBoxSuffix: "caja(s)",
-      calcDisclaimer: "Cálculo realista (solo bitXu Cloud): a partir de 6 usuarios suma un nodo dedicado de 20 €/mes además de la caja Hetzner para que la comparación con Google Workspace / M365 sea real. El hardware local no está incluido; si te instalas un Bitxu en el salón, el software es gratis (ELv2).",
+      calcDisclaimer: "Cálculo honesto: solo capacidad S3 de backup externo (sin paquetes). Hetzner BX21 (5 TB 24 €), BX31 (10 TB 45 €), BX41 (20 TB 89 €). El software Bitxu autoalojado es gratis (ELv2).",
       packsTitle: "3 Packs de Soberanía instalables en un clic",
       packsLead: "Cada Pack valida CPU, RAM, disco y perfil de despliegue antes de instalarse.",
       topoTitle: "Un solo plano de control. Tres entornos independientes.",
@@ -753,7 +825,7 @@
         ["Propiedad de los datos", "Alquilados y sujetos a cambios de precio", "100% tuyos en tu hardware, VPS o caja UE cifrada"],
         ["Privacidad", "Escaneo constante para perfilado y publicidad", "Cero espías. DNS interno + TLS + cifrado Zero-Knowledge"],
         ["Inteligencia Artificial", "Memoria cautiva; tus chats entrenan sus modelos", "Proveedores 0-retention + memoria propia MCP"],
-        ["Escalabilidad", "Planes mensuales cada vez más caros por usuario", "Capa gratuita 2 GB + cajas lineales 4,45–7,90 €/TB"],
+        ["Escalabilidad", "Cuotas crecientes por usuario cada mes", "Prueba 2 GB + cajas 1:1 Hetzner 5/10/20 TB (4,45–4,80 €/TB)"],
         ["Resiliencia ante apagadas", "Todo cae si falla la nube o la fibra", "Bitxu local-first + Anywhere federado (*.is.bitxu.com)"]
       ],
       techTitle: "Bajo el capó (ingeniería transparente)",
@@ -792,9 +864,12 @@
       fxCoreTitle: "VOTRE CONTEXTE",
       fxLivingRoom: "Salon",
       fxOrbitTags: ["Docs", "Données", "Mémoire", "Coffre"],
+      fxPersonTitle: "VOUS",
+      fxPersonSubCaptive: "5 contextes séparés",
+      fxSiloPrefix: "Contexte",
       fxStatusSov: "100% à vous · {n} outil(s) connecté(s)",
       fxStatusSovZero: "100% à vous · Isolé",
-      fxStatusCap: "0% à vous · Aspiré vers les silos",
+      fxStatusCap: "5 contextes séparés sur vous",
       manEyebrow: "La plateforme qu'ils ne veulent pas que vous ayez",
       manTitle: "Reprenez la propriété face aux techno-oligarques.",
       manLead: "Aujourd'hui, Zuckerberg, Page, Musk, Altman et Amodei offrent des outils pratiques à un prix caché : ils capturent votre contexte, vendent vos données et contrôlent votre valeur. bitXu inverse le rapport. Votre contexte vit dans votre Noyau Souverain : leurs plateformes deviennent de simples outils interchangeables.",
@@ -850,16 +925,16 @@
       obPathFreeH: "Offre Gratuite · Contexte",
       obPathFreePrice: "0 €/mois",
       obPathFreeP: "2 Go actifs 24/7 et 10 Go/mois de trafic. Idéal pour essayer ou relier un Bitxu dans votre salon.",
-      obPathCloudChip: "Hetzner UE · Trafic illimité",
-      obPathCloudH: "Boîte dédiée bitXu Cloud",
-      obPathCloudPrice: "Dès 7,90 €/mois (1 To)",
-      obPathCloudP: "1, 5, 10 ou 20 To dédiés dans l'UE (linéaire au-delà de 20 To). Paiement Stripe d'abord, activation automatique ensuite.",
+      obPathCloudChip: "Hetzner Storage Box · Backup seul",
+      obPathCloudH: "Backup S3 externe (5 / 10 / 20 To)",
+      obPathCloudPrice: "Dès 24 €/mois (5 To)",
+      obPathCloudP: "Revente 1:1 Hetzner BX21/BX31/BX41 avec couche S3. Backups externes uniquement : vos apps restent actives en cas d'arrêt. Prépayé le 25 (5j de grâce).",
       obPathSelfChip: "0 € licence",
       obPathSelfH: "Auto-hébergement (Maison / VPS)",
       obPathSelfPrice: "0 € / votre disque",
       obPathSelfP: "Téléchargez Bitxu pour votre salon ou VPS. Capacité illimitée sur votre disque, fédérable avec l'offre gratuite.",
-      obPlanSelectLbl: "Choisissez votre capacité dédiée Hetzner UE (activée via API après paiement Stripe) :",
-      obS3EuNote: "100% européen (Hetzner fsn1/hel1), trafic illimité, utilisateurs illimités, zéro risque (pay-first).",
+      obPlanSelectLbl: "Choisissez votre capacité backup Hetzner Storage Box (5 / 10 / 20 To, activée après paiement Stripe) :",
+      obS3EuNote: "Backup S3 uniquement · fsn1 (DE) ou hel1 (FI) · Trafic illimité · 100 sous-comptes · RAID + checksums (hôte unique UE) · Facturé le 25 (5j de grâce).",
       obSelfhostH: "Déploiement souverain en 1 commande",
       obSelfhostP: "Exécutez le même plan de contrôle sur un Bitxu dans votre salon ou sur un VPS et reliez-le à votre pont gratuit de 2 Go.",
       obGithubBtn: "Télécharger le code sur GitHub (bitxu-com)",
@@ -884,8 +959,23 @@
       obZkCopy: "Copier la clé",
       obZkCopied: "Clé copiée ✓",
       obZkDownload: "Télécharger .txt",
-      obUpgradeBtn: "Commander / Agrandir (Stripe)",
-      obUpgradeFreeNote: "Vous êtes sur l'Offre Gratuite (2 Go). Commandez une boîte dédiée Hetzner à tout moment : 1 To (7,90 €), 5 To (24 €), 10 To (45 €) ou 20 To (89 €).",
+      obUpgradeBtn: "Souscrire / Modifier backup (Stripe)",
+      obUpgradeFreeNote: "Essai gratuit (2 Go local). Ajoutez une boîte backup Hetzner quand vous voulez : 5 To (24 €), 10 To (45 €) ou 20 To (89 €).",
+      obCheckoutCanceled: "Checkout annulé. Aucune Storage Box Hetzner commandée (risque zéro).",
+      obCheckoutSuccess: "Paiement Stripe confirmé ! Déploiement de votre Storage Box Hetzner…",
+      obPortalReturned: "Retour du Portail Stripe. Statut mis à jour.",
+      obPortalSandbox: "Portail Stripe prêt (aperçu) : gérez cartes, TVA et résiliation une fois Stripe en ligne.",
+      obGraceAlertFmt: "Paiement en attente — délai de 5 jours jusqu'au {deadline}. Mettez à jour votre carte sur le Portail Stripe. Vos apps locales restent 100% actives.",
+      obNextChargeLbl: "Prochain prélèvement (le 25) :",
+      obNoInvoices: "Aucune facture pour le moment.",
+      obViewStripeBtn: "Voir / Payer sur Stripe",
+      obDownloadPdfBtn: "Télécharger PDF",
+      obInvoicesTitle: "Factures (téléchargement PDF)",
+      obRefreshBillingBtn: "Actualiser statut & factures",
+      obBillingRoleNote: "Backup S3 externe uniquement (aucune coupure de vos apps locales). Facturé le 25 ; 5 jours de grâce avant suppression auto Hetzner.",
+      obBillingTitle: "Abonnement, facturation le 25 et factures",
+      obPortalBtn: "Gérer carte & offre (Portail Stripe)",
+      obLocationLbl: "Datacenter UE (Hetzner) :",
       obUpgradePending: "Création de la session Stripe…",
       obUpgradeSandbox: "Session prête (aperçu) : {plan} ({price}/mois). Activation automatique après paiement.",
       obDoneDownloadBtn: "Télécharger et installer sur mon serveur",
@@ -895,20 +985,20 @@
       obCheck2: "Ajoutez votre premier document ou note à votre Espace Souverain.",
       obCheck3: "Connectez votre Agent Souverain via MCP ou fédérez un Bitxu dans votre salon.",
       pricingEyebrow: "Tarification UE transparente et linéaire",
-      pricingTitle: "Tarifs directs Hetzner — le prix au To baisse à mesure que vous grandissez",
-      pricingLead: "2 Go gratuits pour essayer sans piège. Pour des sauvegardes S3/UE simples, louez une boîte dédiée Hetzner (trafic illimité, zéro frais par siège, 4,45 €/To linéaire dès 20 To) — ou installez sur votre serveur ou Bitxu local.",
+      pricingTitle: "Tarif 1:1 Hetzner Storage Box backup — 5 / 10 / 20 To uniquement",
+      pricingLead: "Essai 2 Go gratuit. Payez uniquement le stockage backup S3 utilisé — sans forfait ni coût par utilisateur. Prépayé le 25, 5 jours de grâce.",
       pricingCta: "Choisir cette offre",
       pricingFreeCta: "Commencer gratis",
       pricingCustomCta: "Planifier un cluster",
       pricingPerMo: "/mois",
       pricingSelfhostNote: "Zéro frais mensuels ? Téléchargez Bitxu (ELv2, source-available) et installez un Bitxu dans votre salon ou sur un VPS : 0 € de licence.",
-      calcTitle: "Calculateur honnête bitXu Cloud : Calcul + Stockage",
-      calcSubtitle: "Inclut un hôte UE partagé pour 1–5 utilisateurs (0 €) ou un nœud dédié à 20 €/mois dès 6 utilisateurs, plus des boîtes Hetzner linéaires sans taxe par siège.",
+      calcTitle: "Payez uniquement le backup — 5 / 10 / 20 To S3",
+      calcSubtitle: "Sans forfait ni nœud supplémentaire. Compare les suites par utilisateur aux boîtes Hetzner (5, 10, 20 To).",
       calcLabel: "Utilisateurs estimés",
       calcGbLabel: "Consommation estimée par utilisateur",
       calcBtTitle: "Cloud Big Tech",
       calcBtNote: "20 €/utilisateur/mois fixe (bureautique, e-mail, drive et mots de passe).",
-      calcBxTitle: "bitXu Cloud (calcul + espace)",
+      calcBxTitle: "bitXu Backup S3 (Hetzner Storage Box)",
       calcSaveTitle: "Économie estimée avec bitXu Cloud",
       calcPerUserSuffix: "/utilisateur/mois (est.)",
       calcBtPerUserSuffix: "/utilisateur/mois",
@@ -918,12 +1008,12 @@
       calcGbNeededLbl: "Consommation totale estimée",
       calcGbAvailLbl: "Stockage dédié provisionné",
       calcGbFreeLbl: "Espace libre restant",
-      calcSharedComputeLbl: "Hôte contexte UE partagé (0 €)",
-      calcTeamNodeLbl: "Nœud d'équipe (20 €/mois)",
+      calcSharedComputeLbl: "Backup S3 seul (0 € par utilisateur)",
+      calcTeamNodeLbl: "Backup S3 seul (0 € par utilisateur)",
       calcUsablePerUserLbl: "utilisables par utilisateur",
       calcUsedLbl: "utilisé",
       calcBoxSuffix: "boîte(s)",
-      calcDisclaimer: "Comparaison réaliste (bitXu Cloud seul) : dès 6 utilisateurs, le calculateur ajoute un nœud dédié à 20 €/mois en plus du stockage Hetzner pour comparer équitablement avec Google Workspace / M365. Le matériel local n'est pas inclus ; le logiciel est gratuit (ELv2).",
+      calcDisclaimer: "Comparaison honnête : stockage backup S3 uniquement (sans forfait). Hetzner BX21 (5 To 24 €), BX31 (10 To 45 €), BX41 (20 To 89 €). Logiciel auto-hébergé gratuit (ELv2).",
       packsTitle: "3 Packs de Souveraineté en un clic",
       packsLead: "Chaque Pack vérifie CPU, RAM, stockage et profil avant déploiement.",
       topoTitle: "Un seul plan de contrôle. Trois topologies indépendantes.",
@@ -942,7 +1032,7 @@
         ["Propriété des données", "Louées et soumises aux hausses de prix", "100% à vous sur matériel propre, VPS ou boîte UE chiffrée"],
         ["Confidentialité", "Analyse permanente pour la publicité", "Zéro traqueur. DNS interne + TLS + chiffrement Zero-Knowledge"],
         ["Intelligence Artificielle", "Mémoire captive ; vos chats entraînent leurs modèles", "Fournisseurs 0-rétention + mémoire MCP propre"],
-        ["Évolutivité", "Abonnements mensuels croissants par utilisateur", "2 Go gratuits + boîtes linéaires 4,45–7,90 €/To"],
+        ["Évolutivité", "Abonnements croissants par siège", "Essai 2 Go + boîtes 1:1 Hetzner 5/10/20 To (4,45–4,80 €/To)"],
         ["Résilience aux pannes", "Tout s'arrête si le cloud ou la fibre coupe", "Bitxu local-first + Anywhere fédéré (*.is.bitxu.com)"]
       ],
       techTitle: "Sous le capot (ingénierie transparente)",
@@ -981,9 +1071,12 @@
       fxCoreTitle: "O SEU CONTEXTO",
       fxLivingRoom: "Sala",
       fxOrbitTags: ["Docs", "Dados", "Memória", "Cofre"],
+      fxPersonTitle: "VOCÊ",
+      fxPersonSubCaptive: "5 contextos separados",
+      fxSiloPrefix: "Contexto",
       fxStatusSov: "100% Seu · {n} ferramenta(s) ligada(s)",
       fxStatusSovZero: "100% Seu · Isolado",
-      fxStatusCap: "0% Seu · Sugado para silos",
+      fxStatusCap: "5 contextos separados sobre você",
       manEyebrow: "A plataforma que não querem que tenha",
       manTitle: "Recupere a propriedade face aos tecnoligarcas.",
       manLead: "Hoje, Zuckerberg, Page, Musk, Altman e Amodei dão comodidade a um preço oculto: capturam o seu contexto, vendem os seus dados e controlam o seu valor. A bitXu inverte o jogo. O seu contexto vive no seu Núcleo Soberano: as plataformas deles são apenas ferramentas intercambiáveis.",
@@ -1039,16 +1132,16 @@
       obPathFreeH: "Plano Gratuito · Contexto",
       obPathFreePrice: "0 €/mês",
       obPathFreeP: "2 GB sempre ligados e 10 GB/mês de tráfego. Ideal para testar ou servir de ponte quando instala um Bitxu na sua sala.",
-      obPathCloudChip: "Hetzner UE · Tráfego ilimitado",
-      obPathCloudH: "Caixa dedicada bitXu Cloud",
-      obPathCloudPrice: "Desde 7,90 €/mês (1 TB)",
-      obPathCloudP: "1, 5, 10 ou 20 TB dedicados na UE (escala linear acima de 20 TB). Paga primeiro via Stripe, ativa automaticamente.",
+      obPathCloudChip: "Hetzner Storage Box · Só backup",
+      obPathCloudH: "Backup S3 externo (5 / 10 / 20 TB)",
+      obPathCloudPrice: "Desde 24 €/mês (5 TB)",
+      obPathCloudP: "Revenda 1:1 Hetzner BX21/BX31/BX41 com camada S3. Apenas backups externos: as suas apps continuam ativas se cancelar. Cobrança dia 25 (5 dias).",
       obPathSelfChip: "0 € licença",
       obPathSelfH: "Auto-hospedagem (Casa / VPS)",
       obPathSelfPrice: "0 € / o seu disco",
       obPathSelfP: "Descarregue Bitxu para instalar na sua sala ou VPS próprio. Capacidade ilimitada no seu disco, federável com o plano gratuito.",
-      obPlanSelectLbl: "Escolha a capacidade dedicada Hetzner UE (ativada via API após pagamento Stripe):",
-      obS3EuNote: "100% europeu (Hetzner fsn1/hel1), tráfego ilimitado, utilizadores ilimitados e modelo sem risco (pay-first).",
+      obPlanSelectLbl: "Escolha a capacidade backup Hetzner Storage Box (5 / 10 / 20 TB, ativada após pagamento Stripe):",
+      obS3EuNote: "Apenas backup S3 · fsn1 (DE) ou hel1 (FI) · Tráfego ilimitado · 100 subcontas · RAID + checksums (host único UE) · Dia 25 (5 dias de tolerância).",
       obSelfhostH: "Implementação soberana num comando",
       obSelfhostP: "Execute o mesmo plano de controlo quando instala um Bitxu na sua sala ou num VPS e federe com os seus 2 GB gratuitos.",
       obGithubBtn: "Descarregar código no GitHub (bitxu-com)",
@@ -1073,8 +1166,23 @@
       obZkCopy: "Copiar chave",
       obZkCopied: "Chave copiada ✓",
       obZkDownload: "Descarregar .txt",
-      obUpgradeBtn: "Encomendar / Ampliar caixa (Stripe)",
-      obUpgradeFreeNote: "Está no Plano Gratuito (2 GB). Encomende uma caixa Hetzner dedicada quando quiser: 1 TB (7,90 €), 5 TB (24 €), 10 TB (45 €) ou 20 TB (89 €).",
+      obUpgradeBtn: "Subscrever / Alterar backup (Stripe)",
+      obUpgradeFreeNote: "Está no teste gratuito (2 GB local). Adicione backup Hetzner quando quiser: 5 TB (24 €), 10 TB (45 €) ou 20 TB (89 €).",
+      obCheckoutCanceled: "Checkout cancelado. Nenhuma caixa Hetzner criada (risco zero).",
+      obCheckoutSuccess: "Pagamento Stripe confirmado! A ativar Hetzner Storage Box…",
+      obPortalReturned: "Regressou do Portal Stripe. Estado atualizado.",
+      obPortalSandbox: "Portal Stripe pronto (pré-visualização).",
+      obGraceAlertFmt: "Pagamento pendente — 5 dias de tolerância até {deadline}. Atualize o cartão no Portal Stripe. As suas apps locais continuam 100% ativas.",
+      obNextChargeLbl: "Próxima cobrança (dia 25):",
+      obNoInvoices: "Ainda sem faturas.",
+      obViewStripeBtn: "Ver / Pagar no Stripe",
+      obDownloadPdfBtn: "Descarregar PDF",
+      obInvoicesTitle: "Faturas (download PDF)",
+      obRefreshBillingBtn: "Atualizar estado e faturas",
+      obBillingRoleNote: "Apenas backup S3 externo (zero paragem nas suas apps locais). Cobrança dia 25; 5 dias antes da remoção auto Hetzner.",
+      obBillingTitle: "Subscrição, cobrança dia 25 e faturas",
+      obPortalBtn: "Gerir cartão e plano (Portal Stripe)",
+      obLocationLbl: "Localização UE (Hetzner):",
       obUpgradePending: "A criar sessão Stripe Checkout…",
       obUpgradeSandbox: "Sessão pronta (pré-visualização): {plan} ({price}/mês). A caixa ativa automaticamente após pagamento.",
       obDoneDownloadBtn: "Descarregar e instalar no meu servidor",
@@ -1084,20 +1192,20 @@
       obCheck2: "Envie o primeiro documento ou nota para o seu Espaço Soberano.",
       obCheck3: "Ligue o seu Agente Soberano via MCP ou federe um Bitxu na sua sala.",
       pricingEyebrow: "Preços UE transparentes e lineares",
-      pricingTitle: "Preços diretos por caixa Hetzner — menos €/TB ao crescer",
-      pricingLead: "2 GB grátis para experimentar sem armadilhas. Para backups S3/UE simples, alugue uma caixa dedicada Hetzner (tráfego ilimitado, zero taxas por utilizador, 4,45 €/TB linear acima de 20 TB) — ou instale no seu servidor ou Bitxu local.",
+      pricingTitle: "Preço 1:1 Hetzner Storage Box backup — só 5 / 10 / 20 TB",
+      pricingLead: "Teste grátis (2 GB). Pague apenas pelo backup S3 utilizado — sem pacotes nem taxas por utilizador. Cobrança dia 25 com 5 dias de tolerância.",
       pricingCta: "Escolher este plano",
       pricingFreeCta: "Começar grátis",
       pricingCustomCta: "Planear cluster",
       pricingPerMo: "/mês",
       pricingSelfhostNote: "Prefere zero mensalidades? Descarregue Bitxu (ELv2, source-available) e instale um Bitxu na sua sala ou VPS próprio: 0 € de licença.",
-      calcTitle: "Calculadora honesta bitXu Cloud: Cálculo + Espaço",
-      calcSubtitle: "Inclui host UE partilhado para 1–5 utilizadores (0 €) ou nó dedicado de equipa (20 €/mês) a partir de 6 utilizadores, mais caixas Hetzner lineares.",
+      calcTitle: "Pague apenas pelo backup — 5 / 10 / 20 TB S3",
+      calcSubtitle: "Sem pacotes nem nós extra. Compara licenças por utilizador com caixas Hetzner (5, 10, 20 TB).",
       calcLabel: "Utilizadores estimados",
       calcGbLabel: "Consumo estimado por utilizador",
       calcBtTitle: "Nuvem Big Tech",
       calcBtNote: "20 €/utilizador/mês fixo (escritório, e-mail, drive e palavras-passe).",
-      calcBxTitle: "bitXu Cloud (cálculo + espaço)",
+      calcBxTitle: "bitXu Backup S3 (Hetzner Storage Box)",
       calcSaveTitle: "Poupança estimada com bitXu Cloud",
       calcPerUserSuffix: "/utilizador/mês (est.)",
       calcBtPerUserSuffix: "/utilizador/mês",
@@ -1107,12 +1215,12 @@
       calcGbNeededLbl: "Consumo total estimado",
       calcGbAvailLbl: "Espaço dedicado contratado",
       calcGbFreeLbl: "Espaço livre restante",
-      calcSharedComputeLbl: "Host contexto UE partilhado (0 €)",
-      calcTeamNodeLbl: "Nó de equipa (20 €/mês)",
+      calcSharedComputeLbl: "Só backup S3 (0 € extra por utilizador)",
+      calcTeamNodeLbl: "Só backup S3 (0 € extra por utilizador)",
       calcUsablePerUserLbl: "disponíveis por utilizador",
       calcUsedLbl: "usado",
       calcBoxSuffix: "caixa(s)",
-      calcDisclaimer: "Cálculo realista (apenas bitXu Cloud): a partir de 6 utilizadores inclui um nó dedicado de 20 €/mês além da caixa Hetzner para comparar de forma justa com Google Workspace / M365. Hardware local não incluído; software gratuito (ELv2).",
+      calcDisclaimer: "Cálculo honesto: apenas backup S3 externo (sem pacotes). Hetzner BX21 (5 TB 24 €), BX31 (10 TB 45 €), BX41 (20 TB 89 €). Software autoalojado gratuito (ELv2).",
       packsTitle: "3 Packs de Soberania num clique",
       packsLead: "Cada Pack valida CPU, RAM, disco e perfil antes de instalar.",
       topoTitle: "Um só plano de controlo. Três topologias independentes.",
@@ -1131,7 +1239,7 @@
         ["Propriedade dos dados", "Alugados e sujeitos a aumentos", "100% seus no seu hardware, VPS ou caixa UE encriptada"],
         ["Privacidade", "Varredura contínua para perfil e anúncios", "Zero rastreadores. DNS interno + TLS + Zero-Knowledge"],
         ["Inteligência Artificial", "Memória cativa; os chats treinam modelos alheios", "Fornecedores 0-retention + memória MCP própria"],
-        ["Escalabilidade", "Assinaturas mensais cada vez mais caras", "2 GB grátis + caixas lineares 4,45–7,90 €/TB"],
+        ["Escalabilidade", "Assinaturas mensais cada vez mais caras", "Teste 2 GB + caixas 1:1 Hetzner 5/10/20 TB (4,45–4,80 €/TB)"],
         ["Resiliência a apagões", "Tudo para se a nuvem ou fibra falhar", "Bitxu local-first + Anywhere federado (*.is.bitxu.com)"]
       ],
       techTitle: "Por baixo do capô (engenharia transparente)",
@@ -1170,9 +1278,12 @@
       fxCoreTitle: "DEIN KONTEXT",
       fxLivingRoom: "Wohnzimmer",
       fxOrbitTags: ["Docs", "Daten", "Speicher", "Tresor"],
+      fxPersonTitle: "DU",
+      fxPersonSubCaptive: "5 getrennte Kontexte",
+      fxSiloPrefix: "Kontext",
       fxStatusSov: "100% Deins · {n} Tool(s) verbunden",
       fxStatusSovZero: "100% Deins · Entkoppelt",
-      fxStatusCap: "0% Deins · Abgesaugt in Silos",
+      fxStatusCap: "5 getrennte Kontexte über dich",
       manEyebrow: "Die Plattform, die sie dir nicht gönnen",
       manTitle: "Hol dir dein Eigentum von den Tech-Oligarchen zurück.",
       manLead: "Heute bieten Zuckerberg, Page, Musk, Altman und Amodei bequeme Tools zu einem versteckten Preis: Sie vereinnahmen deinen Kontext, verkaufen deine Daten und kontrollieren deinen Wert. bitXu dreht das um. Dein Kontext liegt in deinem souveränen Kern — ihre Plattformen sind nur austauschbare Werkzeuge.",
@@ -1228,16 +1339,16 @@
       obPathFreeH: "Gratis-Tarif · Kontext",
       obPathFreePrice: "0 €/Monat",
       obPathFreeP: "2 GB rund um die Uhr und 10 GB/Monat Traffic. Ideal zum Testen oder als Brücke für dein Bitxu im Wohnzimmer.",
-      obPathCloudChip: "Hetzner EU · Unbegrenzter Traffic",
-      obPathCloudH: "Dedizierte bitXu Cloud-Box",
-      obPathCloudPrice: "Ab 7,90 €/Monat (1 TB)",
-      obPathCloudP: "1, 5, 10 oder 20 TB dediziert in der EU (linear über 20 TB). Erst Stripe-Zahlung, dann automatische Bereitstellung.",
+      obPathCloudChip: "Hetzner Storage Box · Nur Backup",
+      obPathCloudH: "Externes Backup S3 (5 / 10 / 20 TB)",
+      obPathCloudPrice: "Ab 24 €/Monat (5 TB)",
+      obPathCloudP: "1:1 Hetzner BX21/BX31/BX41 mit S3-Schicht. Nur externe Backups: lokale Apps bleiben bei Kündigung online. Abrechnung am 25. (5 Tage Frist).",
       obPathSelfChip: "0 € Lizenz",
       obPathSelfH: "Self-Hosting (Zuhause / VPS)",
       obPathSelfPrice: "0 € / eigene Platte",
       obPathSelfP: "Lade Bitxu für dein Wohnzimmer oder deinen VPS herunter. Unbegrenzter lokaler Speicher, koppelbar mit dem Gratis-Tarif.",
-      obPlanSelectLbl: "Wähle deine dedizierte Hetzner-EU-Kapazität (API-Aktivierung nach Stripe-Zahlung):",
-      obS3EuNote: "100% europäisch (Hetzner fsn1/hel1), unbegrenzter Traffic, unbegrenzte Nutzer, risikofreies Pay-First-Prinzip.",
+      obPlanSelectLbl: "Hetzner Storage Box Backup-Kapazität wählen (5 / 10 / 20 TB, Start nach Stripe-Zahlung):",
+      obS3EuNote: "Nur Backup-S3 · fsn1 (DE) oder hel1 (FI) · Unbegrenzter Traffic · 100 Unterkonten · RAID + Prüfsummen (1 EU-Host) · Abrechnung am 25. (5 Tage Frist).",
       obSelfhostH: "Souveränes Setup mit 1 Befehl",
       obSelfhostP: "Betreibe exakt dieselbe Steuerungsebene auf deinem Bitxu im Wohnzimmer oder VPS und kopple sie mit deinem 2-GB-Gratis-Kontext.",
       obGithubBtn: "Quellcode auf GitHub laden (bitxu-com)",
@@ -1262,8 +1373,23 @@
       obZkCopy: "Schlüssel kopieren",
       obZkCopied: "Kopiert ✓",
       obZkDownload: ".txt herunterladen",
-      obUpgradeBtn: "Box buchen / upgraden (Stripe)",
-      obUpgradeFreeNote: "Du nutzt den Gratis-Tarif (2 GB). Buche jederzeit eine Hetzner-Box: 1 TB (7,90 €), 5 TB (24 €), 10 TB (45 €) oder 20 TB (89 €).",
+      obUpgradeBtn: "Backup buchen / ändern (Stripe)",
+      obUpgradeFreeNote: "Du nutzt den Gratis-Test (2 GB lokal). Buche jederzeit Backup-Speicher: 5 TB (24 €), 10 TB (45 €) oder 20 TB (89 €).",
+      obCheckoutCanceled: "Checkout abgebrochen. Keine Hetzner-Box bestellt (Null Risiko).",
+      obCheckoutSuccess: "Stripe-Zahlung bestätigt! Hetzner Storage Box wird bereitgestellt…",
+      obPortalReturned: "Zurück aus dem Stripe Portal. Status aktualisiert.",
+      obPortalSandbox: "Stripe Portal bereit (Vorschau).",
+      obGraceAlertFmt: "Zahlung ausstehend — 5 Tage Frist bis {deadline}. Bitte Karte im Stripe Portal aktualisieren. Lokale Bitxu-Apps bleiben 100% online.",
+      obNextChargeLbl: "Nächste Belastung (25.):",
+      obNoInvoices: "Noch keine Rechnungen vorhanden.",
+      obViewStripeBtn: "Bei Stripe ansehen / zahlen",
+      obDownloadPdfBtn: "PDF laden",
+      obInvoicesTitle: "Rechnungen (PDF-Download)",
+      obRefreshBillingBtn: "Status & Rechnungen aktualisieren",
+      obBillingRoleNote: "Nur externes Backup-S3 (kein Ausfall lokaler Apps). Abrechnung am 25.; 5 Tage Frist vor automatischer Hetzner-Löschung.",
+      obBillingTitle: "Abo, Abrechnung am 25. & Rechnungen",
+      obPortalBtn: "Karte & Tarif verwalten (Stripe Portal)",
+      obLocationLbl: "EU-Standort (Hetzner):",
       obUpgradePending: "Stripe-Checkout wird erstellt…",
       obUpgradeSandbox: "Checkout bereit (Vorschau): {plan} ({price}/Monat). Aktivierung automatisch nach Zahlung.",
       obDoneDownloadBtn: "Herunterladen & selbst installieren",
@@ -1273,20 +1399,20 @@
       obCheck2: "Lade dein erstes Dokument oder eine Notiz in deinen Kontextraum hoch.",
       obCheck3: "Verbinde deinen KI-Agenten per MCP oder kopple ein Bitxu im Wohnzimmer.",
       pricingEyebrow: "Transparente, lineare EU-Preise",
-      pricingTitle: "Direkte Hetzner-Box-Preise — günstigerer TB-Preis beim Wachsen",
-      pricingLead: "2 GB gratis zum Testen ohne Haken. Für einfache S3/EU-Backups mietest du eine dedizierte Hetzner-Box (unbegrenzter Traffic, keine Sitzplatzgebühren, linear 4,45 €/TB über 20 TB) — oder installierst Bitxu auf deinem eigenen Server bzw. lokalen Bitxu.",
+      pricingTitle: "1:1 Hetzner Storage Box Backup-Preise — nur 5 / 10 / 20 TB",
+      pricingLead: "2 GB gratis testen. Zahle nur für genutzten Backup-S3-Speicher — keine Pakete, keine Nutzergebühren. Abrechnung am 25. mit 5 Tagen Frist.",
       pricingCta: "Plan wählen",
       pricingFreeCta: "Gratis starten",
       pricingCustomCta: "Cluster planen",
       pricingPerMo: "/Monat",
       pricingSelfhostNote: "Lieber null Monatsgebühren? Lade Bitxu (ELv2, source-available) herunter und installiere ein Bitxu im Wohnzimmer oder auf deinem VPS: 0 € Lizenz.",
-      calcTitle: "Ehrlicher bitXu Cloud-Rechner: Compute + Speicher",
-      calcSubtitle: "Inkl. gemeinsamem EU-Host für 1–5 Nutzer (0 €) oder dediziertem Team-Node (20 €/Monat) ab 6 Nutzern, plus lineare Hetzner-Boxen.",
+      calcTitle: "Zahle nur für Backup-Speicher — 5 / 10 / 20 TB S3",
+      calcSubtitle: "Keine Pakete oder Extra-Nodes. Vergleicht Sitzplatz-Abos mit Hetzner-Boxen (5, 10, 20 TB).",
       calcLabel: "Geschätzte Nutzer",
       calcGbLabel: "Geschätzter Bedarf pro Nutzer",
       calcBtTitle: "Big-Tech-Cloud",
       calcBtNote: "Fix 20 €/Nutzer/Monat (Office, Mail, Drive & Passwörter pro Sitzplatz).",
-      calcBxTitle: "bitXu Cloud (Compute + Speicher)",
+      calcBxTitle: "bitXu Backup S3 (Hetzner Storage Box)",
       calcSaveTitle: "Geschätzte Ersparnis mit bitXu Cloud",
       calcPerUserSuffix: "/Nutzer/Monat (ca.)",
       calcBtPerUserSuffix: "/Nutzer/Monat",
@@ -1296,12 +1422,12 @@
       calcGbNeededLbl: "Gesamter Speicherbedarf",
       calcGbAvailLbl: "Dedizierter Speicher",
       calcGbFreeLbl: "Freier Speicher",
-      calcSharedComputeLbl: "Gemeinsamer EU-Host (0 €)",
-      calcTeamNodeLbl: "Team-Node (20 €/Monat)",
+      calcSharedComputeLbl: "Nur Backup-S3 (0 € extra pro Nutzer)",
+      calcTeamNodeLbl: "Nur Backup-S3 (0 € extra pro Nutzer)",
       calcUsablePerUserLbl: "pro Nutzer verfügbar",
       calcUsedLbl: "belegt",
       calcBoxSuffix: "Box(en)",
-      calcDisclaimer: "Realistische Rechnung (nur bitXu Cloud): ab 6 Nutzern rechnet der Rechner einen 20 €/Monat Team-Node zu den Hetzner-Boxen hinzu, für einen fairen Vergleich mit Google Workspace / M365. Lokale Hardware ist nicht enthalten; die Software ist gratis (ELv2).",
+      calcDisclaimer: "Ehrlicher Umfang: nur externer Backup-S3-Speicher (ohne Pakete). Hetzner BX21 (5 TB 24 €), BX31 (10 TB 45 €), BX41 (20 TB 89 €). Self-Hosting ist kostenlos (ELv2).",
       packsTitle: "3 Souveränitäts-Pakete mit einem Klick",
       packsLead: "Jedes Paket prüft CPU, RAM, Speicher und Profil vor der Installation.",
       topoTitle: "Eine Steuerungsebene. Drei unabhängige Topologien.",
@@ -1320,7 +1446,7 @@
         ["Dateneigentum", "Gemietet und anfällig für Preiserhöhungen", "100% deins auf eigener Hardware, VPS oder EU-Box"],
         ["Privatsphäre", "Dauerhaftes Scannen für Werbung", "Null Tracker. Internes DNS + TLS + Zero-Knowledge"],
         ["Künstliche Intelligenz", "Gefangener Speicher; Chats trainieren fremde Modelle", "0-Retention-Anbieter + eigener MCP-Speicher"],
-        ["Skalierbarkeit", "Steigende Monatsabos pro Person", "2 GB gratis + lineare 4,45–7,90 €/TB-Boxen"],
+        ["Skalierbarkeit", "Steigende Monatsabos pro Person", "2 GB Test + 1:1 Hetzner 5/10/20 TB Backup-Boxen (4,45–4,80 €/TB)"],
         ["Ausfallsicherheit", "Stillstand bei Cloud- oder Netzausfall", "Local-First-Bitxu + föderiertes Anywhere (*.is.bitxu.com)"]
       ],
       techTitle: "Unter der Haube (transparente Technik)",
@@ -1359,9 +1485,12 @@
       fxCoreTitle: "EL TEU CONTEXT",
       fxLivingRoom: "Saló",
       fxOrbitTags: ["Docs", "Dades", "Memòria", "Vault"],
+      fxPersonTitle: "TU",
+      fxPersonSubCaptive: "5 contexts separats",
+      fxSiloPrefix: "Context",
       fxStatusSov: "100% Teu · {n} eina/es connectada/es",
       fxStatusSovZero: "100% Teu · Aïllat",
-      fxStatusCap: "0% Teu · Drenat cap a sitges",
+      fxStatusCap: "5 contexts separats sobre tu",
       manEyebrow: "La plataforma que no volen que tinguis",
       manTitle: "Recupera la propietat davant dels tecnoligarques.",
       manLead: "Avui, Zuckerberg, Page, Musk, Altman i Amodei t'ofereixen eines còmodes amb un peatge ocult: capturen el teu context, venen les teves dades, entrenen els seus models amb la teva vida i controlen el teu valor. bitXu gira la truita. El teu context viu al teu Nucli Sobirà: les seves plataformes són només eines intercanviables.",
@@ -1417,16 +1546,16 @@
       obPathFreeH: "Capa Gratuïta · Context",
       obPathFreePrice: "0 €/mes",
       obPathFreeP: "2 GB sempre connectats i 10 GB/mes de trànsit. Ideal per provar Bitxu o fer de pont gratuït quan t'instal·les un Bitxu al saló.",
-      obPathCloudChip: "Hetzner UE · Trànsit il·limitat",
-      obPathCloudH: "Caixa dedicada bitXu Cloud",
-      obPathCloudPrice: "Des de 7,90 €/mes (1 TB)",
-      obPathCloudP: "1, 5, 10 o 20 TB dedicats a Hetzner UE (escala lineal sobre 20 TB). Primer pagues per Stripe, després es crea automàticament.",
+      obPathCloudChip: "Hetzner Storage Box · Només backup",
+      obPathCloudH: "Backup S3 extern (5 / 10 / 20 TB)",
+      obPathCloudPrice: "Des de 24 €/mes (5 TB)",
+      obPathCloudP: "Revenda 1:1 d'Hetzner BX21/BX31/BX41 amb capa S3. Només backups externs: les teves apps segueixen operatives si cancel·les. Cobrament dia 25 (5 dies de gràcia).",
       obPathSelfChip: "0 € llicència",
       obPathSelfH: "Autoallotjament (Casa / VPS)",
       obPathSelfPrice: "0 € / el teu disc",
       obPathSelfP: "Descarrega Bitxu per instal·lar-te un Bitxu al saló o en un VPS propi. Capacitat il·limitada al teu disc i federable amb la capa gratuïta.",
-      obPlanSelectLbl: "Tria la capacitat dedicada Hetzner UE (s'activarà via API després del pagament Stripe):",
-      obS3EuNote: "100% europeu (Hetzner fsn1/hel1), trànsit il·limitat inclòs, usuaris il·limitats i model sense risc: només s'aprovisiona un cop cobrat.",
+      obPlanSelectLbl: "Tria la capacitat de backup Hetzner Storage Box (5 / 10 / 20 TB, alta auto després del pagament Stripe):",
+      obS3EuNote: "Només backup S3 · fsn1 (DE) o hel1 (FI) · Trànsit il·limitat · 100 subcomptes · RAID + checksums (host únic UE) · Cobrament dia 25 amb 5 dies de gràcia.",
       obSelfhostH: "Desplegament sobirà en 1 comanda",
       obSelfhostP: "Corre el mateix pla de control quan t'instal·lis un Bitxu al saló o en un VPS propi. Després pots federar-lo amb el teu espai gratuït de 2 GB.",
       obGithubBtn: "Descarregar codi a GitHub (bitxu-com)",
@@ -1451,8 +1580,23 @@
       obZkCopy: "Copiar clau",
       obZkCopied: "Clau copiada ✓",
       obZkDownload: "Descarregar .txt",
-      obUpgradeBtn: "Contractar / Ampliar caixa (Stripe)",
-      obUpgradeFreeNote: "Ara estàs a la Capa Gratuïta (2 GB). Pots contractar una caixa dedicada Hetzner quan vulguis: 1 TB (7,90 €), 5 TB (24 €), 10 TB (45 €) o 20 TB (89 €).",
+      obUpgradeBtn: "Subscriure / Canviar backup (Stripe)",
+      obUpgradeFreeNote: "Estàs a la prova gratuïta (2 GB local). Afegeix backup S3 Hetzner quan vulguis: 5 TB (24 €), 10 TB (45 €) o 20 TB (89 €).",
+      obCheckoutCanceled: "Checkout cancel·lat. No s'ha contractat cap caixa Hetzner (risc zero).",
+      obCheckoutSuccess: "Pagament Stripe confirmat! Aprovisionant la teva Hetzner Storage Box de backup…",
+      obPortalReturned: "Has tornat del Portal Stripe. Estat actualitzat.",
+      obPortalSandbox: "Portal Stripe preparat (vista prèvia): gestiona targeta, NIF i baixa quan es connecti Stripe real.",
+      obGraceAlertFmt: "Pagament pendent — període de gràcia de 5 dies fins {deadline}. Actualitza la targeta al Portal Stripe. Les teves apps locals segueixen 100% operatives.",
+      obNextChargeLbl: "Propera càrrega (dia 25):",
+      obNoInvoices: "Encara no hi ha factures. Es generen automàticament en pagar per Stripe.",
+      obViewStripeBtn: "Veure / Pagar a Stripe",
+      obDownloadPdfBtn: "Descarregar PDF",
+      obInvoicesTitle: "Factures (descàrrega PDF)",
+      obRefreshBillingBtn: "Actualitzar estat i factures",
+      obBillingRoleNote: "Només backup S3 extern (zero caiguda de les teves apps locals si no pagues o cancel·les). Cobrament dia 25; 5 dies de gràcia abans de baixa auto a Hetzner.",
+      obBillingTitle: "Subscripció, cobrament dia 25 i factures",
+      obPortalBtn: "Gestionar targeta i pla (Portal Stripe)",
+      obLocationLbl: "Ubicació UE (Hetzner):",
       obUpgradePending: "Creant sessió de Stripe Checkout…",
       obUpgradeSandbox: "Sessió de pagament preparada (mode vista prèvia): pla {plan} ({price}/mes). La caixa s'activa automàticament un cop cobrada.",
       obDoneDownloadBtn: "Descarregar i instal·lar al meu servidor",
@@ -1462,20 +1606,20 @@
       obCheck2: "Puja el primer document o nota al teu Espai de Context Sobirà.",
       obCheck3: "Connecta el teu Agent Sobirà via MCP o federa un Bitxu al saló.",
       pricingEyebrow: "Preus UE transparents i lineals",
-      pricingTitle: "Preus directes per caixa Hetzner — menys €/TB en créixer",
-      pricingLead: "2 GB gratuïts perquè el provis sense trampa. Quan vulguis backups S3/UE senzills, lloga una caixa dedicada Hetzner (trànsit il·limitat, zero llicències per usuari i 4,45 €/TB lineal sobre 20 TB) — o instal·la'l al teu propi servidor o Bitxu local.",
+      pricingTitle: "Preu 1:1 Hetzner Storage Box backup — només 5 / 10 / 20 TB",
+      pricingLead: "Prova Bitxu gratis (2 GB). Paga només per l'emmagatzematge S3 de backup que facis servir — sense paquets ni llicències per usuari. Cobrament dia 25 amb 5 dies de gràcia.",
       pricingCta: "Triar aquest pla",
       pricingFreeCta: "Començar gratis",
       pricingCustomCta: "Planificar clúster",
       pricingPerMo: "/mes",
       pricingSelfhostNote: "Prefereixes zero quotes mensuals? Descarrega Bitxu (ELv2, source-available) i instal·la't un Bitxu al saló o en un VPS propi: 0 € de llicència i federable amb la teva capa gratuïta de 2 GB.",
-      calcTitle: "Calculadora honesta bitXu Cloud: Còmput + Espai",
-      calcSubtitle: "Inclou host UE compartit per a 1–5 usuaris (0 €) o node dedicat d'equip de 20 €/mes a partir de 6 usuaris, més caixes Hetzner lineals sense llicències per persona.",
+      calcTitle: "Paga només pel backup — 5 / 10 / 20 TB S3",
+      calcSubtitle: "Sense paquets ni nodes extra. Compara quotes per usuari amb caixes Hetzner Storage Box (5, 10, 20 TB o caixes de 20 TB apilades).",
       calcLabel: "Usuaris estimats",
       calcGbLabel: "Consum estimat per usuari",
       calcBtTitle: "Núvol Big Tech",
       calcBtNote: "20 €/usuari/mes fix (oficina, correu, disc i contrasenyes; pagues per cada persona).",
-      calcBxTitle: "bitXu Cloud (còmput + espai)",
+      calcBxTitle: "bitXu Backup S3 (Hetzner Storage Box)",
       calcSaveTitle: "Estalvi Estimat amb bitXu Cloud",
       calcPerUserSuffix: "/usuari/mes (estimat)",
       calcBtPerUserSuffix: "/usuari/mes",
@@ -1485,12 +1629,12 @@
       calcGbNeededLbl: "Consum total estimat",
       calcGbAvailLbl: "Espai dedicat contractat",
       calcGbFreeLbl: "Espai lliure restant",
-      calcSharedComputeLbl: "Host context UE compartit (0 €)",
-      calcTeamNodeLbl: "Node d'equip (20 €/mes)",
+      calcSharedComputeLbl: "Només backup S3 (0 € extra per usuari)",
+      calcTeamNodeLbl: "Només backup S3 (0 € extra per usuari)",
       calcUsablePerUserLbl: "disponibles per usuari",
       calcUsedLbl: "ocupat",
       calcBoxSuffix: "caixa/es",
-      calcDisclaimer: "Càlcul realista (només bitXu Cloud): a partir de 6 usuaris suma un node dedicat de 20 €/mes a més de la caixa Hetzner perquè la comparació amb Google Workspace / M365 sigui justa. El maquinari local no hi està inclòs; si t'instal·les un Bitxu al saló, el programari és gratuït (ELv2).",
+      calcDisclaimer: "Càlcul realista: només capacitat S3 de backup extern (sense paquets). Hetzner BX21 (5 TB 24 €), BX31 (10 TB 45 €), BX41 (20 TB 89 €). El programari Bitxu autoallotjat és gratuït (ELv2).",
       packsTitle: "3 Packs de Sobirania instal·lables en un clic",
       packsLead: "Cada Pack valida automàticament la CPU, RAM, disc i perfil abans de desplegar.",
       topoTitle: "Un sol pla de control. Tres entorns independents.",
@@ -1509,7 +1653,7 @@
         ["Propietat de les dades", "Llogades i subjectes a canvis de preu", "100% teves al teu hardware, VPS o caixa UE xifrada"],
         ["Privacitat", "Escaneig per perfilat i publicitat", "Zero espies. DNS intern + TLS + xifratge Zero-Knowledge"],
         ["Intel·ligència Artificial", "Memòria captiva; els xats entrenen models", "Proveïdors 0-retention + memòria pròpia MCP"],
-        ["Escalabilitat", "Plans mensuals cada cop més cars per usuari", "Capa gratuïta 2 GB + caixes lineals 4,45–7,90 €/TB"],
+        ["Escalabilitat", "Plans mensuals cada cop més cars per usuari", "Prova 2 GB + caixes 1:1 Hetzner 5/10/20 TB (4,45–4,80 €/TB)"],
         ["Resiliència a apagades", "Tot cau si falla el núvol o la fibra", "Bitxu local-first + Anywhere federat (*.is.bitxu.com)"]
       ],
       techTitle: "Sota el capó (enginyeria transparent)",
@@ -1580,7 +1724,10 @@
     email: "",
     slug: "",
     path: "free",
-    selectedPlanId: "tier-1tb",
+    selectedPlanId: "tier-5tb",
+    selectedLocation: "fsn1",
+    billingSub: null,
+    invoices: [],
     selectedGoals: ["context_agents", "vault"],
     recoveryKey: "",
     provisioned: null,
@@ -1831,7 +1978,11 @@
     setText("t-ob-path-self-price", t.obPathSelfPrice);
     setText("t-ob-path-self-p", t.obPathSelfP);
     setText("t-ob-plan-select-lbl", t.obPlanSelectLbl);
+    setText("t-ob-location-lbl", t.obLocationLbl);
     setText("t-ob-s3-eu-note", t.obS3EuNote);
+    document.querySelectorAll("#ob-loc-pills button[data-loc]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.loc === ob.selectedLocation);
+    });
     setText("t-ob-selfhost-h", t.obSelfhostH);
     setText("t-ob-selfhost-p", t.obSelfhostP);
     setText("btn-ob-back-2", t.obBack);
@@ -1968,7 +2119,9 @@
     setText("btn-zk-copy", ob.copied ? t.obZkCopied : t.obZkCopy);
     setText("btn-zk-download", t.obZkDownload);
     setText("btn-ob-upgrade", t.obUpgradeBtn);
+    setText("btn-ob-portal", t.obPortalBtn);
     setText("btn-ob-restart", t.obRestartBtn);
+    renderBillingPanel();
     setText("t-ob-check-title", t.obCheckTitle);
     setText("t-ob-check-1", t.obCheck1);
     setText("t-ob-check-2", t.obCheck2);
@@ -2019,9 +2172,6 @@
         const pid = btn.dataset.pickPlan;
         if (pid === "tier-free") {
           ob.path = "free";
-        } else if (pid === "tier-enterprise") {
-          ob.path = "cloud";
-          ob.selectedPlanId = "tier-20tb";
         } else {
           ob.path = "cloud";
           ob.selectedPlanId = pid;
@@ -2036,31 +2186,26 @@
 
   const BIGTECH_PER_USER = 20;
 
-  function selectSpacePlan(seats, userGb) {
-    const computeCost = seats >= 6 ? 20 : 0;
-    let storageName = "Bitxu Box 1 TB (BX11)";
-    let capacityGb = 1000;
-    let storagePrice = 7.9;
+  function selectSpacePlan(_seats, userGb) {
+    let storageName = "Bitxu Backup S3 · 5 TB (BX21)";
+    let capacityGb = 5000;
+    let storagePrice = 24;
 
-    if (userGb <= 1000) {
-      storageName = "Bitxu Box 1 TB (BX11)";
-      capacityGb = 1000;
-      storagePrice = 7.9;
-    } else if (userGb <= 5000) {
-      storageName = "Bitxu Box 5 TB (BX21)";
+    if (userGb <= 5000) {
+      storageName = "Bitxu Backup S3 · 5 TB (BX21)";
       capacityGb = 5000;
       storagePrice = 24;
     } else if (userGb <= 10000) {
-      storageName = "Bitxu Box 10 TB (BX31)";
+      storageName = "Bitxu Backup S3 · 10 TB (BX31)";
       capacityGb = 10000;
       storagePrice = 45;
     } else if (userGb <= 20000) {
-      storageName = "Bitxu Box 20 TB (BX41)";
+      storageName = "Bitxu Backup S3 · 20 TB (BX41)";
       capacityGb = 20000;
       storagePrice = 89;
     } else {
       const boxes = Math.ceil(userGb / 20000);
-      storageName = boxes + "× Bitxu Box 20 TB (BX41)";
+      storageName = boxes + "× Bitxu Backup S3 · 20 TB (BX41)";
       capacityGb = boxes * 20000;
       storagePrice = boxes * 89;
     }
@@ -2069,8 +2214,8 @@
       name: storageName,
       capacityGb: capacityGb,
       storagePrice: storagePrice,
-      computeCost: computeCost,
-      price: Math.round((storagePrice + computeCost) * 100) / 100
+      computeCost: 0,
+      price: storagePrice
     };
   }
 
@@ -2285,7 +2430,10 @@
       window.BITXU_FX.setLabels({
         coreTitle: t.fxCoreTitle,
         livingRoom: t.fxLivingRoom,
-        orbitTags: t.fxOrbitTags
+        orbitTags: t.fxOrbitTags,
+        personTitle: t.fxPersonTitle,
+        personSubCaptive: t.fxPersonSubCaptive,
+        siloPrefix: t.fxSiloPrefix
       });
     }
 
@@ -2345,35 +2493,173 @@
       };
     }
 
+    try {
+      window.localStorage.setItem("bitxu_billing_session", JSON.stringify({
+        slug: slug,
+        email: ob.email.trim(),
+        location: ob.selectedLocation,
+        provisioned: ob.provisioned
+      }));
+    } catch (_err) {}
+
     ob.busy = false;
     ob.copied = false;
     ob.step = 4;
     renderOnboarding();
+    if (ob.provisioned && ob.provisioned.mode === "live" && ob.provisioned.instanceToken) {
+      refreshBillingState();
+    }
+  }
+
+  function renderBillingPanel() {
+    const t = I18N[lang];
+    setText("t-ob-billing-title", t.obBillingTitle);
+    setText("t-ob-billing-role-note", t.obBillingRoleNote);
+    setText("btn-ob-refresh-billing", t.obRefreshBillingBtn);
+    setText("t-ob-invoices-title", t.obInvoicesTitle);
+
+    const graceEl = document.getElementById("ob-grace-banner");
+    const metaEl = document.getElementById("ob-billing-meta");
+    const invEl = document.getElementById("ob-invoices-list");
+    const sub = ob.billingSub;
+
+    if (graceEl) {
+      if (sub && sub.subscription_status === "past_due_grace") {
+        graceEl.hidden = false;
+        graceEl.textContent = t.obGraceAlertFmt.replace("{deadline}", String(sub.grace_deadline_at || "").slice(0, 16).replace("T", " "));
+      } else {
+        graceEl.hidden = true;
+      }
+    }
+    if (metaEl) {
+      if (sub) {
+        const nextCharge = sub.next_charge_at ? String(sub.next_charge_at).slice(0, 10) : "—";
+        const boxInfo = (sub.storage_box_type || "none") + " · " + (sub.storage_box_location || ob.selectedLocation);
+        metaEl.innerHTML =
+          '<span class="chip ok">' + String(sub.subscription_status || "active") + "</span>" +
+          "<span>" + t.obNextChargeLbl + " <code>" + nextCharge + "</code></span>" +
+          "<span>Hetzner: <code>" + boxInfo + "</code></span>";
+      } else {
+        metaEl.innerHTML = '<span class="chip">' + ob.selectedLocation + "</span><span>" + t.obNextChargeLbl + " <code>25</code></span>";
+      }
+    }
+    if (invEl) {
+      const list = ob.invoices || [];
+      if (!list.length) {
+        invEl.innerHTML = '<div class="calc-meta">' + t.obNoInvoices + "</div>";
+      } else {
+        invEl.innerHTML = list.map((inv) => {
+          const amt = (((inv.amount_paid_cents || inv.amount_due_cents || 0) / 100)).toFixed(2);
+          const cur = String(inv.currency || "eur").toUpperCase();
+          const dt = String(inv.created_at || "").slice(0, 10);
+          return (
+            '<div class="ob-inv-row">' +
+              "<div><strong>" + (inv.number || inv.invoice_id) + "</strong> · " + amt + " " + cur + " · " + dt + ' <span class="chip">' + inv.status + "</span></div>" +
+              '<div class="ob-inv-actions">' +
+                '<button type="button" class="btn btn-secondary btn-sm" data-dl-inv="' + inv.invoice_id + '">' + t.obDownloadPdfBtn + "</button>" +
+                (inv.hosted_invoice_url ? '<a class="btn btn-secondary btn-sm" href="' + inv.hosted_invoice_url + '" target="_blank" rel="noopener noreferrer">' + t.obViewStripeBtn + "</a>" : "") +
+              "</div>" +
+            "</div>"
+          );
+        }).join("");
+        invEl.querySelectorAll("button[data-dl-inv]").forEach((btn) => {
+          btn.addEventListener("click", () => downloadInvoicePdf(btn.dataset.dlInv));
+        });
+      }
+    }
+  }
+
+  async function refreshBillingState() {
+    if (!ob.provisioned || !ob.provisioned.instanceToken) return;
+    const apiBase = (ob.provisioned.endpoint || window.BITXU_ONBOARDING_API || window.BITXU_CATALOG.onboarding.links.backupApiDefault).replace(/\/$/, "");
+    const headers = { "Authorization": "Bearer " + ob.provisioned.instanceToken };
+    try {
+      const [subResp, invResp] = await Promise.all([
+        fetch(apiBase + "/api/billing/subscription", { headers }),
+        fetch(apiBase + "/api/billing/invoices", { headers })
+      ]);
+      if (subResp.ok) ob.billingSub = await subResp.json();
+      if (invResp.ok) {
+        const d = await invResp.json();
+        ob.invoices = d.invoices || [];
+      }
+    } catch (_err) {}
+    renderBillingPanel();
+  }
+
+  async function openBillingPortal() {
+    const t = I18N[lang];
+    if (ob.provisioned && ob.provisioned.mode === "live" && ob.provisioned.instanceToken) {
+      try {
+        const apiBase = (ob.provisioned.endpoint || window.BITXU_ONBOARDING_API || window.BITXU_CATALOG.onboarding.links.backupApiDefault).replace(/\/$/, "");
+        const resp = await fetch(apiBase + "/api/billing/portal", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + ob.provisioned.instanceToken
+          },
+          body: JSON.stringify({ return_url: window.location.origin + window.location.pathname + "?billing=portal_return#onboarding" })
+        });
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data.portal_url && data.mode === "stripe_live") {
+            window.location.href = data.portal_url;
+            return;
+          }
+        }
+      } catch (_err) {}
+    }
+    ob.upgradeMsg = t.obPortalSandbox;
+    renderOnboarding();
+  }
+
+  async function downloadInvoicePdf(invoiceId) {
+    if (!ob.provisioned || !ob.provisioned.instanceToken) return;
+    const apiBase = (ob.provisioned.endpoint || window.BITXU_ONBOARDING_API || window.BITXU_CATALOG.onboarding.links.backupApiDefault).replace(/\/$/, "");
+    try {
+      const resp = await fetch(apiBase + "/api/billing/invoices/" + encodeURIComponent(invoiceId) + "/pdf", {
+        headers: { "Authorization": "Bearer " + ob.provisioned.instanceToken }
+      });
+      if (!resp.ok) return;
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "bitxu-invoice-" + invoiceId + ".pdf";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (_err) {}
   }
 
   async function triggerUpgradeCheckout() {
     const t = I18N[lang];
-    const desiredPlan = ob.path === "cloud" ? getPlanById(ob.selectedPlanId) : getPlanById("tier-1tb");
+    const desiredPlan = ob.path === "cloud" ? getPlanById(ob.selectedPlanId) : getPlanById("tier-5tb");
     ob.upgradeMsg = t.obUpgradePending;
     renderOnboarding();
 
     if (ob.provisioned && ob.provisioned.mode === "live" && ob.provisioned.instanceToken) {
       try {
-        const apiBase = (window.BITXU_ONBOARDING_API || window.BITXU_CATALOG.onboarding.links.backupApiDefault).replace(/\/$/, "");
+        const apiBase = (ob.provisioned.endpoint || window.BITXU_ONBOARDING_API || window.BITXU_CATALOG.onboarding.links.backupApiDefault).replace(/\/$/, "");
+        const retBase = window.location.origin + window.location.pathname;
         const resp = await fetch(apiBase + "/api/billing/checkout", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             "Authorization": "Bearer " + ob.provisioned.instanceToken
           },
-          body: JSON.stringify({ plan_id: desiredPlan.id })
+          body: JSON.stringify({
+            plan_id: desiredPlan.id,
+            location: ob.selectedLocation,
+            success_url: retBase + "?billing=success#onboarding",
+            cancel_url: retBase + "?billing=canceled#onboarding"
+          })
         });
         if (resp.ok) {
           const data = await resp.json();
           if (data.checkout_url && data.mode === "stripe_live") {
-            window.open(data.checkout_url, "_blank", "noopener");
-            ob.upgradeMsg = "";
-            renderOnboarding();
+            window.location.href = data.checkout_url;
             return;
           }
         }
@@ -2553,7 +2839,40 @@
       URL.revokeObjectURL(url);
     });
 
+    document.querySelectorAll("#ob-loc-pills button[data-loc]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        ob.selectedLocation = btn.dataset.loc;
+        renderOnboarding();
+      });
+    });
     document.getElementById("btn-ob-upgrade").addEventListener("click", triggerUpgradeCheckout);
+    const portalBtn = document.getElementById("btn-ob-portal");
+    if (portalBtn) portalBtn.addEventListener("click", openBillingPortal);
+    const refBtn = document.getElementById("btn-ob-refresh-billing");
+    if (refBtn) refBtn.addEventListener("click", refreshBillingState);
+
+    try {
+      const savedRaw = window.localStorage.getItem("bitxu_billing_session");
+      const params = new URLSearchParams(window.location.search);
+      const bState = params.get("billing");
+      if (savedRaw) {
+        const saved = JSON.parse(savedRaw);
+        if (saved && saved.provisioned) {
+          ob.slug = saved.slug || "";
+          ob.email = saved.email || "";
+          ob.selectedLocation = saved.location || "fsn1";
+          ob.provisioned = saved.provisioned;
+          if (bState) {
+            ob.step = 4;
+            const t = I18N[lang];
+            if (bState === "success") ob.upgradeMsg = t.obCheckoutSuccess;
+            else if (bState === "canceled") ob.upgradeMsg = t.obCheckoutCanceled;
+            else if (bState === "portal_return") ob.upgradeMsg = t.obPortalReturned;
+            refreshBillingState();
+          }
+        }
+      }
+    } catch (_err) {}
 
     document.getElementById("btn-ob-restart").addEventListener("click", () => {
       ob.step = 1;
