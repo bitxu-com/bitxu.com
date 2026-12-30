@@ -131,7 +131,7 @@ pub fn render_dashboard_html() -> &'static str {
       </div>
       <div class="badges" id="header-badges"></div>
       <div class="row" id="active-profile-chip" style="gap:8px; background:var(--panel); border:1px solid var(--border); padding:4px 10px; border-radius:999px;">
-        <span id="hdr-prof-av" style="width:26px;height:26px;border-radius:999px;background:#f59e0b;color:#070b14;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;overflow:hidden;">A</span>
+        <span id="hdr-prof-av" onclick="openProfilesTab()" title="Gestionar perfils" style="width:26px;height:26px;border-radius:999px;background:#f59e0b;color:#070b14;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;overflow:hidden;cursor:pointer;">A</span>
         <select id="hdr-prof-sel" onchange="switchActiveProfile(this.value)" style="width:auto;margin:0;padding:3px 6px;border:none;background:transparent;color:var(--text);font-weight:600;font-size:12.5px;"></select>
       </div>
       <div class="row">
@@ -154,13 +154,86 @@ pub fn render_dashboard_html() -> &'static str {
     <div class="kpis" id="kpis"></div>
 
     <nav class="tabs">
-      <button class="tab-btn active" onclick="switchTab('apps', this)">Hub d'Apps</button>
-      <button class="tab-btn" onclick="switchTab('monitor', this)">Monitorització (Namespaces & Pods)</button>
-      <button class="tab-btn" onclick="switchTab('logs', this)">Logs Unificats</button>
-      <button class="tab-btn" onclick="switchTab('pairing', this)">Emparellament i Nodes</button>
-      <button class="tab-btn" onclick="switchTab('backups', this)">Backups i S3</button>
-      <button class="tab-btn" onclick="switchTab('governance', this)">Usuaris, IA i Sobirania</button>
+      <button class="tab-btn active" data-tab="apps" onclick="switchTab('apps', this)">Hub d'Apps</button>
+      <button class="tab-btn" data-tab="profiles" onclick="switchTab('profiles', this)">Perfils</button>
+      <button class="tab-btn" data-tab="monitor" onclick="switchTab('monitor', this)">Monitorització (Namespaces & Pods)</button>
+      <button class="tab-btn" data-tab="logs" onclick="switchTab('logs', this)">Logs Unificats</button>
+      <button class="tab-btn" data-tab="pairing" onclick="switchTab('pairing', this)">Emparellament i Nodes</button>
+      <button class="tab-btn" data-tab="backups" onclick="switchTab('backups', this)">Backups i S3</button>
+      <button class="tab-btn" data-tab="governance" onclick="switchTab('governance', this)">Usuaris, IA i Sobirania</button>
     </nav>
+
+    <!-- TAB: PROFILES -->
+    <div id="panel-profiles" style="display:none;">
+      <div class="banner" style="margin-bottom:16px;">
+        Els perfils d'usuari, les fotos d'avatar, les preferències per defecte i la popularitat de reproducció per perfil es desen centralitzadament al servidor Bitxu. El perfil <strong>admin</strong> agrega les reproduccions globals (tots els perfils + les pròpies), mentre que la resta de perfils mantenen el seu comptador aïllat.
+      </div>
+      <section class="card" style="margin-bottom:16px;">
+        <h2>Crear Nou Perfil</h2>
+        <div class="row" style="gap:18px; align-items:flex-start; flex-wrap:wrap; margin-bottom:12px;">
+          <div style="display:flex; flex-direction:column; align-items:center; gap:6px; min-width:90px;">
+            <div id="p-preview" style="width:72px;height:72px;border-radius:999px;background:#F0A830;color:#070b14;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:28px;overflow:hidden;border:2px solid #F0A830;">?</div>
+            <span class="meta">Vista prèvia</span>
+          </div>
+          <div style="flex:1; min-width:260px;">
+            <div class="row" style="flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+              <div style="flex:1; min-width:160px;"><label for="p-name">Nom visible</label><input id="p-name" type="text" placeholder="Maria Puig" oninput="onProfileNameInput()" /></div>
+              <div style="flex:1; min-width:140px;"><label for="p-user">Usuari</label><input id="p-user" type="text" placeholder="maria" oninput="this.dataset.touched='1'" /></div>
+              <div style="min-width:180px;">
+                <label for="p-color">Color d'accent</label>
+                <div class="row" style="gap:6px; align-items:center;">
+                  <input id="p-color" type="color" value="#F0A830" oninput="updateCreateProfilePreview()" style="width:44px;padding:2px;height:36px;margin:0;" />
+                  <button type="button" title="#F0A830" onclick="pickCreateAccent('#F0A830')" style="width:22px;height:22px;padding:0;border-radius:999px;background:#F0A830;border:1px solid #fff3;"></button>
+                  <button type="button" title="#38BDF8" onclick="pickCreateAccent('#38BDF8')" style="width:22px;height:22px;padding:0;border-radius:999px;background:#38BDF8;border:1px solid #fff3;"></button>
+                  <button type="button" title="#34D399" onclick="pickCreateAccent('#34D399')" style="width:22px;height:22px;padding:0;border-radius:999px;background:#34D399;border:1px solid #fff3;"></button>
+                  <button type="button" title="#F472B6" onclick="pickCreateAccent('#F472B6')" style="width:22px;height:22px;padding:0;border-radius:999px;background:#F472B6;border:1px solid #fff3;"></button>
+                  <button type="button" title="#A78BFA" onclick="pickCreateAccent('#A78BFA')" style="width:22px;height:22px;padding:0;border-radius:999px;background:#A78BFA;border:1px solid #fff3;"></button>
+                  <button type="button" title="#FB7185" onclick="pickCreateAccent('#FB7185')" style="width:22px;height:22px;padding:0;border-radius:999px;background:#FB7185;border:1px solid #fff3;"></button>
+                </div>
+              </div>
+              <div style="flex:1; min-width:210px;">
+                <label for="p-avatar">Foto d'usuari (PNG/JPG/WebP, màx. 2 MB)</label>
+                <div class="row" style="gap:6px; align-items:center;">
+                  <input id="p-avatar" type="file" accept="image/png,image/jpeg,image/webp" onchange="updateCreateProfilePreview()" style="margin:0;flex:1;" />
+                  <button type="button" id="p-avatar-clear" class="sec" onclick="clearCreateAvatar()" style="display:none;padding:6px 10px;">Netejar foto</button>
+                </div>
+              </div>
+            </div>
+            <div class="row" style="flex-wrap:wrap; gap:10px; align-items:flex-end; margin-bottom:10px;">
+              <div style="min-width:120px;">
+                <label for="p-pref-lang">Idioma</label>
+                <select id="p-pref-lang"><option value="ca">Català</option><option value="es">Español</option><option value="en">English</option></select>
+              </div>
+              <div style="min-width:165px;">
+                <label for="p-pref-sort">Ordre música per defecte</label>
+                <select id="p-pref-sort"><option value="popularity">Popularitat</option><option value="recent">Recents</option><option value="az">A–Z</option><option value="za">Z–A</option></select>
+              </div>
+              <div style="min-width:165px;">
+                <label for="p-pref-qmode">Mode reproducció</label>
+                <select id="p-pref-qmode"><option value="direct">Mode Directe</option><option value="queue">Mode Cua · Festa</option></select>
+              </div>
+              <label style="display:flex;align-items:center;gap:6px;margin:0 0 8px 0;cursor:pointer;">
+                <input id="p-pref-shuffle" type="checkbox" style="width:auto;margin:0;" /> Aleatori per defecte
+              </label>
+              <div style="flex:1; min-width:180px;">
+                <label for="p-pref-note">Etiqueta / Nota</label>
+                <input id="p-pref-note" type="text" placeholder="ex: Principal, Sala d'estar, Infantil..." />
+              </div>
+            </div>
+            <div class="row" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+              <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;">
+                <input id="p-activate-now" type="checkbox" style="width:auto;margin:0;" /> Activar aquest perfil en crear-lo
+              </label>
+              <button onclick="createProfile()">Crear Perfil</button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="card">
+        <h2>Perfils Configurats</h2>
+        <div id="profiles-list" class="apps-grid"></div>
+      </section>
+    </div>
 
     <!-- TAB 1: APP HUB + CATALOG -->
     <div id="panel-apps">
@@ -366,18 +439,6 @@ pub fn render_dashboard_html() -> &'static str {
 
     <!-- TAB 5: USERS, AI & SOVEREIGNTY -->
     <div id="panel-governance" style="display:none;">
-      <section class="card" style="margin-bottom:16px;">
-        <h2>Perfils d'Usuari Bitxu (Comuns per a Tota la Plataforma)</h2>
-        <p class="meta" style="margin-top:0;">Cada perfil té nom d'usuari, nom visible, color i foto d'avatar compartida per totes les apps (Bitxu Música, reproductor 1920×480, agent sobirà, etc.).</p>
-        <div class="row" style="margin-bottom:10px; flex-wrap:wrap;">
-          <div style="flex:1; min-width:130px;"><label for="p-user">Usuari</label><input id="p-user" type="text" placeholder="eric" /></div>
-          <div style="flex:1; min-width:150px;"><label for="p-name">Nom visible</label><input id="p-name" type="text" placeholder="Eric Mora" /></div>
-          <div style="width:90px;"><label for="p-color">Color</label><input id="p-color" type="color" value="#F0A830" style="padding:2px;height:36px;" /></div>
-          <div style="flex:1; min-width:180px;"><label for="p-avatar">Foto d'usuari (PNG/JPG/WebP)</label><input id="p-avatar" type="file" accept="image/png,image/jpeg,image/webp" /></div>
-          <button onclick="createProfile()" style="margin-top:16px;">Crear Perfil</button>
-        </div>
-        <div id="profiles-list" class="apps-grid"></div>
-      </section>
       <div class="grid">
         <section class="card">
           <h2>Directori d'Usuaris i DNS Intern</h2>
@@ -560,12 +621,15 @@ pub fn render_dashboard_html() -> &'static str {
         '<div class="banner ' + (ok ? 'ok' : 'err') + '">' + esc(msg) + '</div>';
     }
     function switchTab(id, btn) {
-      ['apps','monitor','logs','pairing','backups','governance'].forEach(t => {
+      ['apps','profiles','monitor','logs','pairing','backups','governance'].forEach(t => {
         document.getElementById('panel-' + t).style.display = (t === id) ? 'block' : 'none';
       });
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
       if (btn) btn.classList.add('active');
       if (id === 'logs') loadLogs();
+    }
+    function openProfilesTab() {
+      switchTab('profiles', document.querySelector('.tab-btn[data-tab="profiles"]'));
     }
     function openNamespaceLogs(ns) {
       const sel = document.getElementById('log-ns');
@@ -575,8 +639,7 @@ pub fn render_dashboard_html() -> &'static str {
         sel.appendChild(opt);
       }
       sel.value = ns;
-      const btns = document.querySelectorAll('.tab-btn');
-      switchTab('logs', btns[2]);
+      switchTab('logs', document.querySelector('.tab-btn[data-tab="logs"]'));
     }
     async function api(path, opts) {
       const o = opts || {};
@@ -761,19 +824,100 @@ pub fn render_dashboard_html() -> &'static str {
         r.readAsDataURL(file);
       });
     }
-    async function createProfile() {
-      const fileInput = document.getElementById('p-avatar');
-      let avatar_base64 = null;
-      if (fileInput && fileInput.files && fileInput.files[0]) {
-        avatar_base64 = await fileToDataUrl(fileInput.files[0]);
+    function slugifyUsername(name) {
+      return String(name || '')
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]+/g, '-')
+        .replace(/^[-_]+|[-_]+$/g, '')
+        .slice(0, 40);
+    }
+    function onProfileNameInput() {
+      const userEl = document.getElementById('p-user');
+      const nameEl = document.getElementById('p-name');
+      if (userEl && !userEl.dataset.touched) {
+        userEl.value = slugifyUsername(nameEl ? nameEl.value : '');
       }
-      await postAction('/api/profiles', {
-        username: document.getElementById('p-user').value,
-        display_name: document.getElementById('p-name').value,
-        accent_color: document.getElementById('p-color').value,
-        avatar_base64
-      });
+      updateCreateProfilePreview();
+    }
+    function pickCreateAccent(hex) {
+      const colEl = document.getElementById('p-color');
+      if (colEl) colEl.value = hex;
+      updateCreateProfilePreview();
+    }
+    function clearCreateAvatar() {
+      const fileInput = document.getElementById('p-avatar');
       if (fileInput) fileInput.value = '';
+      updateCreateProfilePreview();
+    }
+    async function updateCreateProfilePreview() {
+      const prev = document.getElementById('p-preview');
+      const col = (document.getElementById('p-color') && document.getElementById('p-color').value) || '#F0A830';
+      const name = ((document.getElementById('p-name') && document.getElementById('p-name').value) || (document.getElementById('p-user') && document.getElementById('p-user').value) || '?').trim();
+      const fileInput = document.getElementById('p-avatar');
+      const clearBtn = document.getElementById('p-avatar-clear');
+      if (!prev) return;
+      prev.style.borderColor = col;
+      prev.style.background = col;
+      if (fileInput && fileInput.files && fileInput.files[0]) {
+        if (clearBtn) clearBtn.style.display = 'inline-block';
+        try {
+          const url = await fileToDataUrl(fileInput.files[0]);
+          prev.innerHTML = '<img src="' + esc(url) + '" alt="" style="width:100%;height:100%;object-fit:cover;" />';
+          return;
+        } catch (_) {}
+      } else if (clearBtn) {
+        clearBtn.style.display = 'none';
+      }
+      prev.textContent = (name[0] || '?').toUpperCase();
+    }
+    async function createProfile() {
+      try {
+        const fileInput = document.getElementById('p-avatar');
+        let avatar_base64 = null;
+        if (fileInput && fileInput.files && fileInput.files[0]) {
+          avatar_base64 = await fileToDataUrl(fileInput.files[0]);
+        }
+        const payload = {
+          username: document.getElementById('p-user').value,
+          display_name: document.getElementById('p-name').value,
+          accent_color: document.getElementById('p-color').value,
+          avatar_base64,
+          preferences: {
+            language: document.getElementById('p-pref-lang').value,
+            music_sort: document.getElementById('p-pref-sort').value,
+            queue_mode: document.getElementById('p-pref-qmode').value,
+            shuffle: Boolean(document.getElementById('p-pref-shuffle').checked),
+            note: document.getElementById('p-pref-note').value.trim()
+          }
+        };
+        const created = await api('/api/profiles', {
+          method: 'POST',
+          headers: {'content-type':'application/json'},
+          body: JSON.stringify(payload)
+        });
+        if (document.getElementById('p-activate-now').checked && created && created.profile && created.profile.id) {
+          await api('/api/profiles/active', {
+            method: 'PUT',
+            headers: {'content-type':'application/json'},
+            body: JSON.stringify({ profile_id: created.profile.id })
+          });
+        }
+        document.getElementById('p-name').value = '';
+        const uEl = document.getElementById('p-user');
+        uEl.value = '';
+        delete uEl.dataset.touched;
+        if (fileInput) fileInput.value = '';
+        document.getElementById('p-pref-note').value = '';
+        document.getElementById('p-pref-shuffle').checked = false;
+        document.getElementById('p-activate-now').checked = false;
+        updateCreateProfilePreview();
+        showFeedback(true, 'Perfil creat correctament: ' + ((created && created.profile && created.profile.display_name) || payload.username));
+        await refresh();
+      } catch (e) {
+        showFeedback(false, e.message);
+        await refresh();
+      }
     }
     async function switchActiveProfile(profileId) {
       await postAction('/api/profiles/active', { profile_id: profileId }, 'PUT');
@@ -784,12 +928,32 @@ pub fn render_dashboard_html() -> &'static str {
       await postAction('/api/profiles/' + encodeURIComponent(profileId) + '/avatar', { data_url }, 'PUT');
       input.value = '';
     }
-    async function updateProfileName(profileId) {
-      const el = document.getElementById('pname-' + profileId);
-      if (!el) return;
-      await postAction('/api/profiles/' + encodeURIComponent(profileId), { display_name: el.value }, 'PUT');
+    async function deleteProfileAvatar(profileId) {
+      await postAction('/api/profiles/' + encodeURIComponent(profileId) + '/avatar', {}, 'DELETE');
+    }
+    async function saveProfileChanges(profileId) {
+      const nameEl = document.getElementById('pname-' + profileId);
+      const colEl = document.getElementById('pcol-' + profileId);
+      const langEl = document.getElementById('plang-' + profileId);
+      const sortEl = document.getElementById('psort-' + profileId);
+      const qmodeEl = document.getElementById('pqmode-' + profileId);
+      const shufEl = document.getElementById('pshuf-' + profileId);
+      const noteEl = document.getElementById('pnote-' + profileId);
+      if (!nameEl) return;
+      await postAction('/api/profiles/' + encodeURIComponent(profileId), {
+        display_name: nameEl.value,
+        accent_color: colEl ? colEl.value : undefined,
+        preferences: {
+          language: langEl ? langEl.value : 'ca',
+          music_sort: sortEl ? sortEl.value : 'popularity',
+          queue_mode: qmodeEl ? qmodeEl.value : 'direct',
+          shuffle: Boolean(shufEl && shufEl.checked),
+          note: noteEl ? noteEl.value.trim() : ''
+        }
+      }, 'PUT');
     }
     async function deleteProfile(profileId) {
+      if (!confirm('Segur que vols eliminar el perfil "' + profileId + '"?')) return;
       await postAction('/api/profiles/' + encodeURIComponent(profileId), {}, 'DELETE');
     }
     function renderProfilesUI(profilesData) {
@@ -813,22 +977,57 @@ pub fn render_dashboard_html() -> &'static str {
       if (!grid) return;
       grid.innerHTML = list.map(p => {
         const isAct = p.id === activeId;
+        const prefs = p.preferences || {};
+        const lang = prefs.language || 'ca';
+        const sort = prefs.music_sort || 'popularity';
+        const qmode = prefs.queue_mode === 'queue' || prefs.queue_mode === true ? 'queue' : 'direct';
+        const shuf = Boolean(prefs.shuffle);
+        const note = prefs.note || '';
+        const col = p.accent_color || '#F0A830';
         const avatarHtml = p.has_avatar && p.avatar_url
-          ? '<img src="' + esc(p.avatar_url) + '" alt="" style="width:48px;height:48px;border-radius:999px;object-fit:cover;border:2px solid ' + esc(p.accent_color || '#F0A830') + ';" />'
-          : '<div style="width:48px;height:48px;border-radius:999px;background:' + esc(p.accent_color || '#F0A830') + ';color:#070b14;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;">' + esc((p.display_name || p.username || '?')[0].toUpperCase()) + '</div>';
+          ? '<img src="' + esc(p.avatar_url) + '" alt="" style="width:64px;height:64px;border-radius:999px;object-fit:cover;border:2px solid ' + esc(col) + ';" />'
+          : '<div style="width:64px;height:64px;border-radius:999px;background:' + esc(col) + ';color:#070b14;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:24px;border:2px solid ' + esc(col) + ';">' + esc((p.display_name || p.username || '?')[0].toUpperCase()) + '</div>';
         return '<div class="ns-box">' +
-          '<div class="row" style="align-items:center; justify-content:space-between; margin-bottom:8px;">' +
-            '<div class="row" style="align-items:center; gap:10px;">' + avatarHtml +
-              '<div><strong>' + esc(p.display_name) + '</strong><div class="meta"><code>@' + esc(p.username) + '</code></div></div>' +
+          '<div class="row" style="align-items:center; justify-content:space-between; margin-bottom:10px; gap:10px;">' +
+            '<div class="row" style="align-items:center; gap:12px;">' + avatarHtml +
+              '<div>' +
+                '<div style="font-size:15px;"><strong>' + esc(p.display_name) + '</strong></div>' +
+                '<div class="meta"><code>@' + esc(p.username) + '</code>' + (note ? ' <span class="pill" style="margin-left:4px;">' + esc(note) + '</span>' : '') + '</div>' +
+              '</div>' +
             '</div>' +
             (isAct ? '<span class="pill ok">Actiu</span>' : '<button class="sec" onclick="switchActiveProfile(\'' + esc(p.id) + '\')">Activar</button>') +
           '</div>' +
-          '<div class="row" style="gap:6px; margin-bottom:8px;">' +
-            '<input id="pname-' + esc(p.id) + '" type="text" value="' + esc(p.display_name) + '" style="flex:1;margin:0;" />' +
-            '<button class="sec" onclick="updateProfileName(\'' + esc(p.id) + '\')">Desar nom</button>' +
+          '<div class="row" style="gap:8px; margin-bottom:8px; flex-wrap:wrap;">' +
+            '<label class="btn" style="margin:0;cursor:pointer;font-size:11.5px;padding:5px 10px;">Canviar foto<input type="file" accept="image/png,image/jpeg,image/webp" onchange="uploadProfileAvatar(\'' + esc(p.id) + '\', this)" style="display:none;" /></label>' +
+            (p.has_avatar ? '<button class="sec" style="font-size:11.5px;padding:5px 10px;" onclick="deleteProfileAvatar(\'' + esc(p.id) + '\')">Treure foto</button>' : '') +
+          '</div>' +
+          '<div class="row" style="gap:8px; margin-bottom:8px; align-items:flex-end;">' +
+            '<div style="flex:1;"><label for="pname-' + esc(p.id) + '">Nom visible</label><input id="pname-' + esc(p.id) + '" type="text" value="' + esc(p.display_name) + '" style="margin:0;" /></div>' +
+            '<div style="width:52px;"><label for="pcol-' + esc(p.id) + '">Color</label><input id="pcol-' + esc(p.id) + '" type="color" value="' + esc(col) + '" style="padding:2px;height:36px;margin:0;" /></div>' +
+          '</div>' +
+          '<div class="row" style="gap:8px; margin-bottom:8px; flex-wrap:wrap; align-items:flex-end;">' +
+            '<div style="flex:1;min-width:95px;"><label for="plang-' + esc(p.id) + '">Idioma</label><select id="plang-' + esc(p.id) + '" style="margin:0;">' +
+              '<option value="ca"' + (lang === 'ca' ? ' selected' : '') + '>Català</option>' +
+              '<option value="es"' + (lang === 'es' ? ' selected' : '') + '>Español</option>' +
+              '<option value="en"' + (lang === 'en' ? ' selected' : '') + '>English</option>' +
+            '</select></div>' +
+            '<div style="flex:1;min-width:115px;"><label for="psort-' + esc(p.id) + '">Ordre música</label><select id="psort-' + esc(p.id) + '" style="margin:0;">' +
+              '<option value="popularity"' + (sort === 'popularity' ? ' selected' : '') + '>Popularitat</option>' +
+              '<option value="recent"' + (sort === 'recent' ? ' selected' : '') + '>Recents</option>' +
+              '<option value="az"' + (sort === 'az' ? ' selected' : '') + '>A–Z</option>' +
+              '<option value="za"' + (sort === 'za' ? ' selected' : '') + '>Z–A</option>' +
+            '</select></div>' +
+            '<div style="flex:1;min-width:115px;"><label for="pqmode-' + esc(p.id) + '">Mode</label><select id="pqmode-' + esc(p.id) + '" style="margin:0;">' +
+              '<option value="direct"' + (qmode === 'direct' ? ' selected' : '') + '>Directe</option>' +
+              '<option value="queue"' + (qmode === 'queue' ? ' selected' : '') + '>Cua · Festa</option>' +
+            '</select></div>' +
+          '</div>' +
+          '<div class="row" style="gap:8px; margin-bottom:10px; align-items:flex-end; flex-wrap:wrap;">' +
+            '<div style="flex:1;min-width:130px;"><label for="pnote-' + esc(p.id) + '">Nota</label><input id="pnote-' + esc(p.id) + '" type="text" value="' + esc(note) + '" placeholder="Etiqueta opcional..." style="margin:0;" /></div>' +
+            '<label style="display:flex;align-items:center;gap:6px;margin:0 0 8px 0;cursor:pointer;font-size:12px;"><input id="pshuf-' + esc(p.id) + '" type="checkbox"' + (shuf ? ' checked' : '') + ' style="width:auto;margin:0;" /> Aleatori</label>' +
           '</div>' +
           '<div class="row" style="justify-content:space-between; align-items:center; gap:6px;">' +
-            '<label style="margin:0;cursor:pointer;font-size:11.5px;color:#fde68a;">Canviar foto <input type="file" accept="image/png,image/jpeg,image/webp" onchange="uploadProfileAvatar(\'' + esc(p.id) + '\', this)" style="display:none;" /></label>' +
+            '<button class="sec" onclick="saveProfileChanges(\'' + esc(p.id) + '\')">Desar canvis</button>' +
             (list.length > 1 ? '<button class="danger" onclick="deleteProfile(\'' + esc(p.id) + '\')">Eliminar</button>' : '') +
           '</div>' +
         '</div>';

@@ -4142,6 +4142,9 @@ async fn handle_delete_profile(
 ) -> Response {
     match state.profiles.delete_profile(&id).await {
         Ok(()) => {
+            if id != "admin" {
+                let _ = state.identity.delete_user(&id).await;
+            }
             state.persist_to_store().await;
             StatusCode::NO_CONTENT.into_response()
         }

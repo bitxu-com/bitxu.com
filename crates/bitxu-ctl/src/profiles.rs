@@ -3,7 +3,7 @@ use base64::{engine::general_purpose::STANDARD, Engine as _};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -76,6 +76,8 @@ pub struct UploadAvatarJson {
 pub struct ProfilesSnapshot {
     pub active_profile_id: Option<String>,
     pub profiles: BTreeMap<String, UserProfile>,
+    #[serde(default)]
+    pub deleted_identity_ids: BTreeSet<String>,
 }
 
 #[derive(Debug, Error)]
@@ -94,6 +96,7 @@ struct ProfilesState {
     active_profile_id: Option<String>,
     profiles: BTreeMap<String, UserProfile>,
     avatars: HashMap<String, (String, Vec<u8>)>,
+    deleted_identity_ids: BTreeSet<String>,
     state_dir: Option<PathBuf>,
 }
 
@@ -231,6 +234,7 @@ impl ProfileManager {
                 active_profile_id: Some("admin".into()),
                 profiles,
                 avatars: HashMap::new(),
+                deleted_identity_ids: BTreeSet::new(),
                 state_dir: None,
             }),
         }
@@ -248,6 +252,7 @@ impl ProfileManager {
                         if !snap.profiles.is_empty() {
                             g.profiles = snap.profiles;
                             g.active_profile_id = snap.active_profile_id;
+                            g.deleted_identity_ids = snap.deleted_identity_ids;
                             g.avatars = avatars;
                         }
                     }
@@ -264,6 +269,7 @@ impl ProfileManager {
             if !snap.profiles.is_empty() {
                 g.profiles = snap.profiles;
                 g.active_profile_id = snap.active_profile_id;
+                g.deleted_identity_ids = snap.deleted_identity_ids;
                 g.avatars = avatars;
             }
         }
@@ -274,6 +280,9 @@ impl ProfileManager {
         let mut changed = false;
         let now = Utc::now();
         for u in users {
+            if g.deleted_identity_ids.contains(&u.id) {
+                continue;
+            }
             if !g.profiles.contains_key(&u.id) {
                 let accent = pick_accent(None, &u.username);
                 g.profiles.insert(
@@ -317,6 +326,7 @@ impl ProfileManager {
             let snap = ProfilesSnapshot {
                 active_profile_id: g.active_profile_id.clone(),
                 profiles: g.profiles.clone(),
+                deleted_identity_ids: g.deleted_identity_ids.clone(),
             };
             let _ = persist_snapshot_to_disk(dir, &snap);
         }
@@ -410,6 +420,7 @@ impl ProfileManager {
             }
             g.avatars.insert(username.clone(), (mime, bytes));
         }
+        g.deleted_identity_ids.remove(&username);
         g.profiles.insert(username.clone(), profile.clone());
         if g.active_profile_id.is_none() {
             g.active_profile_id = Some(username);
@@ -460,6 +471,7 @@ impl ProfileManager {
         if g.profiles.remove(id).is_none() {
             return Err(ProfileError::NotFound(id.into()));
         }
+        g.deleted_identity_ids.insert(id.to_string());
         g.avatars.remove(id);
         if let Some(ref dir) = g.state_dir {
             let av_dir = profiles_dir(dir).join("avatars");
@@ -544,6 +556,7 @@ impl ProfileManager {
         p.avatar_content_type = None;
         p.updated_at = Utc::now();
         let out = p.clone();
+        g.deleted_identity_ids.insert(id.to_string());
         g.avatars.remove(id);
         if let Some(ref dir) = g.state_dir {
             let av_dir = profiles_dir(dir).join("avatars");
@@ -559,6 +572,7 @@ impl ProfileManager {
         let snap = ProfilesSnapshot {
             active_profile_id: g.active_profile_id.clone(),
             profiles: g.profiles.clone(),
+            deleted_identity_ids: g.deleted_identity_ids.clone(),
         };
         serde_json::to_value(snap).unwrap_or_else(|_| json!({}))
     }
@@ -569,6 +583,7 @@ impl ProfileManager {
                 let mut g = self.inner.write().await;
                 g.profiles = snap.profiles;
                 g.active_profile_id = snap.active_profile_id;
+                g.deleted_identity_ids = snap.deleted_identity_ids;
             }
         }
     }
@@ -620,5 +635,47 @@ mod tests {
         let mgr2 = ProfileManager::new_in_memory();
         mgr2.import_snapshot(&snap).await;
         assert_eq!(mgr2.get_active_profile().await.unwrap().id, "eric");
+    }
+
+    #[tokio::test]
+    async fn deleted_profile_does_not_resurrect_on_identity_sync() {
+        let mgr = ProfileManager::new_in_memory();
+        mgr.create_profile(CreateProfileRequest {
+            username: "maria".into(),
+            display_name: "Maria".into(),
+            accent_color: None,
+            avatar_base64: None,
+            avatar_content_type: None,
+            preferences: None,
+        })
+        .await
+        .unwrap();
+        mgr.delete_profile("maria").await.unwrap();
+        assert!(mgr.get_profile("maria").await.is_none());
+
+        let ghost = BitxuUser {
+            id: "maria".into(),
+            username: "maria".into(),
+            email: "maria@bitxu.home".into(),
+            display_name: "Maria".into(),
+            role: "member".into(),
+            modules: vec!["*".into()],
+            created_at: Utc::now(),
+        };
+        mgr.sync_from_identity_users(&[ghost]).await;
+        assert!(mgr.get_profile("maria").await.is_none());
+
+        // Recreating the same username clears the tombstone and succeeds.
+        mgr.create_profile(CreateProfileRequest {
+            username: "maria".into(),
+            display_name: "Maria Nova".into(),
+            accent_color: None,
+            avatar_base64: None,
+            avatar_content_type: None,
+            preferences: None,
+        })
+        .await
+        .unwrap();
+        assert_eq!(mgr.get_profile("maria").await.unwrap().display_name, "Maria Nova");
     }
 }
