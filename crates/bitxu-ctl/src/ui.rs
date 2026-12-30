@@ -1,5 +1,5 @@
 pub fn render_dashboard_html() -> &'static str {
-    r#"<!doctype html>
+    r##"<!doctype html>
 <html lang="ca">
 <head>
   <meta charset="utf-8" />
@@ -130,6 +130,10 @@ pub fn render_dashboard_html() -> &'static str {
         <div class="motto">Posem les coses al seu lloc. Desconnectar està a les teves mans.</div>
       </div>
       <div class="badges" id="header-badges"></div>
+      <div class="row" id="active-profile-chip" style="gap:8px; background:var(--panel); border:1px solid var(--border); padding:4px 10px; border-radius:999px;">
+        <span id="hdr-prof-av" style="width:26px;height:26px;border-radius:999px;background:#f59e0b;color:#070b14;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;overflow:hidden;">A</span>
+        <select id="hdr-prof-sel" onchange="switchActiveProfile(this.value)" style="width:auto;margin:0;padding:3px 6px;border:none;background:transparent;color:var(--text);font-weight:600;font-size:12.5px;"></select>
+      </div>
       <div class="row">
         <button class="sec" onclick="refresh()">↻ Actualitzar</button>
         <a class="btn" href="/phone">Telèfon Minimalista</a>
@@ -362,6 +366,18 @@ pub fn render_dashboard_html() -> &'static str {
 
     <!-- TAB 5: USERS, AI & SOVEREIGNTY -->
     <div id="panel-governance" style="display:none;">
+      <section class="card" style="margin-bottom:16px;">
+        <h2>Perfils d'Usuari Bitxu (Comuns per a Tota la Plataforma)</h2>
+        <p class="meta" style="margin-top:0;">Cada perfil té nom d'usuari, nom visible, color i foto d'avatar compartida per totes les apps (Bitxu Música, reproductor 1920×480, agent sobirà, etc.).</p>
+        <div class="row" style="margin-bottom:10px; flex-wrap:wrap;">
+          <div style="flex:1; min-width:130px;"><label for="p-user">Usuari</label><input id="p-user" type="text" placeholder="eric" /></div>
+          <div style="flex:1; min-width:150px;"><label for="p-name">Nom visible</label><input id="p-name" type="text" placeholder="Eric Mora" /></div>
+          <div style="width:90px;"><label for="p-color">Color</label><input id="p-color" type="color" value="#F0A830" style="padding:2px;height:36px;" /></div>
+          <div style="flex:1; min-width:180px;"><label for="p-avatar">Foto d'usuari (PNG/JPG/WebP)</label><input id="p-avatar" type="file" accept="image/png,image/jpeg,image/webp" /></div>
+          <button onclick="createProfile()" style="margin-top:16px;">Crear Perfil</button>
+        </div>
+        <div id="profiles-list" class="apps-grid"></div>
+      </section>
       <div class="grid">
         <section class="card">
           <h2>Directori d'Usuaris i DNS Intern</h2>
@@ -737,6 +753,87 @@ pub fn render_dashboard_html() -> &'static str {
     async function deleteUser(id) {
       await postAction('/api/users/' + encodeURIComponent(id), {}, 'DELETE');
     }
+    function fileToDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result);
+        r.onerror = () => reject(r.error);
+        r.readAsDataURL(file);
+      });
+    }
+    async function createProfile() {
+      const fileInput = document.getElementById('p-avatar');
+      let avatar_base64 = null;
+      if (fileInput && fileInput.files && fileInput.files[0]) {
+        avatar_base64 = await fileToDataUrl(fileInput.files[0]);
+      }
+      await postAction('/api/profiles', {
+        username: document.getElementById('p-user').value,
+        display_name: document.getElementById('p-name').value,
+        accent_color: document.getElementById('p-color').value,
+        avatar_base64
+      });
+      if (fileInput) fileInput.value = '';
+    }
+    async function switchActiveProfile(profileId) {
+      await postAction('/api/profiles/active', { profile_id: profileId }, 'PUT');
+    }
+    async function uploadProfileAvatar(profileId, input) {
+      if (!input || !input.files || !input.files[0]) return;
+      const data_url = await fileToDataUrl(input.files[0]);
+      await postAction('/api/profiles/' + encodeURIComponent(profileId) + '/avatar', { data_url }, 'PUT');
+      input.value = '';
+    }
+    async function updateProfileName(profileId) {
+      const el = document.getElementById('pname-' + profileId);
+      if (!el) return;
+      await postAction('/api/profiles/' + encodeURIComponent(profileId), { display_name: el.value }, 'PUT');
+    }
+    async function deleteProfile(profileId) {
+      await postAction('/api/profiles/' + encodeURIComponent(profileId), {}, 'DELETE');
+    }
+    function renderProfilesUI(profilesData) {
+      const list = (profilesData && profilesData.profiles) || [];
+      const activeId = (profilesData && profilesData.active_profile_id) || (list[0] && list[0].id);
+      const sel = document.getElementById('hdr-prof-sel');
+      const av = document.getElementById('hdr-prof-av');
+      if (sel) {
+        sel.innerHTML = list.map(p =>
+          '<option value="' + esc(p.id) + '"' + (p.id === activeId ? ' selected' : '') + '>' + esc(p.display_name) + '</option>'
+        ).join('');
+      }
+      const cur = list.find(p => p.id === activeId) || list[0];
+      if (av && cur) {
+        av.style.background = cur.accent_color || '#F0A830';
+        av.innerHTML = cur.has_avatar && cur.avatar_url
+          ? '<img src="' + esc(cur.avatar_url) + '" alt="" style="width:100%;height:100%;object-fit:cover;" />'
+          : esc((cur.display_name || cur.username || '?')[0].toUpperCase());
+      }
+      const grid = document.getElementById('profiles-list');
+      if (!grid) return;
+      grid.innerHTML = list.map(p => {
+        const isAct = p.id === activeId;
+        const avatarHtml = p.has_avatar && p.avatar_url
+          ? '<img src="' + esc(p.avatar_url) + '" alt="" style="width:48px;height:48px;border-radius:999px;object-fit:cover;border:2px solid ' + esc(p.accent_color || '#F0A830') + ';" />'
+          : '<div style="width:48px;height:48px;border-radius:999px;background:' + esc(p.accent_color || '#F0A830') + ';color:#070b14;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;">' + esc((p.display_name || p.username || '?')[0].toUpperCase()) + '</div>';
+        return '<div class="ns-box">' +
+          '<div class="row" style="align-items:center; justify-content:space-between; margin-bottom:8px;">' +
+            '<div class="row" style="align-items:center; gap:10px;">' + avatarHtml +
+              '<div><strong>' + esc(p.display_name) + '</strong><div class="meta"><code>@' + esc(p.username) + '</code></div></div>' +
+            '</div>' +
+            (isAct ? '<span class="pill ok">Actiu</span>' : '<button class="sec" onclick="switchActiveProfile(\'' + esc(p.id) + '\')">Activar</button>') +
+          '</div>' +
+          '<div class="row" style="gap:6px; margin-bottom:8px;">' +
+            '<input id="pname-' + esc(p.id) + '" type="text" value="' + esc(p.display_name) + '" style="flex:1;margin:0;" />' +
+            '<button class="sec" onclick="updateProfileName(\'' + esc(p.id) + '\')">Desar nom</button>' +
+          '</div>' +
+          '<div class="row" style="justify-content:space-between; align-items:center; gap:6px;">' +
+            '<label style="margin:0;cursor:pointer;font-size:11.5px;color:#fde68a;">Canviar foto <input type="file" accept="image/png,image/jpeg,image/webp" onchange="uploadProfileAvatar(\'' + esc(p.id) + '\', this)" style="display:none;" /></label>' +
+            (list.length > 1 ? '<button class="danger" onclick="deleteProfile(\'' + esc(p.id) + '\')">Eliminar</button>' : '') +
+          '</div>' +
+        '</div>';
+      }).join('');
+    }
     async function createZkBackup() {
       await postAction('/api/sovereignty/backup', { passphrase: 'clau-sobirana-local' });
     }
@@ -969,7 +1066,7 @@ pub fn render_dashboard_html() -> &'static str {
     }
 
     async function refresh() {
-      const [status, health, metrics, appsData, catalogData, mpData, updatesData, nodesData, usersData, dnsData, auditData, sovData, llmData, connData, mcpRegData, instData, tlsData, bkTargetsData, bkPoliciesData, bkHistoryData, meshData, meshRxData, boltBpData, approvalsData, agentFilesData] = await Promise.all([
+      const [status, health, metrics, appsData, catalogData, mpData, updatesData, nodesData, usersData, profilesData, dnsData, auditData, sovData, llmData, connData, mcpRegData, instData, tlsData, bkTargetsData, bkPoliciesData, bkHistoryData, meshData, meshRxData, boltBpData, approvalsData, agentFilesData] = await Promise.all([
         api('/api/cluster/status'),
         api('/api/cluster/health'),
         api('/api/cluster/metrics').catch(() => null),
@@ -979,6 +1076,7 @@ pub fn render_dashboard_html() -> &'static str {
         api('/api/updates/check').catch(() => ({ updates_available: 0, modules: [] })),
         api('/api/nodes'),
         api('/api/users'),
+        api('/api/profiles').catch(() => ({ active_profile_id: null, profiles: [] })),
         api('/api/dns/records'),
         api('/api/audit/pairing').catch(() => ({ events: [], report: null })),
         api('/api/sovereignty/matrix').catch(() => ({ entities: [] })),
@@ -1133,6 +1231,7 @@ pub fn render_dashboard_html() -> &'static str {
       ).join('');
 
       // Tab 5: Governance
+      renderProfilesUI(profilesData);
       document.getElementById('users-list').innerHTML = (usersData.users || []).map(u =>
         '<div class="list-item"><div><strong>' + esc(u.display_name) + '</strong> <code>@' + esc(u.username) + '</code> <span class="pill">' + esc(u.role) + '</span></div>' +
         (u.id !== 'admin' ? '<button class="danger" onclick="deleteUser(\'' + esc(u.id) + '\')">Eliminar</button>' : '') + '</div>'
@@ -1300,7 +1399,7 @@ pub fn render_dashboard_html() -> &'static str {
   </script>
 </body>
 </html>
-"#
+"##
 }
 
 pub fn render_minimalist_phone_html() -> &'static str {

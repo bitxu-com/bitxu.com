@@ -8,6 +8,7 @@ pub mod identity;
 pub mod marketplace;
 pub mod observability;
 pub mod pqc_tunnel;
+pub mod profiles;
 pub mod rag;
 pub mod storage;
 pub mod storage_resolver;
@@ -27,6 +28,10 @@ use crate::deployer::{
 };
 use crate::identity::{
     CreateUserRequest, IdentityDirectory, IdentityError, SimulatedDirectory,
+};
+use crate::profiles::{
+    decode_avatar_payload, CreateProfileRequest, ProfileError, ProfileManager,
+    SetActiveProfileRequest, UpdateProfileRequest, UploadAvatarJson,
 };
 use crate::marketplace::MarketplaceState;
 use crate::observability::{ClusterLogEntry, ClusterLogStore, LogQuery};
@@ -182,6 +187,7 @@ pub struct ControllerAppState {
     pub ai: AiState,
     pub agent_infra: agent_infra::AgentInfraState,
     pub pqc_tunnels: Arc<pqc_tunnel::PqcTunnelManager>,
+    pub profiles: Arc<ProfileManager>,
     pub sync: SyncState,
     pub store: Option<Arc<BitxuStore>>,
     pub state_dir: Option<PathBuf>,
@@ -334,6 +340,7 @@ impl ControllerAppState {
             ai,
             agent_infra: agent_infra::AgentInfraState::default(),
             pqc_tunnels: Arc::new(pqc_tunnel::PqcTunnelManager::load_or_generate(&instance_id, None)),
+            profiles: Arc::new(ProfileManager::from_env()),
             sync: SyncState::new(instance_id, profile),
             store: None,
             state_dir: None,
@@ -386,6 +393,7 @@ impl ControllerAppState {
         let _ = std::fs::create_dir_all(state_dir.join("onboarding"));
         self.backups = Arc::new(backup::BackupManager::from_env_with_state_dir(&state_dir));
         self.agent_infra.set_state_dir(&state_dir).await;
+        self.profiles.set_state_dir(&state_dir).await;
         self.state_dir = Some(state_dir);
         self.apply_bootstrap_sentinel_if_present().await;
         self
@@ -398,6 +406,7 @@ impl ControllerAppState {
                 let _ = std::fs::create_dir_all(dir.join("onboarding"));
                 self.backups = Arc::new(backup::BackupManager::from_env_with_state_dir(dir));
                 self.agent_infra.set_state_dir(dir).await;
+                self.profiles.set_state_dir(dir).await;
                 self.state_dir = Some(dir.to_path_buf());
             }
         }
@@ -458,6 +467,8 @@ impl ControllerAppState {
         let _ = store.set_kv_json("backup_policies", &bk_policies).await;
         let infra_snap = self.agent_infra.export_snapshot().await;
         let _ = store.set_kv_json("agent_infra", &infra_snap).await;
+        let prof_snap = self.profiles.export_snapshot().await;
+        let _ = store.set_kv_json("user_profiles", &prof_snap).await;
     }
 
     pub async fn restore_from_store(&self) -> Result<(), String> {
@@ -545,6 +556,9 @@ impl ControllerAppState {
         }
         if let Some(infra_val) = store.get_kv_json("agent_infra").await? {
             self.agent_infra.import_snapshot(&infra_val).await?;
+        }
+        if let Some(prof_val) = store.get_kv_json("user_profiles").await? {
+            self.profiles.import_snapshot(&prof_val).await;
         }
         Ok(())
     }
@@ -1109,6 +1123,27 @@ pub fn build_router(state: ControllerAppState) -> Router {
         .route("/api/modules/{id}/upgrade", post(handle_upgrade_module))
         .route("/api/users", get(handle_list_users).post(handle_create_user))
         .route("/api/users/{id}", delete(handle_delete_user))
+        .route(
+            "/api/profiles",
+            get(handle_list_profiles).post(handle_create_profile),
+        )
+        .route(
+            "/api/profiles/active",
+            get(handle_get_active_profile).put(handle_set_active_profile),
+        )
+        .route(
+            "/api/profiles/{id}",
+            get(handle_get_profile)
+                .put(handle_update_profile)
+                .delete(handle_delete_profile),
+        )
+        .route(
+            "/api/profiles/{id}/avatar",
+            get(handle_get_profile_avatar)
+                .put(handle_upload_profile_avatar)
+                .post(handle_upload_profile_avatar)
+                .delete(handle_delete_profile_avatar),
+        )
         .route("/api/dns/records", get(handle_list_dns))
         .route(
             "/api/audit/pairing",
@@ -1126,7 +1161,9 @@ pub fn build_router(state: ControllerAppState) -> Router {
 }
 
 fn is_public_auth_allowlisted(path: &str) -> bool {
-    if path.starts_with("/api/agent/files/share/") {
+    if path.starts_with("/api/agent/files/share/")
+        || (path.starts_with("/api/profiles/") && path.ends_with("/avatar"))
+    {
         return true;
     }
     matches!(
@@ -3986,6 +4023,203 @@ async fn handle_delete_user(
     match state.identity.delete_user(&id).await {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(err) => identity_err_response(err),
+    }
+}
+
+fn profile_err_response(err: ProfileError) -> Response {
+    let status = match &err {
+        ProfileError::InvalidInput(_) => StatusCode::BAD_REQUEST,
+        ProfileError::Conflict(_) => StatusCode::CONFLICT,
+        ProfileError::NotFound(_) => StatusCode::NOT_FOUND,
+        ProfileError::Io(_) => StatusCode::INTERNAL_SERVER_ERROR,
+    };
+    (status, Json(json!({ "error": err.to_string() }))).into_response()
+}
+
+async fn sync_profiles_with_identity(state: &ControllerAppState) {
+    if let Ok(users) = state.identity.list_users().await {
+        state.profiles.sync_from_identity_users(&users).await;
+    }
+}
+
+async fn handle_list_profiles(State(state): State<ControllerAppState>) -> Response {
+    sync_profiles_with_identity(&state).await;
+    let (active_profile_id, profiles) = state.profiles.list_profiles().await;
+    (
+        StatusCode::OK,
+        Json(json!({
+            "active_profile_id": active_profile_id,
+            "profiles": profiles,
+        })),
+    )
+        .into_response()
+}
+
+async fn handle_get_active_profile(State(state): State<ControllerAppState>) -> Response {
+    sync_profiles_with_identity(&state).await;
+    match state.profiles.get_active_profile().await {
+        Some(p) => (StatusCode::OK, Json(json!({ "profile": p }))).into_response(),
+        None => (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": "Cap perfil actiu" })),
+        )
+            .into_response(),
+    }
+}
+
+async fn handle_set_active_profile(
+    State(state): State<ControllerAppState>,
+    Json(req): Json<SetActiveProfileRequest>,
+) -> Response {
+    sync_profiles_with_identity(&state).await;
+    match state.profiles.set_active_profile(&req.profile_id).await {
+        Ok(profile) => {
+            state.persist_to_store().await;
+            (
+                StatusCode::OK,
+                Json(json!({ "active_profile_id": profile.id, "profile": profile })),
+            )
+                .into_response()
+        }
+        Err(err) => profile_err_response(err),
+    }
+}
+
+async fn handle_get_profile(
+    State(state): State<ControllerAppState>,
+    Path(id): Path<String>,
+) -> Response {
+    sync_profiles_with_identity(&state).await;
+    match state.profiles.get_profile(&id).await {
+        Some(profile) => (StatusCode::OK, Json(json!({ "profile": profile }))).into_response(),
+        None => profile_err_response(ProfileError::NotFound(id)),
+    }
+}
+
+async fn handle_create_profile(
+    State(state): State<ControllerAppState>,
+    Json(req): Json<CreateProfileRequest>,
+) -> Response {
+    sync_profiles_with_identity(&state).await;
+    match state.profiles.create_profile(req).await {
+        Ok(profile) => {
+            let local_domain = state.inner.read().await.local_domain.clone();
+            let _ = state
+                .identity
+                .create_user(CreateUserRequest {
+                    username: profile.username.clone(),
+                    email: format!("{}@{}", profile.username, local_domain),
+                    display_name: profile.display_name.clone(),
+                    role: "member".into(),
+                    modules: vec!["*".into()],
+                    password: None,
+                })
+                .await;
+            state.persist_to_store().await;
+            (StatusCode::CREATED, Json(json!({ "profile": profile }))).into_response()
+        }
+        Err(err) => profile_err_response(err),
+    }
+}
+
+async fn handle_update_profile(
+    State(state): State<ControllerAppState>,
+    Path(id): Path<String>,
+    Json(req): Json<UpdateProfileRequest>,
+) -> Response {
+    match state.profiles.update_profile(&id, req).await {
+        Ok(profile) => {
+            state.persist_to_store().await;
+            (StatusCode::OK, Json(json!({ "profile": profile }))).into_response()
+        }
+        Err(err) => profile_err_response(err),
+    }
+}
+
+async fn handle_delete_profile(
+    State(state): State<ControllerAppState>,
+    Path(id): Path<String>,
+) -> Response {
+    match state.profiles.delete_profile(&id).await {
+        Ok(()) => {
+            state.persist_to_store().await;
+            StatusCode::NO_CONTENT.into_response()
+        }
+        Err(err) => profile_err_response(err),
+    }
+}
+
+async fn handle_get_profile_avatar(
+    State(state): State<ControllerAppState>,
+    Path(id): Path<String>,
+) -> Response {
+    match state.profiles.get_avatar(&id).await {
+        Some((mime, bytes)) => (
+            StatusCode::OK,
+            [
+                (header::CONTENT_TYPE, HeaderValue::from_str(&mime).unwrap_or_else(|_| HeaderValue::from_static("image/png"))),
+                (header::CACHE_CONTROL, HeaderValue::from_static("no-cache")),
+            ],
+            bytes,
+        )
+            .into_response(),
+        None => (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": "Avatar no trobat" })),
+        )
+            .into_response(),
+    }
+}
+
+async fn handle_upload_profile_avatar(
+    State(state): State<ControllerAppState>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    let ct = headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let img_bytes = if ct.contains("application/json") {
+        let payload: UploadAvatarJson = match serde_json::from_slice(&body) {
+            Ok(v) => v,
+            Err(e) => return profile_err_response(ProfileError::InvalidInput(format!("JSON invàlid: {e}"))),
+        };
+        let Some(raw) = payload
+            .data_url
+            .or(payload.base64)
+            .filter(|s| !s.trim().is_empty())
+        else {
+            return profile_err_response(ProfileError::InvalidInput("Cal indicar 'data_url' o 'base64'".into()));
+        };
+        match decode_avatar_payload(&raw) {
+            Ok(b) => b,
+            Err(e) => return profile_err_response(e),
+        }
+    } else {
+        body.to_vec()
+    };
+    match state.profiles.set_avatar(&id, img_bytes).await {
+        Ok(profile) => {
+            state.persist_to_store().await;
+            (StatusCode::OK, Json(json!({ "profile": profile }))).into_response()
+        }
+        Err(err) => profile_err_response(err),
+    }
+}
+
+async fn handle_delete_profile_avatar(
+    State(state): State<ControllerAppState>,
+    Path(id): Path<String>,
+) -> Response {
+    match state.profiles.delete_avatar(&id).await {
+        Ok(profile) => {
+            state.persist_to_store().await;
+            (StatusCode::OK, Json(json!({ "profile": profile }))).into_response()
+        }
+        Err(err) => profile_err_response(err),
     }
 }
 
